@@ -168,7 +168,7 @@ async function servidor() {
 
   // rol entrevistador (supervisor)
   p = await page({ staff: false, entrev: true });
-  await go(p, 'misentrevistas', 1200); await snap(p, '75-entrevistador'); await p.click('[data-mevista="hist"]'); await p.waitForTimeout(400); await snap(p, '75b-entrevistador-historial'); await p.click('[data-mevista="pend"]'); await p.waitForTimeout(300);
+  await go(p, 'misentrevistas', 1200); await snap(p, '75-entrevistador'); await p.click('[data-mevista="hist"]'); await p.waitForTimeout(400); await snap(p, '75b-entrevistador-historial'); await tab(p, 'agenda'); await snap(p, '75c-entrevistador-agenda'); await tab(p, 'listado'); await p.click('[data-mevista="pend"]'); await p.waitForTimeout(300);
   await p.click('[data-me-cand]'); await p.waitForTimeout(800); await snap(p, '76-entrevistador-ficha'); await p.check('input[name="ev_dec"][value="rechazado"]'); await p.evaluate(() => { const b = document.querySelector('.drawer-body'); b.scrollTop = b.scrollHeight; }); await p.waitForTimeout(300); await snap(p, '76b-entrevistador-decision');
   await p.context().close();
 
