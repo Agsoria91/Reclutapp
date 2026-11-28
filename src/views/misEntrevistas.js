@@ -26,7 +26,7 @@ async function cargarAlcance(el) {
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
-const filtros = { etapa: '', mes: '', area: '', sub: '' };
+const filtros = { etapa: '', mes: '', area: '', sub: '', motivo: '' };
 let mesOff = 0;
 let diaSel = null;
 const mesLbl = (m) => `${MESES[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
@@ -57,7 +57,7 @@ export function render(el) {
   const tab = subTab('misentrevistas', ['resumen', 'listado', 'agenda'], 'resumen');
 
   el.innerHTML = String(html`
-  ${mHead({ titulo: 'Mis entrevistas', sub: sub || ' ' })}
+  ${mHead({ titulo: 'Mis entrevistas', sub: sub || ' ', acciones: html`<button type="button" class="btn btn--sm btn--excel" data-me-reporte>Descargar reporte</button>` })}
   ${mKpis([
     { icono: 'entrevistas', label: 'Por entrevistar', valor: pend.length, id: 'me-pend', attrs: 'data-mevista="pend"', sel: tab === 'listado' && vista === 'pend', sub: 'sin evaluación' },
     { icono: 'agenda', label: 'Próximas', valor: proximas.length, id: 'me-prox', attrs: 'data-mevista="prox"', sel: tab === 'listado' && vista === 'prox', sub: 'entrevistas agendadas' },
@@ -78,6 +78,7 @@ export function render(el) {
       if (nav) { mesOff = nav.dataset.meMes === 'hoy' ? 0 : mesOff + Number(nav.dataset.meMes); diaSel = null; render(el); return; }
       const d = e.target.closest('[data-me-dia]');
       if (d) { diaSel = d.dataset.meDia; render(el); return; }
+      if (e.target.closest('[data-me-reporte]')) { descargarReporte(); return; }
       if (e.target.closest('[data-me-limpiar]')) { Object.keys(filtros).forEach((k) => { filtros[k] = ''; }); render(el); return; }
       const r = e.target.closest('[data-me-cand]');
       if (r) abrir(r.dataset.meCand);
@@ -101,6 +102,7 @@ function listado(todos, { pend, hist, revisar, proximas }) {
   if (filtros.mes) lista = lista.filter((x) => (x.c.en_entrevista || '').startsWith(filtros.mes));
   if (filtros.area) lista = lista.filter((x) => x.c.area === filtros.area);
   if (filtros.sub) lista = lista.filter((x) => (x.c.subsector || '') === filtros.sub);
+  if (filtros.motivo) lista = lista.filter((x) => (x.c.motivos_baja || []).includes(filtros.motivo));
   lista = vista === 'pend' || vista === 'prox'
     ? [...lista].sort((a, b) => (a.c.en_entrevista || '9').localeCompare(b.c.en_entrevista || '9') || a.c.nombre.localeCompare(b.c.nombre, 'es'))
     : [...lista].sort((a, b) => String(b.c.en_entrevista || b.ev?.fecha || '').localeCompare(String(a.c.en_entrevista || a.ev?.fecha || '')));
@@ -117,6 +119,7 @@ function listado(todos, { pend, hist, revisar, proximas }) {
         ${sel('mes', 'Mes de entrevista', opc((c) => (c.en_entrevista || '').slice(0, 7)).reverse(), mesLbl)}
         ${sel('area', 'Yacimiento', opc((c) => c.area))}
         ${opc((c) => c.subsector).length > 1 ? sel('sub', 'Especialidad', opc((c) => c.subsector), (v) => v, 'Todas') : ''}
+        ${(() => { const ms = [...new Set(todos.flatMap((x) => x.c.motivos_baja || []))].sort(); return ms.length ? sel('motivo', 'Motivo de baja', ms) : ''; })()}
         ${hayFiltros ? html`<button type="button" class="btn btn--sm btn--ghost" data-me-limpiar>Limpiar</button>` : ''}
       </div>
     </header>
@@ -124,13 +127,64 @@ function listado(todos, { pend, hist, revisar, proximas }) {
       <thead><tr><th>Candidato</th><th>Etapa</th><th>Avance</th><th>Entrevista</th><th>Mi evaluación</th></tr></thead>
       <tbody>${lista.map(({ c, p, ev, hecha }) => html`<tr data-me-cand="${c.id}" tabindex="0">
         <td><strong>${c.nombre}</strong><small class="muted block">${[c.posicion, c.subsector || c.servicio, c.area].filter(Boolean).join(' · ')}</small></td>
-        <td>${stagePill(c.stage, { small: true })}</td>
+        <td>${stagePill(c.stage, { small: true })}${c.stage === 'cancelado' && (c.motivos_baja || []).length ? html`<small class="muted block">${c.motivos_baja.join(', ')}</small>` : ''}</td>
         <td>${avanceHtml(c)}</td>
         <td>${c.en_entrevista ? fmtDate(c.en_entrevista) : html`<span class="muted">a coordinar</span>`}</td>
         <td>${hecha ? html`${barraPuntaje(p, { chica: true })}${decisionChip(ev?.decision)}${revisionChip(ev?.revision)}` : html`<span class="ev-sin">${ABIERTAS.has(c.stage) ? 'Sin evaluar' : 'Sin resultado cargado'}</span>`}</td>
       </tr>`)}</tbody></table></div>`
     : mascot('empty', { compact: true, size: 110, text: hayFiltros || q ? 'No hay candidatos con estos filtros.' : vista === 'pend' ? 'No tenés candidatos pendientes de entrevista.' : 'No hay candidatos en esta vista.' })}
   </section>`;
+}
+
+// Embudo: cuántos llegaron a cada paso (por la etapa actual; los dados de baja cuentan hasta la entrevista)
+const orden = (code) => state.stageMap[code]?.orden ?? -1;
+const llego = (c, code) => c.stage !== 'cancelado' && orden(c.stage) >= orden(code);
+function pasosEmbudo(todos) {
+  const cs = todos.map((x) => x.c);
+  return [
+    ['Candidatos', cs.length],
+    ['Entrevistados', cs.filter((c) => c.en_entrevista || llego(c, 'entrevista_aprobada')).length],
+    ['Aprobaron la entrevista', cs.filter((c) => llego(c, 'entrevista_aprobada')).length],
+    ['Examen médico', cs.filter((c) => llego(c, 'examen_medico')).length],
+    ['Ingresaron', cs.filter((c) => c.stage === 'ingresado').length],
+  ];
+}
+function embudo(todos) {
+  const pasos = pasosEmbudo(todos);
+  const max = Math.max(1, pasos[0][1]);
+  return html`<ol class="funnel">${pasos.map(([l, n], i) => html`<li>
+    <span class="funnel-lbl">${l}</span>
+    <span class="funnel-bar"><span class="bars-fill bars-fill--${['sky', 'blue', 'navy', 'orange', 'green'][i]}" style="width:${prevSize('mef|' + i)}%" data-w="${(n / max) * 100}" data-k="mef|${i}"></span></span>
+    <span class="funnel-n"><b>${n}</b>${i ? html`<small>${pasos[i - 1][1] ? Math.round((n / pasos[i - 1][1]) * 100) : 0}% del paso anterior</small>` : ''}</span></li>`)}</ol>`;
+}
+function contarMotivos(xs) {
+  const m = new Map();
+  xs.forEach((x) => { const ms = (x.c.motivos_baja || []).length ? x.c.motivos_baja : ['Sin motivo cargado']; ms.forEach((k) => m.set(k, (m.get(k) || 0) + 1)); });
+  return [...m.entries()].sort((a, b) => b[1] - a[1]);
+}
+
+// Reporte general en Excel: candidatos del alcance, embudo y motivos de baja (sin datos personales)
+async function descargarReporte() {
+  const { downloadXlsx } = await import('../lib/xlsx.js');
+  const todos = state.misEntrevistas.map((c) => ({ c, ev: c.evaluacion, p: puntaje(c.evaluacion), hecha: tieneEvaluacion(c.evaluacion) }));
+  const lbl = (code) => state.stageMap[code]?.label || code;
+  const rec = { aprobado: 'Avanzar', rechazado: 'No continuar' };
+  const rev = { pendiente: 'Pendiente de RRHH', confirmada: 'Confirmada', desestimada: 'No confirmada' };
+  const filas = [...todos].sort((a, b) => String(b.c.en_entrevista || '').localeCompare(String(a.c.en_entrevista || '')));
+  const pasos = pasosEmbudo(todos);
+  const bajas = todos.filter((x) => x.c.stage === 'cancelado');
+  downloadXlsx(`Mis_entrevistas_${todayISO()}.xlsx`, [
+    { name: 'Candidatos', title: 'Candidatos de mi alcance', note: `${filas.length} candidatos`,
+      columns: [['Candidato', 30], ['Puesto', 22], ['Sector', 16], ['Especialidad', 16], ['Yacimiento', 11], ['Etapa', 18], ['Avance', 9, true], ['Entrevista', 12],
+        ['Mi puntaje', 10, true], ['Categoría sugerida', 22], ['Recomendación', 15], ['RRHH', 18], ['Motivo de baja', 26], ['Fecha de baja', 12]].map(([header, width, pct]) => ({ header, width, pct })),
+      rows: filas.map(({ c, ev, p }) => { const a = avanceProceso(c.stage, state.stages);
+        return [c.nombre, c.posicion, c.servicio, c.subsector, c.area, lbl(c.stage), a == null ? null : a / 100, c.en_entrevista, p ? p.pct / 100 : null,
+          ev?.categoria_sugerida, rec[ev?.decision] || null, rev[ev?.revision] || null, (c.motivos_baja || []).join(', ') || null, c.fecha_baja]; }) },
+    { name: 'Embudo', title: 'Embudo del proceso', columns: [{ header: 'Paso', width: 28 }, { header: 'Cantidad', width: 10 }, { header: '% del paso anterior', width: 18, pct: true }],
+      rows: pasos.map(([l, n], i) => [l, n, i && pasos[i - 1][1] ? n / pasos[i - 1][1] : null]) },
+    { name: 'Motivos de baja', title: 'Motivos de baja', note: `${bajas.length} bajas`, columns: [{ header: 'Motivo', width: 30 }, { header: 'Cantidad', width: 10 }, { header: '%', width: 8, pct: true }],
+      rows: contarMotivos(bajas).map(([k, n]) => [k, n, bajas.length ? n / bajas.length : null]) },
+  ]);
 }
 
 // Torta (anillo) con leyenda: [[etiqueta, cantidad, color]]
@@ -168,6 +222,13 @@ function resumen(todos, hoy) {
     </article>
     <article class="card"><h2 class="card-title">Dónde están hoy</h2>
       ${torta([['En entrevista', cuenta('ent'), 'var(--ir-sky)'], ['Avanzan en el proceso', cuenta('avanza'), 'var(--ir-lime)'], ['Ingresaron', cuenta('ing'), 'var(--ir-pri)'], ['Fuera del proceso', cuenta('fuera'), 'var(--ir-gray)']], todos.length)}
+    </article>
+    <article class="card"><h2 class="card-title">Embudo del proceso</h2>
+      ${embudo(todos)}
+    </article>
+    <article class="card"><h2 class="card-title">Motivos de baja</h2>
+      ${(() => { const bajas = todos.filter((x) => x.c.stage === 'cancelado'); const ms = contarMotivos(bajas);
+        return bajas.length ? bars(ms, { color: 'red', total: bajas.length, chart: 'me-mot' }) : html`<p class="muted">No hay candidatos dados de baja.</p>`; })()}
     </article>
     <article class="card"><h2 class="card-title">Resultado de mis evaluaciones</h2>
       ${evs.length ? torta(NIVELES.map(([, l, t]) => [l, nivel(l), t === 'ok' ? 'var(--ir-pri)' : t === 'medio' ? '#D9A21B' : '#C9653A']), evs.length) : html`<p class="muted">Todavía no cargaste evaluaciones.</p>`}
@@ -244,6 +305,7 @@ function abrir(id) {
       <div><dt>Procedencia</dt><dd>${c.procedencia || '—'}</dd></div>
       <div><dt>Entrevista</dt><dd>${c.en_entrevista ? fmtDate(c.en_entrevista) : 'a coordinar'}</dd></div>
       <div><dt>Etapa</dt><dd>${stagePill(c.stage, { small: true })}</dd></div>
+      ${c.stage === 'cancelado' ? html`<div class="me-baja"><dt>Motivo de baja</dt><dd>${(c.motivos_baja || []).join(', ') || 'Sin motivo cargado'}${c.fecha_baja ? html` <small class="muted">· ${fmtDate(c.fecha_baja)}</small>` : ''}</dd></div>` : ''}
       ${c.cv_path ? html`<div><dt>CV</dt><dd><button type="button" class="btn btn--sm" data-act="cv">Ver CV</button></dd></div>` : ''}
     </dl>
     ${evaluacionPane(ev, { recomendar: true, puedeRecomendar: abierta })}
