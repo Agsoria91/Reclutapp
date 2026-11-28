@@ -44,3 +44,12 @@ test('completa: 4 habilidades, categoría y comentario', () => {
   assert.ok(!completa({ ...base, seguridad: null }));
   assert.ok(!completa({ ...base, comentario: ' ' }));
 });
+
+test('avanceProceso: de CV recibido (0 %) a Ingresado (100 %)', async () => {
+  const { avanceProceso } = await import('../src/lib/evaluacion.js');
+  const st = ['sin_candidato', 'cv_recibido', 'entrevista', 'apto', 'ingresado', 'cancelado'].map((code, orden) => ({ code, orden }));
+  assert.equal(avanceProceso('cv_recibido', st), 0);
+  assert.equal(avanceProceso('entrevista', st), 33);
+  assert.equal(avanceProceso('ingresado', st), 100);
+  assert.equal(avanceProceso('cancelado', st), null);
+});

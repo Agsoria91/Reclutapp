@@ -68,3 +68,12 @@ export function enAlcance(c, e) {
     && (!(e.yacimientos || []).length || en(e.yacimientos, c.area))
     && (!(e.puestos || []).length || en(e.puestos, c.posicion));
 }
+
+// Avance del candidato en el proceso: posición de su etapa entre CV recibido (0 %) e Ingresado (100 %).
+// Cancelado: null (fuera del proceso).
+export function avanceProceso(stage, stages = []) {
+  const pasos = [...stages].filter((s) => !['sin_candidato', 'cancelado'].includes(s.code)).sort((a, b) => a.orden - b.orden).map((s) => s.code);
+  const i = pasos.indexOf(stage);
+  if (stage === 'cancelado' || i < 0 || pasos.length < 2) return null;
+  return Math.round((i / (pasos.length - 1)) * 100);
+}
