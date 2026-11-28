@@ -1652,3 +1652,13 @@ dialog.buscador::backdrop { background: rgba(8, 18, 14, .45); }
 .me-avance b { font: 700 13px var(--font-num); }
 .me-ag-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
 .me-ag-head b { font-size: 16px; }
+.dialog--aviso h3 { margin: 0 0 8px; font-size: 16px; }
+.me-torta { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+.me-anillo { width: 150px; height: 150px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.me-anillo > span { width: 96px; height: 96px; border-radius: 50%; background: var(--ir-card); display: grid; place-items: center; }
+.me-anillo b { font: 700 26px var(--font-num); }
+.me-leyenda { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; flex: 1; min-width: 180px; }
+.me-leyenda li { display: grid; grid-template-columns: 12px 1fr auto auto; gap: 8px; align-items: center; font-size: 13.5px; }
+.me-leyenda i { width: 12px; height: 12px; border-radius: 3px; }
+.me-leyenda b { font-family: var(--font-num); }
+.me-leyenda small { color: var(--text-2); min-width: 3.5ch; text-align: right; }

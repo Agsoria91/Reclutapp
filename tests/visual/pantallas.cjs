@@ -166,9 +166,16 @@ async function servidor() {
   await tab(p, 'etapas'); await snap(p, '22b-lector-etapas'); await tab(p, 'mapa');
   await p.context().close();
 
+  // ingreso sin sesión: pantalla limpia y aviso con correo no corporativo
+  { const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+    await ctx.route(/supabase\.co/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+    const q = await ctx.newPage(); await q.goto(URL + '/#/login', { waitUntil: 'networkidle' }); await q.waitForTimeout(800);
+    await q.screenshot({ path: OUT + '48b-login-sin-sesion.png' }); n++;
+    await q.fill('input[name="email"]', 'persona@gmail.com'); await q.fill('input[name="password"]', 'cualquiera'); await q.click('button[type="submit"]'); await q.waitForTimeout(500);
+    await q.screenshot({ path: OUT + '48c-login-gmail.png' }); n++; await ctx.close(); }
   // rol entrevistador (supervisor)
   p = await page({ staff: false, entrev: true });
-  await go(p, 'misentrevistas', 1200); await snap(p, '75-entrevistador'); await p.click('[data-mevista="hist"]'); await p.waitForTimeout(400); await snap(p, '75b-entrevistador-historial'); await tab(p, 'agenda'); await snap(p, '75c-entrevistador-agenda'); await tab(p, 'listado'); await p.click('[data-mevista="pend"]'); await p.waitForTimeout(300);
+  await go(p, 'misentrevistas', 1200); await snap(p, '75a-entrevistador-resumen'); await tab(p, 'listado'); await snap(p, '75-entrevistador'); await p.click('[data-mevista="hist"]'); await p.waitForTimeout(400); await snap(p, '75b-entrevistador-historial'); await tab(p, 'agenda'); await snap(p, '75c-entrevistador-agenda'); await tab(p, 'listado'); await p.click('[data-mevista="pend"]'); await p.waitForTimeout(300);
   await p.click('[data-me-cand]'); await p.waitForTimeout(800); await snap(p, '76-entrevistador-ficha'); await p.check('input[name="ev_dec"][value="rechazado"]'); await p.evaluate(() => { const b = document.querySelector('.drawer-body'); b.scrollTop = b.scrollHeight; }); await p.waitForTimeout(300); await snap(p, '76b-entrevistador-decision');
   await p.context().close();
 
