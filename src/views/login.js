@@ -1,7 +1,7 @@
 import { html, raw } from '../lib/html.js';
 import { sb } from '../lib/supabase.js';
 import { state } from '../lib/store.js';
-import { toast } from '../components/ui.js';
+import { toast, avisoDialog } from '../components/ui.js';
 import { YACIMIENTOS } from '../data/yacimientos.js';
 
 const CORPORATIVO = /^[^@\s]+@(tecpetrol|efis)\.com(\.ar)?$/i;
@@ -14,8 +14,7 @@ export function render(el) {
     <img src="./brand/efis-isologo.svg" alt="EFiS Energy Field Services" class="login-logo brand-logo--color">
     <img src="./brand/efis-isologo-negativo.svg" alt="" aria-hidden="true" class="login-logo brand-logo--mono">
     <h1>Reclutamiento EFiS</h1>
-    <p class="muted">Acceso solo con cuenta corporativa <b>@efis.com</b>, <b>@efis.com.ar</b>, <b>@tecpetrol.com</b> o <b>@tecpetrol.com.ar</b>. Las cuentas las crea RRHH: si necesitás entrar, pedile acceso a Recursos Humanos.</p>
-    ${state.session && !state.canRead ? html`<p class="note">La cuenta <b>${state.session.user.email}</b> no está habilitada. Pedile acceso a RRHH, o salí e ingresá con otra cuenta.</p>` : ''}
+    ${state.session && !state.canRead && !state.isEntrevistador ? html`<p class="note">La cuenta <b>${state.session.user.email}</b> no está habilitada. Pedile acceso a RRHH, o salí e ingresá con otra cuenta.</p>` : ''}
     <form id="login-form" class="form-grid">
       <label class="field field--wide"><span>Correo corporativo</span><input name="email" type="email" required autocomplete="username" placeholder="nombre.apellido@efis.com"></label>
       <label class="field field--wide"><span>Contraseña</span><input name="password" type="password" required autocomplete="current-password"></label>
@@ -33,7 +32,10 @@ export function render(el) {
     const email = form.email.value.trim().toLowerCase();
     const password = form.password.value;
     if (!password) return toast('Ingresá la contraseña', 'error');
-    if (!CORPORATIVO.test(email)) return toast('Usá tu correo corporativo de EFiS o Tecpetrol (.com o .com.ar)', 'error');
+    if (!CORPORATIVO.test(email)) {
+      await avisoDialog('Acceso con correo corporativo', 'Solo se puede ingresar con una cuenta @efis.com, @efis.com.ar, @tecpetrol.com o @tecpetrol.com.ar. Las cuentas las crea Recursos Humanos: si necesitás acceso, pedíselo a RRHH.');
+      form.email.focus(); return;
+    }
     const btn = e.submitter; btn.disabled = true;
     const { error } = await sb.auth.signInWithPassword({ email, password });
     btn.disabled = false;

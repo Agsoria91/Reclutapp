@@ -272,6 +272,19 @@ export function confirmDialog(message, { ok = 'Confirmar', cancel = 'Cancelar', 
   });
 }
 
+// Aviso con un solo botón (información importante que no es un error del sistema)
+export function avisoDialog(titulo, message, { ok = 'Entendido' } = {}) {
+  return new Promise((resolve) => {
+    const d = document.createElement('dialog');
+    d.className = 'dialog dialog--aviso';
+    d.innerHTML = `<form method="dialog"><h3>${esc(titulo)}</h3><p>${esc(message)}</p><div class="dialog-actions">
+      <button value="ok" class="btn btn--primary">${esc(ok)}</button></div></form>`;
+    document.body.appendChild(d);
+    d.addEventListener('close', () => { resolve(); d.remove(); });
+    d.showModal();
+  });
+}
+
 export function toast(message, tone = 'info', ms = 3500) {
   let host = $('#toasts');
   if (!host) { host = document.createElement('div'); host.id = 'toasts'; host.setAttribute('aria-live', 'polite'); document.body.appendChild(host); }

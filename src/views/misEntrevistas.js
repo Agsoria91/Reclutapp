@@ -6,10 +6,10 @@ import { html } from '../lib/html.js';
 import { state, loadAll } from '../lib/store.js';
 import { sb } from '../lib/supabase.js';
 import { fmtDate, norm, todayISO } from '../lib/format.js';
-import { openDrawer, closeDrawer, toast, confirmDialog, stagePill, animateIn, saveLocal } from '../components/ui.js';
+import { openDrawer, closeDrawer, toast, confirmDialog, stagePill, animateIn, saveLocal, bars, prevSize } from '../components/ui.js';
 import { mHead, mKpis, mTabs, subTab } from '../components/moderno.js';
 import { mascot } from '../components/mascot.js';
-import { puntaje, armarEvaluacion, tieneEvaluacion, avanceProceso } from '../lib/evaluacion.js';
+import { puntaje, armarEvaluacion, tieneEvaluacion, avanceProceso, CRITERIOS, NIVELES } from '../lib/evaluacion.js';
 import { feriado } from '../data/feriados.js';
 import { evaluacionPane, leerEvaluacion, bindEvaluacion, guardarEvaluacion, barraPuntaje, decisionChip, revisionChip } from '../components/evaluacion.js';
 
@@ -54,7 +54,7 @@ export function render(el) {
   const notas = todos.map((x) => x.p?.pct).filter((n) => n != null);
   const promedio = notas.length ? Math.round(notas.reduce((a, b) => a + b, 0) / notas.length) : null;
   const sub = [alcance?.sectores, alcance?.subsectores, alcance?.yacimientos, alcance?.puestos].filter((x) => x?.length).map((x) => x.join(', ')).join(' · ');
-  const tab = subTab('misentrevistas', ['listado', 'agenda'], 'listado');
+  const tab = subTab('misentrevistas', ['resumen', 'listado', 'agenda'], 'resumen');
 
   el.innerHTML = String(html`
   ${mHead({ titulo: 'Mis entrevistas', sub: sub || ' ' })}
@@ -65,8 +65,8 @@ export function render(el) {
     { icono: 'reloj', label: 'Pendientes de RRHH', valor: revisar.length, id: 'me-rev', tono: revisar.length ? 'aviso' : '', attrs: 'data-mevista="rev"', sel: tab === 'listado' && vista === 'rev', sub: 'recomendaciones a confirmar' },
     { icono: 'alta', label: 'Puntaje promedio', valor: promedio ?? 0, sufijo: '%', id: 'me-prom', tono: promedio == null ? '' : promedio >= 80 ? 'ok' : promedio < 60 ? 'aviso' : '', barra: promedio ?? 0, sub: `${notas.length} ${notas.length === 1 ? 'evaluación' : 'evaluaciones'}` },
   ])}
-  ${mTabs('misentrevistas', [['listado', 'Listado'], ['agenda', 'Agenda']], tab)}
-  <div class="m-cuerpo">${tab === 'agenda' ? agenda(todos, hoy) : listado(todos, { pend, hist, revisar, proximas })}</div>`);
+  ${mTabs('misentrevistas', [['resumen', 'Resumen'], ['listado', 'Listado'], ['agenda', 'Agenda']], tab)}
+  <div class="m-cuerpo">${tab === 'agenda' ? agenda(todos, hoy) : tab === 'resumen' ? resumen(todos, hoy) : listado(todos, { pend, hist, revisar, proximas })}</div>`);
   animateIn(el);
 
   if (!el._bound) {
@@ -130,6 +130,57 @@ function listado(todos, { pend, hist, revisar, proximas }) {
         <td>${hecha ? html`${barraPuntaje(p, { chica: true })}${decisionChip(ev?.decision)}${revisionChip(ev?.revision)}` : html`<span class="ev-sin">${ABIERTAS.has(c.stage) ? 'Sin evaluar' : 'Sin resultado cargado'}</span>`}</td>
       </tr>`)}</tbody></table></div>`
     : mascot('empty', { compact: true, size: 110, text: hayFiltros || q ? 'No hay candidatos con estos filtros.' : vista === 'pend' ? 'No tenés candidatos pendientes de entrevista.' : 'No hay candidatos en esta vista.' })}
+  </section>`;
+}
+
+// Torta (anillo) con leyenda: [[etiqueta, cantidad, color]]
+function torta(segs, centro) {
+  const total = segs.reduce((a, [, n]) => a + n, 0);
+  let acc = 0;
+  const grad = total ? segs.filter(([, n]) => n).map(([, n, col]) => { const a = acc; acc += (n / total) * 100; return `${col} ${a}% ${acc}%`; }).join(', ') : 'var(--ir-tabs) 0 100%';
+  return html`<div class="me-torta">
+    <div class="me-anillo" style="background: conic-gradient(${grad})" role="img" aria-label="${segs.map(([l, n]) => `${l}: ${n}`).join(', ')}"><span><b>${centro ?? total}</b></span></div>
+    <ul class="me-leyenda">${segs.map(([l, n, col]) => html`<li><i style="background:${col}"></i>${l}<b>${n}</b><small>${total ? Math.round((n / total) * 100) : 0}%</small></li>`)}</ul>
+  </div>`;
+}
+
+// Resumen de lectura rápida: entrevistas por mes, estado de los candidatos, resultados y recomendaciones
+function resumen(todos, hoy) {
+  const conFecha = todos.filter((x) => x.c.en_entrevista && x.c.en_entrevista <= hoy);
+  const meses = [...new Set(conFecha.map((x) => x.c.en_entrevista.slice(0, 7)))].sort().slice(-6)
+    .map((m) => { const xs = conFecha.filter((x) => x.c.en_entrevista.startsWith(m)); return [m, xs.length, xs.filter((x) => x.hecha).length]; });
+  const maxM = Math.max(1, ...meses.map((m) => m[1]));
+  const grupo = (c) => (c.stage === 'cancelado' ? 'fuera' : c.stage === 'ingresado' ? 'ing' : ABIERTAS.has(c.stage) ? 'ent' : 'avanza');
+  const cuenta = (g) => todos.filter((x) => grupo(x.c) === g).length;
+  const evs = todos.filter((x) => x.hecha);
+  const nivel = (n) => evs.filter((x) => x.p?.nivel === n).length;
+  const evaluados = todos.map((x) => x.ev).filter((ev) => ev && CRITERIOS.some(([k]) => ev[k]));
+  const promK = (k) => { const v = evaluados.map((ev) => ev[k]).filter(Boolean); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : 0; };
+  const rec = (f) => evs.filter((x) => f(x.ev)).length;
+  return html`<section class="grid-2">
+    <article class="card"><h2 class="card-title">Entrevistas por mes</h2>
+      ${meses.length ? html`<div class="cols" role="group" aria-label="Entrevistas por mes">${meses.map(([m, n, ok]) => html`<div class="col" title="${mesLbl(m)}: ${n} entrevistas, ${ok} con devolución">
+        <span class="col-val">${n}</span>
+        <span class="col-bar"><span class="col-fill" style="height:${prevSize('me|' + m)}%" data-h="${(n / maxM) * 100}" data-k="me|${m}"></span></span>
+        <span class="col-lbl">${MESES[Number(m.slice(5, 7)) - 1].slice(0, 3)}</span></div>`)}</div>
+`
+      : html`<p class="muted">Todavía no hay entrevistas con fecha.</p>`}
+    </article>
+    <article class="card"><h2 class="card-title">Dónde están hoy</h2>
+      ${torta([['En entrevista', cuenta('ent'), 'var(--ir-sky)'], ['Avanzan en el proceso', cuenta('avanza'), 'var(--ir-lime)'], ['Ingresaron', cuenta('ing'), 'var(--ir-pri)'], ['Fuera del proceso', cuenta('fuera'), 'var(--ir-gray)']], todos.length)}
+    </article>
+    <article class="card"><h2 class="card-title">Resultado de mis evaluaciones</h2>
+      ${evs.length ? torta(NIVELES.map(([, l, t]) => [l, nivel(l), t === 'ok' ? 'var(--ir-pri)' : t === 'medio' ? '#D9A21B' : '#C9653A']), evs.length) : html`<p class="muted">Todavía no cargaste evaluaciones.</p>`}
+    </article>
+    <article class="card"><h2 class="card-title">Promedio por habilidad</h2>
+      ${evaluados.length ? bars(CRITERIOS.map(([k, l]) => [l, Math.round(promK(k) * 10) / 10]), { max: 5, color: 'green', fmt: (n) => `${String(n).replace('.', ',')} / 5`, chart: 'me-hab' }) : html`<p class="muted">Sin calificaciones todavía.</p>`}
+      <h2 class="card-title mt">Mis recomendaciones</h2>
+      ${evs.some((x) => x.ev?.decision) ? bars([
+        ['Avanzar', rec((e) => e.decision === 'aprobado'), 'green'], ['No continuar', rec((e) => e.decision === 'rechazado'), 'red'],
+        ['Pendientes de RRHH', rec((e) => e.revision === 'pendiente'), 'orange'], ['Confirmadas por RRHH', rec((e) => e.revision === 'confirmada'), 'navy'],
+        ['No confirmadas', rec((e) => e.revision === 'desestimada'), 'sky'],
+      ], { chart: 'me-rec' }) : html`<p class="muted">Todavía no hiciste recomendaciones.</p>`}
+    </article>
   </section>`;
 }
 
