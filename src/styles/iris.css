@@ -1663,3 +1663,18 @@ dialog.buscador::backdrop { background: rgba(8, 18, 14, .45); }
 .me-leyenda b { font-family: var(--font-num); }
 .me-leyenda small { color: var(--text-2); min-width: 3.5ch; text-align: right; }
 .me-baja dd { color: var(--st-red); }
+
+/* ---------- semáforo de la entrevista y referir ---------- */
+.semaforo { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; flex: none; }
+.semaforo--ok { background: #1E9E5A; } .semaforo--espera { background: #E3A51B; } .semaforo--no { background: #D2452F; }
+.ev-dec--espera { background: color-mix(in srgb, #E3A51B 18%, transparent); color: #9A6A00; }
+.chip-check--ok:has(input:checked) { border-color: #1E9E5A; background: color-mix(in srgb, #1E9E5A 12%, transparent); }
+.chip-check--espera:has(input:checked) { border-color: #E3A51B; background: color-mix(in srgb, #E3A51B 16%, transparent); }
+.chip-check--no:has(input:checked) { border-color: #D2452F; background: color-mix(in srgb, #D2452F 12%, transparent); }
+.ev-ref-campos { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.ev-ref-campos .field { min-width: 220px; }
+.ev-ref-sub[hidden] { display: none; }
+.ev-referido { margin: 0; color: var(--text); }
+.ev-remu { max-width: 320px; }
+.mk-grid--6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (min-width: 1300px) { .mk-grid--6 { grid-template-columns: repeat(6, minmax(0, 1fr)); } }

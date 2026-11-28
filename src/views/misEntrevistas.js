@@ -6,12 +6,12 @@ import { html } from '../lib/html.js';
 import { state, loadAll } from '../lib/store.js';
 import { sb } from '../lib/supabase.js';
 import { fmtDate, norm, todayISO } from '../lib/format.js';
-import { openDrawer, closeDrawer, toast, confirmDialog, stagePill, animateIn, saveLocal, bars, prevSize } from '../components/ui.js';
+import { openDrawer, closeDrawer, toast, confirmDialog, stagePill, animateIn, saveLocal, bars, prevSize, opcionesDe } from '../components/ui.js';
 import { mHead, mKpis, mTabs, subTab } from '../components/moderno.js';
 import { mascot } from '../components/mascot.js';
 import { puntaje, armarEvaluacion, tieneEvaluacion, avanceProceso, CRITERIOS, NIVELES } from '../lib/evaluacion.js';
 import { feriado } from '../data/feriados.js';
-import { evaluacionPane, leerEvaluacion, bindEvaluacion, guardarEvaluacion, barraPuntaje, decisionChip, revisionChip } from '../components/evaluacion.js';
+import { evaluacionPane, leerEvaluacion, bindEvaluacion, guardarEvaluacion, barraPuntaje, decisionChip, revisionChip, referidoTxt } from '../components/evaluacion.js';
 
 const ABIERTAS = new Set(['cv_recibido', 'entrevista']);
 let vista = 'pend';
@@ -50,6 +50,8 @@ export function render(el) {
   const pend = todos.filter((x) => !x.hecha && ABIERTAS.has(x.c.stage));
   const hist = todos.filter((x) => !pend.includes(x));
   const revisar = todos.filter((x) => x.ev?.revision === 'pendiente');
+  const espera = todos.filter((x) => x.ev?.decision === 'espera' && ABIERTAS.has(x.c.stage));
+  avisarEspera(espera.length);
   const proximas = todos.filter((x) => x.c.en_entrevista && x.c.en_entrevista >= hoy && ABIERTAS.has(x.c.stage));
   const notas = todos.map((x) => x.p?.pct).filter((n) => n != null);
   const promedio = notas.length ? Math.round(notas.reduce((a, b) => a + b, 0) / notas.length) : null;
@@ -60,13 +62,13 @@ export function render(el) {
   ${mHead({ titulo: 'Mis entrevistas', sub: sub || ' ', acciones: html`<button type="button" class="btn btn--sm btn--excel" data-me-reporte>Descargar reporte</button>` })}
   ${mKpis([
     { icono: 'entrevistas', label: 'Por entrevistar', valor: pend.length, id: 'me-pend', attrs: 'data-mevista="pend"', sel: tab === 'listado' && vista === 'pend', sub: 'sin evaluación' },
-    { icono: 'agenda', label: 'Próximas', valor: proximas.length, id: 'me-prox', attrs: 'data-mevista="prox"', sel: tab === 'listado' && vista === 'prox', sub: 'entrevistas agendadas' },
     { icono: 'candidatos', label: 'Historial', valor: hist.length, id: 'me-hist', attrs: 'data-mevista="hist"', sel: tab === 'listado' && vista === 'hist', sub: `${hist.filter((x) => x.hecha).length} con mi devolución` },
+    { icono: 'reloj', label: 'En espera', valor: espera.length, id: 'me-esp', tono: espera.length ? 'aviso' : '', attrs: 'data-mevista="espera"', sel: tab === 'listado' && vista === 'espera', sub: 'candidatos que te gustaron' },
     { icono: 'reloj', label: 'Pendientes de RRHH', valor: revisar.length, id: 'me-rev', tono: revisar.length ? 'aviso' : '', attrs: 'data-mevista="rev"', sel: tab === 'listado' && vista === 'rev', sub: 'recomendaciones a confirmar' },
     { icono: 'alta', label: 'Puntaje promedio', valor: promedio ?? 0, sufijo: '%', id: 'me-prom', tono: promedio == null ? '' : promedio >= 80 ? 'ok' : promedio < 60 ? 'aviso' : '', barra: promedio ?? 0, sub: `${notas.length} ${notas.length === 1 ? 'evaluación' : 'evaluaciones'}` },
   ])}
   ${mTabs('misentrevistas', [['resumen', 'Resumen'], ['listado', 'Listado'], ['agenda', 'Agenda']], tab)}
-  <div class="m-cuerpo">${tab === 'agenda' ? agenda(todos, hoy) : tab === 'resumen' ? resumen(todos, hoy) : listado(todos, { pend, hist, revisar, proximas })}</div>`);
+  <div class="m-cuerpo">${tab === 'agenda' ? agenda(todos, hoy) : tab === 'resumen' ? resumen(todos, hoy) : listado(todos, { pend, hist, revisar, proximas, espera })}</div>`);
   animateIn(el);
 
   if (!el._bound) {
@@ -94,8 +96,8 @@ export function render(el) {
   }
 }
 
-function listado(todos, { pend, hist, revisar, proximas }) {
-  let lista = vista === 'pend' ? pend : vista === 'rev' ? revisar : vista === 'prox' ? proximas : hist;
+function listado(todos, { pend, hist, revisar, proximas, espera }) {
+  let lista = vista === 'pend' ? pend : vista === 'rev' ? revisar : vista === 'prox' ? proximas : vista === 'espera' ? espera : hist;
   const q = norm(buscar);
   if (q) lista = lista.filter((x) => norm([x.c.nombre, x.c.area, x.c.servicio, x.c.subsector, x.c.posicion].join(' ')).includes(q));
   if (filtros.etapa) lista = lista.filter((x) => x.c.stage === filtros.etapa);
@@ -130,7 +132,7 @@ function listado(todos, { pend, hist, revisar, proximas }) {
         <td>${stagePill(c.stage, { small: true })}${c.stage === 'cancelado' && (c.motivos_baja || []).length ? html`<small class="muted block">${c.motivos_baja.join(', ')}</small>` : ''}</td>
         <td>${avanceHtml(c)}</td>
         <td>${c.en_entrevista ? fmtDate(c.en_entrevista) : html`<span class="muted">a coordinar</span>`}</td>
-        <td>${hecha ? html`${barraPuntaje(p, { chica: true })}${decisionChip(ev?.decision)}${revisionChip(ev?.revision)}` : html`<span class="ev-sin">${ABIERTAS.has(c.stage) ? 'Sin evaluar' : 'Sin resultado cargado'}</span>`}</td>
+        <td>${hecha ? html`${barraPuntaje(p, { chica: true })}${decisionChip(ev?.decision)}${revisionChip(ev?.revision)}${ev?.referir_sector ? html`<small class="muted block">${referidoTxt(ev)}</small>` : ''}` : html`<span class="ev-sin">${ABIERTAS.has(c.stage) ? 'Sin evaluar' : 'Sin resultado cargado'}</span>`}</td>
       </tr>`)}</tbody></table></div>`
     : mascot('empty', { compact: true, size: 110, text: hayFiltros || q ? 'No hay candidatos con estos filtros.' : vista === 'pend' ? 'No tenés candidatos pendientes de entrevista.' : 'No hay candidatos en esta vista.' })}
   </section>`;
@@ -168,7 +170,7 @@ async function descargarReporte() {
   const { downloadXlsx } = await import('../lib/xlsx.js');
   const todos = state.misEntrevistas.map((c) => ({ c, ev: c.evaluacion, p: puntaje(c.evaluacion), hecha: tieneEvaluacion(c.evaluacion) }));
   const lbl = (code) => state.stageMap[code]?.label || code;
-  const rec = { aprobado: 'Avanzar', rechazado: 'No continuar' };
+  const rec = { aprobado: 'Avanza', espera: 'En espera', rechazado: 'No continúa' };
   const rev = { pendiente: 'Pendiente de RRHH', confirmada: 'Confirmada', desestimada: 'No confirmada' };
   const filas = [...todos].sort((a, b) => String(b.c.en_entrevista || '').localeCompare(String(a.c.en_entrevista || '')));
   const pasos = pasosEmbudo(todos);
@@ -176,10 +178,10 @@ async function descargarReporte() {
   downloadXlsx(`Mis_entrevistas_${todayISO()}.xlsx`, [
     { name: 'Candidatos', title: 'Candidatos de mi alcance', note: `${filas.length} candidatos`,
       columns: [['Candidato', 30], ['Puesto', 22], ['Sector', 16], ['Especialidad', 16], ['Yacimiento', 11], ['Etapa', 18], ['Avance', 9, true], ['Entrevista', 12],
-        ['Mi puntaje', 10, true], ['Categoría sugerida', 22], ['Recomendación', 15], ['RRHH', 18], ['Motivo de baja', 26], ['Fecha de baja', 12]].map(([header, width, pct]) => ({ header, width, pct })),
+        ['Mi puntaje', 10, true], ['Categoría sugerida', 22], ['Semáforo', 13], ['Referido a', 24], ['RRHH', 18], ['Motivo de baja', 26], ['Fecha de baja', 12]].map(([header, width, pct]) => ({ header, width, pct })),
       rows: filas.map(({ c, ev, p }) => { const a = avanceProceso(c.stage, state.stages);
         return [c.nombre, c.posicion, c.servicio, c.subsector, c.area, lbl(c.stage), a == null ? null : a / 100, c.en_entrevista, p ? p.pct / 100 : null,
-          ev?.categoria_sugerida, rec[ev?.decision] || null, rev[ev?.revision] || null, (c.motivos_baja || []).join(', ') || null, c.fecha_baja]; }) },
+          ev?.categoria_sugerida, rec[ev?.decision] || null, ev?.referir_sector ? [ev.referir_sector, ev.referir_subsector].filter(Boolean).join(' · ') : null, rev[ev?.revision] || null, (c.motivos_baja || []).join(', ') || null, c.fecha_baja]; }) },
     { name: 'Embudo', title: 'Embudo del proceso', columns: [{ header: 'Paso', width: 28 }, { header: 'Cantidad', width: 10 }, { header: '% del paso anterior', width: 18, pct: true }],
       rows: pasos.map(([l, n], i) => [l, n, i && pasos[i - 1][1] ? n / pasos[i - 1][1] : null]) },
     { name: 'Motivos de baja', title: 'Motivos de baja', note: `${bajas.length} bajas`, columns: [{ header: 'Motivo', width: 30 }, { header: 'Cantidad', width: 10 }, { header: '%', width: 8, pct: true }],
@@ -235,9 +237,9 @@ function resumen(todos, hoy) {
     </article>
     <article class="card"><h2 class="card-title">Promedio por habilidad</h2>
       ${evaluados.length ? bars(CRITERIOS.map(([k, l]) => [l, Math.round(promK(k) * 10) / 10]), { max: 5, color: 'green', fmt: (n) => `${String(n).replace('.', ',')} / 5`, chart: 'me-hab' }) : html`<p class="muted">Sin calificaciones todavía.</p>`}
-      <h2 class="card-title mt">Mis recomendaciones</h2>
+      <h2 class="card-title mt">Semáforo de mis entrevistas</h2>
       ${evs.some((x) => x.ev?.decision) ? bars([
-        ['Avanzar', rec((e) => e.decision === 'aprobado'), 'green'], ['No continuar', rec((e) => e.decision === 'rechazado'), 'red'],
+        ['Avanza', rec((e) => e.decision === 'aprobado'), 'green'], ['En espera', rec((e) => e.decision === 'espera'), 'yellow'], ['No continúa', rec((e) => e.decision === 'rechazado'), 'red'],
         ['Pendientes de RRHH', rec((e) => e.revision === 'pendiente'), 'orange'], ['Confirmadas por RRHH', rec((e) => e.revision === 'confirmada'), 'navy'],
         ['No confirmadas', rec((e) => e.revision === 'desestimada'), 'sky'],
       ], { chart: 'me-rec' }) : html`<p class="muted">Todavía no hiciste recomendaciones.</p>`}
@@ -291,7 +293,25 @@ function agenda(todos, hoy) {
     </section>`;
 }
 
-function abrir(id) {
+// Aviso al abrir la app: cuántos candidatos tiene en espera (una vez por sesión)
+function avisarEspera(n) {
+  let ya = false;
+  try { ya = sessionStorage.getItem('reclutapp.espera.avisado') === '1'; } catch { /* sin storage */ }
+  if (!n || ya) return;
+  try { sessionStorage.setItem('reclutapp.espera.avisado', '1'); } catch { /* sin storage */ }
+  setTimeout(() => toast(`Tenés ${n} ${n === 1 ? 'candidato' : 'candidatos'} en espera`, 'info', 7000), 600);
+}
+
+// Sectores para "Referir" (lista de la base, sin datos de personas)
+let sectoresRef = [];
+async function cargarSectores() {
+  if (sectoresRef.length) return;
+  const { data } = await sb.rpc('sectores_disponibles');
+  sectoresRef = opcionesDe(data || []);
+}
+
+async function abrir(id) {
+  await cargarSectores();
   const c = state.misEntrevistas.find((x) => x.id === id);
   if (!c) return;
   const ev = c.evaluacion || null;
@@ -308,7 +328,7 @@ function abrir(id) {
       ${c.stage === 'cancelado' ? html`<div class="me-baja"><dt>Motivo de baja</dt><dd>${(c.motivos_baja || []).join(', ') || 'Sin motivo cargado'}${c.fecha_baja ? html` <small class="muted">· ${fmtDate(c.fecha_baja)}</small>` : ''}</dd></div>` : ''}
       ${c.cv_path ? html`<div><dt>CV</dt><dd><button type="button" class="btn btn--sm" data-act="cv">Ver CV</button></dd></div>` : ''}
     </dl>
-    ${evaluacionPane(ev, { recomendar: true, puedeRecomendar: abierta })}
+    ${evaluacionPane(ev, { recomendar: true, puedeRecomendar: abierta, deRRHH: c.rrhh || [], referir: { sectores: sectoresRef } })}
     <div class="form-actions ficha-acciones"><span class="spacer"></span>
       <button type="button" class="btn btn--ghost" data-close>Cancelar</button>
       <button type="submit" class="btn btn--primary">Guardar</button>
@@ -326,11 +346,12 @@ function abrir(id) {
     e.preventDefault();
     const valores = leerEvaluacion(form);
     const fila = armarEvaluacion(valores, ev, { hoy: todayISO() });
-    const nueva = valores.decision && valores.decision !== ev?.decision;
-    if (nueva && !(await confirmDialog(`${valores.decision === 'rechazado' ? '¿Recomendar no continuar' : '¿Recomendar avanzar'} con ${c.nombre}? RRHH recibe el aviso y confirma el resultado.`, { ok: 'Enviar a RRHH' }))) return;
+    const nueva = ['aprobado', 'rechazado'].includes(valores.decision) && valores.decision !== ev?.decision;
+    if (nueva && !(await confirmDialog(`${valores.decision === 'rechazado' ? '¿Marcar que no continúa' : '¿Marcar que avanza'} ${c.nombre}? RRHH recibe el aviso y confirma el resultado.`, { ok: 'Enviar a RRHH' }))) return;
+    const refNueva = valores.referir_sector && (valores.referir_sector !== ev?.referir_sector || (valores.referir_subsector || null) !== (ev?.referir_subsector || null));
     const btn = e.submitter; btn.disabled = true;
     try { await guardarEvaluacion(sb, c.id, fila, ev); } catch (err) { btn.disabled = false; toast(err.message || String(err), 'error'); return; }
-    toast(nueva ? 'Recomendación enviada a RRHH' : 'Evaluación guardada', 'ok');
+    toast(nueva ? 'Resultado enviado a RRHH' : refNueva ? 'Referencia enviada a RRHH' : valores.decision === 'espera' && ev?.decision !== 'espera' ? 'Candidato en espera' : 'Evaluación guardada', 'ok');
     closeDrawer();
     await loadAll({ silent: true });
   });

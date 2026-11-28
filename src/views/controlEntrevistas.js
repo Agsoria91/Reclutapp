@@ -66,6 +66,11 @@ export function renderControl(el, tab, tabs) {
         ${tarjetaEval(ev, { auditar: true })}</div>`; })}</div>`
       : html`<p class="muted">No hay recomendaciones pendientes.</p>`}
     </section>
+    ${(() => { const refs = (state.evaluaciones || []).filter((ev) => ev.referido_estado === 'pendiente'); return refs.length ? html`<section class="card"><h2 class="card-title">Referidos a otro sector <small class="muted">${refs.length}</small></h2>
+      <div class="cc-revisar">${refs.map((ev) => { const c = cById.get(ev.candidate_id); return html`<div class="cc-item">
+        <div class="cc-cand"><button type="button" class="link-btn" data-cc-cand="${ev.candidate_id}"><b>${c?.nombre || 'Candidato'}</b></button>
+          <small class="muted block">${[c?.posicion, c?.subsector || c?.servicio, c?.area].filter(Boolean).join(' · ')}</small>${c ? stagePill(c.stage, { small: true }) : ''}</div>
+        ${tarjetaEval(ev, { auditar: true })}</div>`; })}</div></section>` : ''; })()}
     <section class="card"><h2 class="card-title">Desempeño por entrevistador</h2>
       ${filas.length ? html`<div class="table-wrap"><table class="tbl">
         <thead><tr><th>Entrevistador</th><th class="num">Entrevistados</th><th class="num">Devoluciones</th><th class="num">Sin devolución</th><th class="num" title="Evaluaciones con las 4 habilidades, categoría y comentario">Calidad</th><th>Puntaje promedio</th><th class="num">Días de devolución</th><th class="num">Para revisar</th><th class="num hide-sm">Confirmadas</th><th class="num hide-sm">No confirmadas</th></tr></thead>

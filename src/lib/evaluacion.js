@@ -9,6 +9,8 @@ export const ETIQUETAS = [
   'Buena actitud', 'Muy predispuesto', 'Joven sin experiencia', 'Disponible para diagramas de campo',
   'Potencial para otro puesto', 'Requiere capacitación',
 ];
+// Semáforo de la entrevista: avanza (verde), en espera (amarillo), no continúa (rojo)
+export const DECISIONES = ['aprobado', 'espera', 'rechazado'];
 export const NIVELES = [[80, 'Destacado', 'ok'], [60, 'Adecuado', 'medio'], [0, 'A desarrollar', 'bajo']];
 
 const nota = (v) => { const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= 5 ? n : null; };
@@ -23,7 +25,7 @@ export function puntaje(ev) {
   return { pct, nivel, tono, calificados: notas.length, total: CRITERIOS.length };
 }
 
-export const tieneEvaluacion = (ev) => !!ev && (puntaje(ev) != null || (ev.etiquetas || []).length > 0 || !!String(ev.comentario || '').trim() || !!ev.categoria_sugerida || !!ev.decision);
+export const tieneEvaluacion = (ev) => !!ev && (!!ev.referir_sector || ev.remuneracion_pretendida > 0 || puntaje(ev) != null || (ev.etiquetas || []).length > 0 || !!String(ev.comentario || '').trim() || !!ev.categoria_sugerida || !!ev.decision);
 
 // Arma la fila de evaluación desde el formulario. undefined = no hay nada que guardar;
 // null = se borró todo (eliminar la previa). La fecha solo cambia si cambió el contenido.
@@ -32,10 +34,13 @@ export function armarEvaluacion(valores, previa, { hoy }) {
   ev.etiquetas = (valores.etiquetas || []).filter((t) => ETIQUETAS.includes(t));
   ev.comentario = String(valores.comentario || '').trim() || null;
   ev.categoria_sugerida = CATEGORIAS.includes(valores.categoria_sugerida) ? valores.categoria_sugerida : null;
-  if ('decision' in valores) { ev.decision = ['aprobado', 'rechazado'].includes(valores.decision) ? valores.decision : null; ev.motivo = ev.decision === 'rechazado' ? valores.motivo || null : null; }
+  if ('decision' in valores) { ev.decision = DECISIONES.includes(valores.decision) ? valores.decision : null; ev.motivo = ev.decision === 'rechazado' ? valores.motivo || null : null; }
+  if ('remuneracion_pretendida' in valores) { const n = Number(String(valores.remuneracion_pretendida ?? '').replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.')); ev.remuneracion_pretendida = Number.isFinite(n) && n > 0 ? n : null; }
+  if ('referir_sector' in valores) { ev.referir_sector = String(valores.referir_sector || '').trim() || null; ev.referir_subsector = ev.referir_sector ? String(valores.referir_subsector || '').trim() || null : null; }
   if (!tieneEvaluacion(ev)) return previa ? null : undefined;
+  const opc = ['decision', 'motivo', 'remuneracion_pretendida', 'referir_sector', 'referir_subsector'].filter((k) => k in ev);
   const clave = (x) => JSON.stringify([...CRITERIOS.map(([k]) => nota(x?.[k])), [...(x?.etiquetas || [])].sort(), x?.comentario || null, x?.categoria_sugerida || null,
-    'decision' in ev ? [x?.decision || null, x?.motivo || null] : null]);
+    ...opc.map((k) => (x?.[k] == null ? null : String(x[k])))]);
   if (previa && clave(previa) === clave(ev)) return { ...ev, fecha: previa.fecha, sinCambios: true };
   return { ...ev, fecha: hoy };
 }

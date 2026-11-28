@@ -53,3 +53,12 @@ test('avanceProceso: de CV recibido (0 %) a Ingresado (100 %)', async () => {
   assert.equal(avanceProceso('ingresado', st), 100);
   assert.equal(avanceProceso('cancelado', st), null);
 });
+
+test('armarEvaluacion: semáforo, remuneración y referir', async () => {
+  const { armarEvaluacion } = await import('../src/lib/evaluacion.js');
+  const ev = armarEvaluacion({ actitud: '4', decision: 'espera', remuneracion_pretendida: '$ 1.500.000', referir_sector: 'Mantenimiento', referir_subsector: 'Eléctrico' }, null, { hoy: '2026-11-28' });
+  assert.equal(ev.decision, 'espera'); assert.equal(ev.remuneracion_pretendida, 1500000); assert.equal(ev.referir_subsector, 'Eléctrico');
+  const sin = armarEvaluacion({ actitud: '4', referir_sector: '', referir_subsector: 'Eléctrico' }, null, { hoy: '2026-11-28' });
+  assert.equal(sin.referir_sector, null); assert.equal(sin.referir_subsector, null);
+  assert.ok(armarEvaluacion({ referir_sector: 'Producción' }, null, { hoy: 'x' }), 'solo referir ya cuenta como evaluación');
+});
