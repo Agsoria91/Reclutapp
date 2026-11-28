@@ -91,10 +91,23 @@ function datos() {
   // ingresos previstos (Agenda) y uno en Próximo ingreso sin fecha confirmada
   positions.filter((p) => ['cv_recibido', 'entrevista'].includes(p.stage)).slice(0, 4).forEach((p, i) => { p.ingreso_previsto = rel(3 + i * 4); });
   const pi = positions.find((p) => p.stage === 'proximo_ingreso'); if (pi) { pi.ingreso_previsto = rel(9); pi.fecha_ingreso = null; }
+  // semáforo "en espera", remuneración pretendida (RRHH) y referidos a otro sector
+  evaluaciones.forEach((e, i) => {
+    if (e.rol === 'rrhh') e.remuneracion_pretendida = 1200000 + (i % 5) * 150000;
+    if (e.rol === 'entrevistador' && i % 7 === 3) { e.decision = 'espera'; e.revision = null; }
+    if (e.rol === 'entrevistador' && i % 6 === 1) { e.referir_sector = 'Mantenimiento'; e.referir_subsector = 'Eléctrico'; e.referido_estado = 'pendiente'; }
+  });
+  // un candidato en entrevista, en espera para el supervisor y con entrevista de RRHH
+  const enEsp = candidates.find((c) => /manten/i.test(c.servicio || '') && ['cv_recibido', 'entrevista'].includes(c.stage));
+  if (enEsp) {
+    evaluaciones.push({ id: 'e-esp', candidate_id: enEsp.id, evaluador: 'sup1', evaluador_nombre: 'Supervisor Mantenimiento', evaluador_email: 'sup1@ejemplo.com', rol: 'entrevistador', actitud: 5, tecnico: 4, experiencia: 3, seguridad: 4, etiquetas: ['Muy predispuesto'], comentario: 'Buen perfil, esperar más opciones.', decision: 'espera', categoria_sugerida: 'Medio oficial', fecha: fecha(11, 0) });
+    evaluaciones.push({ id: 'e-esp-rh', candidate_id: enEsp.id, evaluador: 'x', evaluador_nombre: 'RRHH Demo', evaluador_email: 'rrhh@ejemplo.com', rol: 'rrhh', actitud: 4, tecnico: 3, experiencia: 3, seguridad: 4, etiquetas: ['Buena actitud'], comentario: 'Vive cerca del yacimiento. Disponible para diagrama 14x14.', remuneracion_pretendida: 1450000, categoria_sugerida: 'Ayudante', fecha: fecha(10, 0) });
+  }
   // lista del entrevistador (lo que devuelve mis_entrevistas: sin datos personales)
   const misEntrevistas = candidates.filter((c) => /manten/i.test(c.servicio || '')).filter((c) => ['cv_recibido', 'entrevista'].includes(c.stage) || c.en_entrevista || evaluaciones.some((e) => e.candidate_id === c.id && e.evaluador === 'sup1'))
     .map((c) => ({ id: c.id, nombre: c.nombre, area: c.area, servicio: c.servicio, subsector: c.subsector, posicion: c.posicion, stage: c.stage, cv_recibido: c.cv_recibido, en_entrevista: c.en_entrevista, localidad: c.localidad, procedencia: c.procedencia, cv_path: null, motivos_baja: c.motivos_baja || [], fecha_baja: c.fecha_baja || null,
-      evaluacion: evaluaciones.find((e) => e.candidate_id === c.id && e.evaluador === 'sup1') || null }));
+      evaluacion: evaluaciones.find((e) => e.candidate_id === c.id && e.evaluador === 'sup1') || null,
+      rrhh: evaluaciones.filter((e) => e.candidate_id === c.id && e.rol === 'rrhh').map(({ remuneracion_pretendida, evaluador_email, ...r }) => r) }));
   misEntrevistas.filter((c) => ['cv_recibido', 'entrevista'].includes(c.stage)).forEach((c, i) => { c.en_entrevista = rel(1 + i * 2); });
   return { candidates, positions, nomina, evaluaciones, misEntrevistas, entrevistadores };
 };

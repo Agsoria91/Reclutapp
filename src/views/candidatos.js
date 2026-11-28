@@ -411,7 +411,7 @@ export function openCandidate(id, { volver, pane } = {}) {
       </div>
       <div class="ficha-pane" data-pane="evaluacion" hidden>${(() => {
         const uid = state.session?.user?.id; const evs = c._evals || [];
-        return evaluacionPane(evs.find((x) => x.evaluador === uid), { otros: evs.filter((x) => x.evaluador !== uid), titulo: evs.some((x) => x.evaluador !== uid) ? 'Mi evaluación' : '' });
+        return evaluacionPane(evs.find((x) => x.evaluador === uid), { otros: evs.filter((x) => x.evaluador !== uid), titulo: evs.some((x) => x.evaluador !== uid) ? 'Mi evaluación' : '', remuneracion: true });
       })()}</div>
       <div class="ficha-pane" data-pane="medico" hidden><div class="form-grid">${examenFields(c)}</div></div>
       <div class="ficha-pane" data-pane="datos" hidden>
@@ -645,18 +645,19 @@ function entrevistasBox(c) {
   </div>`;
 }
 
-function nuevaEntrevista(c) {
+export function nuevaEntrevista(c, pre = {}) {
   if (!String(c.dni || '').replace(/\D/g, '')) {
     toast('Cargá el DNI en la ficha para vincular las entrevistas de la persona.', 'error');
     openCandidate(c.id);
     return;
   }
   const root = openDrawer(html`<form id="ent-form" class="form-grid">
-      ${pickField('Área', 'area', '', [state.candidates.map((x) => x.area), state.positions.map((x) => x.yacimiento)])}
-      ${pickField('Servicio / Sector', 'servicio', '', state.candidates.map((x) => x.servicio))}
+      ${pickField('Área', 'area', pre.area || '', [state.candidates.map((x) => x.area), state.positions.map((x) => x.yacimiento)])}
+      ${pickField('Servicio / Sector', 'servicio', pre.servicio || '', state.candidates.map((x) => x.servicio))}
+      ${pickField('Especialidad', 'subsector', pre.subsector || '', [SUBSECTORES, state.candidates.map((x) => x.subsector)])}
       ${pickField('Posición', 'posicion', c.posicion, state.candidates.map((x) => x.posicion))}
-      ${field('En entrevista', 'en_entrevista', todayISO(), { type: 'date' })}
-      ${field('Comentarios', 'comentarios', '', { type: 'textarea', span: 2 })}
+      ${field('En entrevista', 'en_entrevista', pre.en_entrevista === undefined ? todayISO() : pre.en_entrevista, { type: 'date' })}
+      ${field('Comentarios', 'comentarios', pre.comentarios || '', { type: 'textarea', span: 2 })}
       <div class="form-actions field--wide">
         <span class="spacer"></span>
         <button type="button" class="btn btn--ghost" data-act="volver-ent">Cancelar</button>
@@ -678,6 +679,7 @@ function nuevaEntrevista(c) {
     const { data: nuevo, error } = await sb.from('candidates').insert(data).select('id').single();
     btn.disabled = false;
     if (error) return toast(error.message, 'error');
+    if (pre.onCreado) { try { await pre.onCreado(nuevo.id); } catch (err) { toast(err.message || String(err), 'error'); } }
     toast('Entrevista creada', 'ok');
     closeDrawer();
     await loadAll({ silent: true });

@@ -22,6 +22,7 @@ export function items() {
   const mes = monthKey(hoy);
   return [
     ['entrevistas', (state.evaluaciones || []).filter((ev) => ev.revision === 'pendiente').length, (n) => `${n} ${n === 1 ? 'resultado de entrevista' : 'resultados de entrevista'} para revisar`, 'alerta'],
+    ['referidos', (state.evaluaciones || []).filter((ev) => ev.referido_estado === 'pendiente').length, (n) => `${n} ${n === 1 ? 'candidato referido' : 'candidatos referidos'} a otro sector`, 'aviso'],
     ['avisar', pendientesDeAviso().length, (n) => `${n} ${n === 1 ? 'aviso pendiente' : 'avisos pendientes'}`, 'aviso'],
     ['demorados', state.candidates.filter((c) => estaDemorado(c, hoy)).length, (n) => `${n} ${n === 1 ? 'proceso demorado' : 'procesos demorados'}`, 'alerta'],
     ['interconsulta', state.candidates.filter((c) => c.epo && estadoMedico(c).code === 'interconsulta').length, (n) => `${n} ${n === 1 ? 'interconsulta abierta' : 'interconsultas abiertas'}`, 'aviso'],
@@ -42,7 +43,7 @@ export function paraHoy() {
 
 // Lleva a la pantalla con el filtro aplicado
 export async function irA(k) {
-  if (k === 'entrevistas') {
+  if (k === 'entrevistas' || k === 'referidos') {
     (await import('./ui.js')).saveLocal('reclutapp.tab.entrevistas', 'control');
     if (location.hash.startsWith('#/entrevistas')) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#/entrevistas';
   } else if (k === 'avisar' || k === 'demorados') {
