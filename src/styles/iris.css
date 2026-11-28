@@ -1662,3 +1662,4 @@ dialog.buscador::backdrop { background: rgba(8, 18, 14, .45); }
 .me-leyenda i { width: 12px; height: 12px; border-radius: 3px; }
 .me-leyenda b { font-family: var(--font-num); }
 .me-leyenda small { color: var(--text-2); min-width: 3.5ch; text-align: right; }
+.me-baja dd { color: var(--st-red); }

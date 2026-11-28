@@ -93,7 +93,7 @@ function datos() {
   const pi = positions.find((p) => p.stage === 'proximo_ingreso'); if (pi) { pi.ingreso_previsto = rel(9); pi.fecha_ingreso = null; }
   // lista del entrevistador (lo que devuelve mis_entrevistas: sin datos personales)
   const misEntrevistas = candidates.filter((c) => /manten/i.test(c.servicio || '')).filter((c) => ['cv_recibido', 'entrevista'].includes(c.stage) || c.en_entrevista || evaluaciones.some((e) => e.candidate_id === c.id && e.evaluador === 'sup1'))
-    .map((c) => ({ id: c.id, nombre: c.nombre, area: c.area, servicio: c.servicio, subsector: c.subsector, posicion: c.posicion, stage: c.stage, cv_recibido: c.cv_recibido, en_entrevista: c.en_entrevista, localidad: c.localidad, procedencia: c.procedencia, cv_path: null,
+    .map((c) => ({ id: c.id, nombre: c.nombre, area: c.area, servicio: c.servicio, subsector: c.subsector, posicion: c.posicion, stage: c.stage, cv_recibido: c.cv_recibido, en_entrevista: c.en_entrevista, localidad: c.localidad, procedencia: c.procedencia, cv_path: null, motivos_baja: c.motivos_baja || [], fecha_baja: c.fecha_baja || null,
       evaluacion: evaluaciones.find((e) => e.candidate_id === c.id && e.evaluador === 'sup1') || null }));
   misEntrevistas.filter((c) => ['cv_recibido', 'entrevista'].includes(c.stage)).forEach((c, i) => { c.en_entrevista = rel(1 + i * 2); });
   return { candidates, positions, nomina, evaluaciones, misEntrevistas, entrevistadores };
