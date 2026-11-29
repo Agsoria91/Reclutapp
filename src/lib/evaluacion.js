@@ -82,3 +82,22 @@ export function avanceProceso(stage, stages = []) {
   if (stage === 'cancelado' || i < 0 || pasos.length < 2) return null;
   return Math.round((i / (pasos.length - 1)) * 100);
 }
+
+// "En espera": a los 15 días se avisa al supervisor y a RRHH para que alguien decida
+export const ESPERA_DIAS = 15;
+const dias = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
+export function diasEnEspera(ev, hoy) {
+  if (ev?.decision !== 'espera') return null;
+  const desde = ev.decision_fecha || ev.fecha;
+  return desde ? Math.max(0, dias(desde, hoy)) : null;
+}
+export const esperaVencida = (ev, hoy) => (diasEnEspera(ev, hoy) ?? -1) >= ESPERA_DIAS;
+
+// Bandas de remuneración por categoría: ¿la pretensión queda por encima o por debajo?
+export function compararBanda(remu, categoria, bandas = []) {
+  const b = bandas.find((x) => x.categoria === categoria);
+  if (!remu || !b || (b.minimo == null && b.maximo == null)) return null;
+  if (b.maximo != null && remu > Number(b.maximo)) return { estado: 'arriba', banda: b };
+  if (b.minimo != null && remu < Number(b.minimo)) return { estado: 'abajo', banda: b };
+  return { estado: 'dentro', banda: b };
+}

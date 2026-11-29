@@ -100,7 +100,7 @@ function datos() {
   // un candidato en entrevista, en espera para el supervisor y con entrevista de RRHH
   const enEsp = candidates.find((c) => /manten/i.test(c.servicio || '') && ['cv_recibido', 'entrevista'].includes(c.stage));
   if (enEsp) {
-    evaluaciones.push({ id: 'e-esp', candidate_id: enEsp.id, evaluador: 'sup1', evaluador_nombre: 'Supervisor Mantenimiento', evaluador_email: 'sup1@ejemplo.com', rol: 'entrevistador', actitud: 5, tecnico: 4, experiencia: 3, seguridad: 4, etiquetas: ['Muy predispuesto'], comentario: 'Buen perfil, esperar más opciones.', decision: 'espera', categoria_sugerida: 'Medio oficial', fecha: fecha(11, 0) });
+    evaluaciones.push({ id: 'e-esp', candidate_id: enEsp.id, evaluador: 'sup1', evaluador_nombre: 'Supervisor Mantenimiento', evaluador_email: 'sup1@ejemplo.com', rol: 'entrevistador', actitud: 5, tecnico: 4, experiencia: 3, seguridad: 4, etiquetas: ['Muy predispuesto'], comentario: 'Buen perfil, esperar más opciones.', decision: 'espera', decision_fecha: rel(-20), categoria_sugerida: 'Medio oficial', fecha: fecha(11, 0) });
     evaluaciones.push({ id: 'e-esp-rh', candidate_id: enEsp.id, evaluador: 'x', evaluador_nombre: 'RRHH Demo', evaluador_email: 'rrhh@ejemplo.com', rol: 'rrhh', actitud: 4, tecnico: 3, experiencia: 3, seguridad: 4, etiquetas: ['Buena actitud'], comentario: 'Vive cerca del yacimiento. Disponible para diagrama 14x14.', remuneracion_pretendida: 1450000, categoria_sugerida: 'Ayudante', fecha: fecha(10, 0) });
   }
   // lista del entrevistador (lo que devuelve mis_entrevistas: sin datos personales)
@@ -109,7 +109,9 @@ function datos() {
       evaluacion: evaluaciones.find((e) => e.candidate_id === c.id && e.evaluador === 'sup1') || null,
       rrhh: evaluaciones.filter((e) => e.candidate_id === c.id && e.rol === 'rrhh').map(({ remuneracion_pretendida, evaluador_email, ...r }) => r) }));
   misEntrevistas.filter((c) => ['cv_recibido', 'entrevista'].includes(c.stage)).forEach((c, i) => { c.en_entrevista = rel(1 + i * 2); });
-  return { candidates, positions, nomina, evaluaciones, misEntrevistas, entrevistadores };
+  const bandas = [['Ingresante sin experiencia', 900000, 1100000], ['Ayudante', 1100000, 1350000], ['Medio oficial', 1350000, 1600000], ['Oficial', 1600000, 1900000], ['Especializado', 1900000, 2400000]]
+    .map(([categoria, minimo, maximo]) => ({ categoria, minimo, maximo }));
+  return { candidates, positions, nomina, evaluaciones, misEntrevistas, entrevistadores, bandas };
 };
 
 const STAGES = [{"code":"sin_candidato","label":"Sin candidato","orden":0,"color":"neutral","es_activa":false},{"code":"cv_recibido","label":"CV Recibido","orden":10,"color":"sky","es_activa":true},{"code":"entrevista","label":"Entrevista","orden":20,"color":"blue","es_activa":true},{"code":"entrevista_aprobada","label":"Entrevista Aprobada","orden":30,"color":"navy","es_activa":true},{"code":"validacion_rrll","label":"Validación RRLL","orden":40,"color":"plum","es_activa":true},{"code":"propuesta","label":"Propuesta / Oferta","orden":50,"color":"violet","es_activa":true},{"code":"examen_medico","label":"Examen Médico","orden":60,"color":"orange","es_activa":true},{"code":"apto","label":"Apto","orden":70,"color":"yellow","es_activa":true},{"code":"proximo_ingreso","label":"Próximo ingreso","orden":80,"color":"lime","es_activa":true},{"code":"ingresado","label":"Ingresado","orden":90,"color":"green","es_activa":false},{"code":"cancelado","label":"Cancelado","orden":99,"color":"red","es_activa":false}];

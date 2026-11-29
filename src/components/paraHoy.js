@@ -9,6 +9,7 @@ import { preingresoProgress } from './ingreso.js';
 import { estadoMedico } from './examen.js';
 import { icono } from './iconos.js';
 import { cumplesCampana, hayCumples } from './cumples.js';
+import { esperaVencida, ESPERA_DIAS } from '../lib/evaluacion.js';
 
 const masDias = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
@@ -22,6 +23,7 @@ export function items() {
   const mes = monthKey(hoy);
   return [
     ['entrevistas', (state.evaluaciones || []).filter((ev) => ev.revision === 'pendiente').length, (n) => `${n} ${n === 1 ? 'resultado de entrevista' : 'resultados de entrevista'} para revisar`, 'alerta'],
+    ['espera', (state.evaluaciones || []).filter((ev) => ev.rol === 'entrevistador' && esperaVencida(ev, hoy) && ['cv_recibido', 'entrevista'].includes(byId.get(ev.candidate_id)?.stage)).length, (n) => `${n} ${n === 1 ? 'candidato' : 'candidatos'} en espera hace más de ${ESPERA_DIAS} días`, 'alerta'],
     ['referidos', (state.evaluaciones || []).filter((ev) => ev.referido_estado === 'pendiente').length, (n) => `${n} ${n === 1 ? 'candidato referido' : 'candidatos referidos'} a otro sector`, 'aviso'],
     ['avisar', pendientesDeAviso().length, (n) => `${n} ${n === 1 ? 'aviso pendiente' : 'avisos pendientes'}`, 'aviso'],
     ['demorados', state.candidates.filter((c) => estaDemorado(c, hoy)).length, (n) => `${n} ${n === 1 ? 'proceso demorado' : 'procesos demorados'}`, 'alerta'],
@@ -43,7 +45,7 @@ export function paraHoy() {
 
 // Lleva a la pantalla con el filtro aplicado
 export async function irA(k) {
-  if (k === 'entrevistas' || k === 'referidos') {
+  if (k === 'entrevistas' || k === 'referidos' || k === 'espera') {
     (await import('./ui.js')).saveLocal('reclutapp.tab.entrevistas', 'control');
     if (location.hash.startsWith('#/entrevistas')) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#/entrevistas';
   } else if (k === 'avisar' || k === 'demorados') {

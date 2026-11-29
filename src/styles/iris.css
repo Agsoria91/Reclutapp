@@ -1678,3 +1678,25 @@ dialog.buscador::backdrop { background: rgba(8, 18, 14, .45); }
 .ev-remu { max-width: 320px; }
 .mk-grid--6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (min-width: 1300px) { .mk-grid--6 { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+
+/* ---------- en espera vencida, bandas y comparador ---------- */
+.ev-espera-dias { display: inline-block; margin-left: 8px; font-size: 11.5px; font-weight: 600; color: #9A6A00; }
+.ev-espera-dias.is-vencida { color: var(--st-red); }
+.cmp-banda { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font: 700 11px var(--font-sans); }
+.cmp-banda--arriba { background: color-mix(in srgb, var(--st-red) 14%, transparent); color: var(--st-red); }
+.cmp-banda--abajo { background: color-mix(in srgb, #E3A51B 18%, transparent); color: #9A6A00; }
+.cmp-banda--dentro { background: color-mix(in srgb, var(--ir-pri) 14%, transparent); color: var(--ir-pri); }
+.cc-bandas { display: grid; gap: 8px; max-width: 640px; }
+.cc-bandas-fila { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; align-items: center; }
+.cc-bandas-head { font: 700 11.5px var(--font-sans); text-transform: uppercase; letter-spacing: .05em; color: var(--text-2); }
+.cc-bandas input { padding: 8px 10px; border: 1px solid var(--ir-line); border-radius: 8px; background: var(--ir-card); color: var(--text); font: 500 14px var(--font-num); }
+.cmp-wrap { overflow-x: auto; }
+.cmp { width: 100%; border-collapse: collapse; min-width: 640px; }
+.cmp th, .cmp td { padding: 10px 12px; border-bottom: 1px solid var(--ir-line); vertical-align: top; text-align: left; font-size: 13.5px; }
+.cmp thead th { background: var(--ir-tabs); }
+.cmp thead th.is-mejor { box-shadow: inset 0 3px 0 var(--ir-pri); }
+.cmp tbody th { width: 170px; color: var(--text-2); font-weight: 600; font-size: 12.5px; }
+.cmp-ev { display: block; margin-bottom: 4px; }
+.cmp-coment { margin: 0 0 6px; font-size: 12.5px; }
+.ev-sel { width: 36px; }
+.ev-sel input { width: 17px; height: 17px; accent-color: var(--ir-pri); }

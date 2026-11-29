@@ -6,7 +6,11 @@ import { daysBetween } from '../lib/format.js';
 import { mHead, mKpis, mTabs } from '../components/moderno.js';
 import { mascot } from '../components/mascot.js';
 import { stagePill } from '../components/ui.js';
-import { puntajeGrupo, tieneEvaluacion, completa, enAlcance } from '../lib/evaluacion.js';
+import { puntajeGrupo, tieneEvaluacion, completa, enAlcance, esperaVencida, diasEnEspera, ESPERA_DIAS, CATEGORIAS } from '../lib/evaluacion.js';
+import { todayISO, fmtMoney } from '../lib/format.js';
+import { sb } from '../lib/supabase.js';
+import { loadAll } from '../lib/store.js';
+import { toast } from '../components/ui.js';
 import { barraPuntaje, tarjetaEval } from '../components/evaluacion.js';
 
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : null);
@@ -71,6 +75,13 @@ export function renderControl(el, tab, tabs) {
         <div class="cc-cand"><button type="button" class="link-btn" data-cc-cand="${ev.candidate_id}"><b>${c?.nombre || 'Candidato'}</b></button>
           <small class="muted block">${[c?.posicion, c?.subsector || c?.servicio, c?.area].filter(Boolean).join(' · ')}</small>${c ? stagePill(c.stage, { small: true }) : ''}</div>
         ${tarjetaEval(ev, { auditar: true })}</div>`; })}</div></section>` : ''; })()}
+    ${(() => { const hoy = todayISO(); const xs = (state.evaluaciones || []).filter((ev) => ev.rol === 'entrevistador' && esperaVencida(ev, hoy) && ['cv_recibido', 'entrevista'].includes(cById.get(ev.candidate_id)?.stage))
+        .sort((a, b) => diasEnEspera(b, hoy) - diasEnEspera(a, hoy));
+      return xs.length ? html`<section class="card"><h2 class="card-title">En espera hace más de ${ESPERA_DIAS} días <small class="muted">${xs.length}</small></h2>
+        <ul class="user-list">${xs.map((ev) => { const c = cById.get(ev.candidate_id); return html`<li>
+          <span><button type="button" class="link-btn" data-cc-cand="${ev.candidate_id}"><b>${c?.nombre || 'Candidato'}</b></button>
+            <small class="muted block">${[c?.posicion, c?.subsector || c?.servicio, c?.area].filter(Boolean).join(' · ')} · ${ev.evaluador_nombre || 'Entrevistador'}</small></span>
+          <span class="ev-espera-dias is-vencida">hace ${diasEnEspera(ev, hoy)} días</span></li>`; })}</ul></section>` : ''; })()}
     <section class="card"><h2 class="card-title">Desempeño por entrevistador</h2>
       ${filas.length ? html`<div class="table-wrap"><table class="tbl">
         <thead><tr><th>Entrevistador</th><th class="num">Entrevistados</th><th class="num">Devoluciones</th><th class="num">Sin devolución</th><th class="num" title="Evaluaciones con las 4 habilidades, categoría y comentario">Calidad</th><th>Puntaje promedio</th><th class="num">Días de devolución</th><th class="num">Para revisar</th><th class="num hide-sm">Confirmadas</th><th class="num hide-sm">No confirmadas</th></tr></thead>
@@ -82,10 +93,33 @@ export function renderControl(el, tab, tabs) {
         </tr>`)}</tbody></table></div>`
       : mascot('empty', { compact: true, size: 110, text: 'Todavía no hay entrevistadores ni evaluaciones.' })}
     </section>
+    <section class="card"><h2 class="card-title">Bandas de remuneración bruta por categoría</h2>
+      <form class="cc-bandas" data-cc-bandas>
+        <div class="cc-bandas-fila cc-bandas-head"><span>Categoría</span><span>Mínimo</span><span>Máximo</span></div>
+        ${CATEGORIAS.map((cat) => { const b = (state.bandas || []).find((x) => x.categoria === cat) || {}; return html`<div class="cc-bandas-fila">
+          <span>${cat}</span>
+          <input name="min|${cat}" inputmode="numeric" value="${b.minimo != null ? fmtMoney(b.minimo) : ''}" placeholder="$" aria-label="Mínimo ${cat}" autocomplete="off">
+          <input name="max|${cat}" inputmode="numeric" value="${b.maximo != null ? fmtMoney(b.maximo) : ''}" placeholder="$" aria-label="Máximo ${cat}" autocomplete="off"></div>`; })}
+        <div class="form-actions"><span class="spacer"></span><button type="submit" class="btn btn--primary btn--sm">Guardar bandas</button></div>
+      </form>
+    </section>
   </div>`);
 
   if (!el._ccBound) {
     el._ccBound = true;
+    el.addEventListener('submit', async (e) => {
+      const f = e.target.closest('[data-cc-bandas]');
+      if (!f) return;
+      e.preventDefault();
+      const num = (v) => { const n = Number(String(v || '').replace(/[^\d,]/g, '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : null; };
+      const filas = CATEGORIAS.map((cat) => ({ categoria: cat, minimo: num(f.elements[`min|${cat}`].value), maximo: num(f.elements[`max|${cat}`].value) }));
+      const mal = filas.find((x) => x.minimo != null && x.maximo != null && x.minimo > x.maximo);
+      if (mal) { toast(`En ${mal.categoria} el mínimo es mayor que el máximo.`, 'error'); return; }
+      const { error } = await sb.from('bandas_categoria').upsert(filas, { onConflict: 'categoria' });
+      if (error) { toast(error.message, 'error'); return; }
+      toast('Bandas guardadas', 'ok');
+      await loadAll({ silent: true });
+    });
     el.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-cc-cand]');
       if (b) (await import('./candidatos.js')).openCandidate(b.dataset.ccCand, { pane: 'evaluacion' });

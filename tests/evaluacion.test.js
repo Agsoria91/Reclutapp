@@ -62,3 +62,21 @@ test('armarEvaluacion: semáforo, remuneración y referir', async () => {
   assert.equal(sin.referir_sector, null); assert.equal(sin.referir_subsector, null);
   assert.ok(armarEvaluacion({ referir_sector: 'Producción' }, null, { hoy: 'x' }), 'solo referir ya cuenta como evaluación');
 });
+
+test('en espera: días y vencimiento a los 15', async () => {
+  const { diasEnEspera, esperaVencida } = await import('../src/lib/evaluacion.js');
+  assert.equal(diasEnEspera({ decision: 'espera', decision_fecha: '2026-11-10' }, '2026-11-29'), 19);
+  assert.ok(esperaVencida({ decision: 'espera', decision_fecha: '2026-11-14' }, '2026-11-29'));
+  assert.ok(!esperaVencida({ decision: 'espera', decision_fecha: '2026-11-20' }, '2026-11-29'));
+  assert.equal(diasEnEspera({ decision: 'aprobado', decision_fecha: '2026-11-01' }, '2026-11-29'), null);
+});
+
+test('compararBanda: arriba, abajo, dentro o sin banda', async () => {
+  const { compararBanda } = await import('../src/lib/evaluacion.js');
+  const bandas = [{ categoria: 'Oficial', minimo: 1000, maximo: 2000 }, { categoria: 'Ayudante', minimo: null, maximo: null }];
+  assert.equal(compararBanda(2500, 'Oficial', bandas).estado, 'arriba');
+  assert.equal(compararBanda(900, 'Oficial', bandas).estado, 'abajo');
+  assert.equal(compararBanda(1500, 'Oficial', bandas).estado, 'dentro');
+  assert.equal(compararBanda(1500, 'Ayudante', bandas), null);
+  assert.equal(compararBanda(null, 'Oficial', bandas), null);
+});
