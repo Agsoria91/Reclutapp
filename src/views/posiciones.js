@@ -509,6 +509,7 @@ export function openEditor(id) {
       return;
     }
     if (act === 'terna-add') { closeDrawer(); openAssignFromPosition(p, { mode: 'terna' }); }
+    if (act === 'terna-comparar') { const ids = (p._terna || []).filter((c) => c.stage !== 'cancelado').map((c) => c.id).slice(0, 4); (await import('../components/comparador.js')).abrirComparador(ids); }
     const cid = e.target.closest('[data-cid]')?.dataset.cid;
     if (act === 'cand-edit' && cid) {
       closeDrawer();
@@ -572,7 +573,7 @@ function ternaBox(p) {
   const vivos = terna.filter((c) => c.stage !== 'cancelado');
   return html`<section class="terna-box">
     <header><strong>Terna</strong> <span class="muted small">${vivos.length} en proceso para esta silla</span>
-      <span class="spacer"></span><button type="button" class="btn btn--sm" data-act="terna-add">+ Sumar candidato</button></header>
+      <span class="spacer"></span>${vivos.length >= 2 ? html`<button type="button" class="btn btn--sm" data-act="terna-comparar">Comparar terna</button>` : ''}<button type="button" class="btn btn--sm" data-act="terna-add">+ Sumar candidato</button></header>
     ${terna.length ? html`<ul class="terna-list">${terna.map((c) => {
       const main = c.id === p.candidate_id;
       const out = c.stage === 'cancelado';

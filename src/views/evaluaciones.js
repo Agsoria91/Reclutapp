@@ -12,6 +12,7 @@ const POR_ENTREVISTAR = new Set(['cv_recibido', 'entrevista']);
 let vista = 'pend';
 let etiqueta = null;
 let buscar = '';
+const seleccion = new Set(); // candidatos marcados para comparar (máx. 4)
 
 export function elegirVistaEval(v) { vista = v; }
 
@@ -51,11 +52,13 @@ export function renderEvaluaciones(el, tab, tabs) {
   <div class="m-cuerpo">${html`<section class="card">
     <header class="list-head ev-head">
       <input type="search" class="ev-buscar" placeholder="Buscar nombre, área o puesto" value="${buscar}" aria-label="Buscar">
+      ${vista !== 'pend' ? html`<button type="button" class="btn btn--sm ${seleccion.size >= 2 ? 'btn--primary' : ''}" data-ev-comparar ${seleccion.size < 2 ? html`disabled` : ''}>Comparar${seleccion.size ? ` (${seleccion.size})` : ''}</button>` : ''}
       ${vista !== 'pend' ? html`<div class="ev-etqs">${ETIQUETAS.map((t) => { const n = conEtq(t); return n ? html`<button type="button" class="chip ${etiqueta === t ? 'is-on' : ''}" data-evetq="${t}" aria-pressed="${etiqueta === t}">${t} <small>${n}</small></button>` : ''; })}</div>` : ''}
     </header>
     ${lista.length ? html`<div class="table-wrap"><table class="tbl tbl--ev">
-      <thead><tr><th>Candidato</th><th>Etapa</th><th class="hide-sm">${vista === 'pend' ? 'Entrevista' : 'Evaluado'}</th><th>Puntaje</th><th class="hide-sm">${vista === 'pend' ? 'Sector' : 'Entrevistó'}</th><th class="hide-sm">Observaciones</th></tr></thead>
+      <thead><tr>${vista !== 'pend' ? html`<th class="ev-sel"><span class="sr-only">Comparar</span></th>` : ''}<th>Candidato</th><th>Etapa</th><th class="hide-sm">${vista === 'pend' ? 'Entrevista' : 'Evaluado'}</th><th>Puntaje</th><th class="hide-sm">${vista === 'pend' ? 'Sector' : 'Entrevistó'}</th><th class="hide-sm">Observaciones</th></tr></thead>
       <tbody>${lista.map(({ c, p, evs, etq, fecha }) => html`<tr data-ev-cand="${c.id}" tabindex="0">
+        ${vista !== 'pend' ? html`<td class="ev-sel"><input type="checkbox" data-ev-marcar="${c.id}" aria-label="Comparar a ${c.nombre}" ${seleccion.has(c.id) ? html`checked` : ''} ${!seleccion.has(c.id) && seleccion.size >= 4 ? html`disabled` : ''}></td>` : ''}
         <td><strong>${c.nombre}</strong><small class="muted block">${[c.area, c.servicio, c.posicion].filter(Boolean).join(' · ')}</small></td>
         <td>${stagePill(c.stage, { small: true })}</td>
         <td class="hide-sm">${vista === 'pend' ? (c.en_entrevista ? fmtDate(c.en_entrevista) : html`<span class="muted">a coordinar</span>`) : fmtDate(fecha)}</td>
@@ -75,6 +78,10 @@ export function renderEvaluaciones(el, tab, tabs) {
       if (v) { vista = v.dataset.evvista; etiqueta = null; renderEvaluaciones(el, tab, tabs); return; }
       const t = e.target.closest('[data-evetq]');
       if (t) { etiqueta = etiqueta === t.dataset.evetq ? null : t.dataset.evetq; renderEvaluaciones(el, tab, tabs); return; }
+      const m = e.target.closest('[data-ev-marcar]');
+      if (m) { if (m.checked) seleccion.add(m.dataset.evMarcar); else seleccion.delete(m.dataset.evMarcar); renderEvaluaciones(el, tab, tabs); return; }
+      if (e.target.closest('.ev-sel')) return;
+      if (e.target.closest('[data-ev-comparar]')) { import('../components/comparador.js').then((x) => x.abrirComparador([...seleccion])); return; }
       const r = e.target.closest('[data-ev-cand]');
       if (r) abrir(r.dataset.evCand);
     });

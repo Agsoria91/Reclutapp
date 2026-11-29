@@ -9,7 +9,7 @@ import { fmtDate, norm, todayISO } from '../lib/format.js';
 import { openDrawer, closeDrawer, toast, confirmDialog, stagePill, animateIn, saveLocal, bars, prevSize, opcionesDe } from '../components/ui.js';
 import { mHead, mKpis, mTabs, subTab } from '../components/moderno.js';
 import { mascot } from '../components/mascot.js';
-import { puntaje, armarEvaluacion, tieneEvaluacion, avanceProceso, CRITERIOS, NIVELES } from '../lib/evaluacion.js';
+import { puntaje, armarEvaluacion, tieneEvaluacion, avanceProceso, CRITERIOS, NIVELES, diasEnEspera, esperaVencida, ESPERA_DIAS } from '../lib/evaluacion.js';
 import { feriado } from '../data/feriados.js';
 import { evaluacionPane, leerEvaluacion, bindEvaluacion, guardarEvaluacion, barraPuntaje, decisionChip, revisionChip, referidoTxt } from '../components/evaluacion.js';
 
@@ -51,7 +51,8 @@ export function render(el) {
   const hist = todos.filter((x) => !pend.includes(x));
   const revisar = todos.filter((x) => x.ev?.revision === 'pendiente');
   const espera = todos.filter((x) => x.ev?.decision === 'espera' && ABIERTAS.has(x.c.stage));
-  avisarEspera(espera.length);
+  const vencidas = espera.filter((x) => esperaVencida(x.ev, hoy));
+  avisarEspera(espera.length, vencidas.length);
   const proximas = todos.filter((x) => x.c.en_entrevista && x.c.en_entrevista >= hoy && ABIERTAS.has(x.c.stage));
   const notas = todos.map((x) => x.p?.pct).filter((n) => n != null);
   const promedio = notas.length ? Math.round(notas.reduce((a, b) => a + b, 0) / notas.length) : null;
@@ -63,7 +64,7 @@ export function render(el) {
   ${mKpis([
     { icono: 'entrevistas', label: 'Por entrevistar', valor: pend.length, id: 'me-pend', attrs: 'data-mevista="pend"', sel: tab === 'listado' && vista === 'pend', sub: 'sin evaluación' },
     { icono: 'candidatos', label: 'Historial', valor: hist.length, id: 'me-hist', attrs: 'data-mevista="hist"', sel: tab === 'listado' && vista === 'hist', sub: `${hist.filter((x) => x.hecha).length} con mi devolución` },
-    { icono: 'reloj', label: 'En espera', valor: espera.length, id: 'me-esp', tono: espera.length ? 'aviso' : '', attrs: 'data-mevista="espera"', sel: tab === 'listado' && vista === 'espera', sub: 'candidatos que te gustaron' },
+    { icono: 'reloj', label: 'En espera', valor: espera.length, id: 'me-esp', tono: vencidas.length ? 'alerta' : espera.length ? 'aviso' : '', attrs: 'data-mevista="espera"', sel: tab === 'listado' && vista === 'espera', sub: vencidas.length ? `${vencidas.length} hace más de ${ESPERA_DIAS} días` : 'candidatos que te gustaron' },
     { icono: 'reloj', label: 'Pendientes de RRHH', valor: revisar.length, id: 'me-rev', tono: revisar.length ? 'aviso' : '', attrs: 'data-mevista="rev"', sel: tab === 'listado' && vista === 'rev', sub: 'recomendaciones a confirmar' },
     { icono: 'alta', label: 'Puntaje promedio', valor: promedio ?? 0, sufijo: '%', id: 'me-prom', tono: promedio == null ? '' : promedio >= 80 ? 'ok' : promedio < 60 ? 'aviso' : '', barra: promedio ?? 0, sub: `${notas.length} ${notas.length === 1 ? 'evaluación' : 'evaluaciones'}` },
   ])}
@@ -132,7 +133,7 @@ function listado(todos, { pend, hist, revisar, proximas, espera }) {
         <td>${stagePill(c.stage, { small: true })}${c.stage === 'cancelado' && (c.motivos_baja || []).length ? html`<small class="muted block">${c.motivos_baja.join(', ')}</small>` : ''}</td>
         <td>${avanceHtml(c)}</td>
         <td>${c.en_entrevista ? fmtDate(c.en_entrevista) : html`<span class="muted">a coordinar</span>`}</td>
-        <td>${hecha ? html`${barraPuntaje(p, { chica: true })}${decisionChip(ev?.decision)}${revisionChip(ev?.revision)}${ev?.referir_sector ? html`<small class="muted block">${referidoTxt(ev)}</small>` : ''}` : html`<span class="ev-sin">${ABIERTAS.has(c.stage) ? 'Sin evaluar' : 'Sin resultado cargado'}</span>`}</td>
+        <td>${hecha ? html`${barraPuntaje(p, { chica: true })}${decisionChip(ev?.decision)}${revisionChip(ev?.revision)}${ev?.decision === 'espera' && diasEnEspera(ev, todayISO()) != null ? html`<small class="ev-espera-dias ${esperaVencida(ev, todayISO()) ? 'is-vencida' : ''}">hace ${diasEnEspera(ev, todayISO())} días</small>` : ''}${ev?.referir_sector ? html`<small class="muted block">${referidoTxt(ev)}</small>` : ''}` : html`<span class="ev-sin">${ABIERTAS.has(c.stage) ? 'Sin evaluar' : 'Sin resultado cargado'}</span>`}</td>
       </tr>`)}</tbody></table></div>`
     : mascot('empty', { compact: true, size: 110, text: hayFiltros || q ? 'No hay candidatos con estos filtros.' : vista === 'pend' ? 'No tenés candidatos pendientes de entrevista.' : 'No hay candidatos en esta vista.' })}
   </section>`;
@@ -294,12 +295,12 @@ function agenda(todos, hoy) {
 }
 
 // Aviso al abrir la app: cuántos candidatos tiene en espera (una vez por sesión)
-function avisarEspera(n) {
+function avisarEspera(n, vencidas = 0) {
   let ya = false;
   try { ya = sessionStorage.getItem('reclutapp.espera.avisado') === '1'; } catch { /* sin storage */ }
   if (!n || ya) return;
   try { sessionStorage.setItem('reclutapp.espera.avisado', '1'); } catch { /* sin storage */ }
-  setTimeout(() => toast(`Tenés ${n} ${n === 1 ? 'candidato' : 'candidatos'} en espera`, 'info', 7000), 600);
+  setTimeout(() => toast(`Tenés ${n} ${n === 1 ? 'candidato' : 'candidatos'} en espera${vencidas ? ` · ${vencidas} hace más de ${ESPERA_DIAS} días: definí si avanzan o no` : ''}`, vencidas ? 'error' : 'info', 8000), 600);
 }
 
 // Sectores para "Referir" (lista de la base, sin datos de personas)

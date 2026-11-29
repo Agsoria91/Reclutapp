@@ -1,7 +1,9 @@
 // Evaluación de entrevista: formulario propio (habilidades 1 a 5, observaciones, categoría sugerida,
 // recomendación y comentario) y, para RRHH, las evaluaciones de los demás con su auditoría.
 import { html, raw } from '../lib/html.js';
-import { CRITERIOS, ETIQUETAS, CATEGORIAS, SUBSECTORES, puntaje, puntajeGrupo } from '../lib/evaluacion.js';
+import { CRITERIOS, ETIQUETAS, CATEGORIAS, SUBSECTORES, puntaje, puntajeGrupo, diasEnEspera, esperaVencida, compararBanda } from '../lib/evaluacion.js';
+import { state } from '../lib/store.js';
+import { todayISO } from '../lib/format.js';
 import { MOTIVOS } from '../lib/motivos.js';
 import { fmtDate, fmtMoney, norm } from '../lib/format.js';
 
@@ -19,14 +21,22 @@ export const referidoTxt = (ev) => (ev?.referir_sector ? `Referido a ${[ev.refer
 const REVISION = { pendiente: ['Pendiente de RRHH', 'pend'], confirmada: ['Confirmado por RRHH', 'ok'], desestimada: ['No confirmado por RRHH', 'no'] };
 export const revisionChip = (r) => (r && REVISION[r] ? html`<span class="ev-rev ev-rev--${REVISION[r][1]}">${REVISION[r][0]}</span>` : '');
 
+// Remuneración contra la banda de la categoría sugerida (solo RRHH carga las bandas)
+function bandaEstado(ev) {
+  const b = compararBanda(ev.remuneracion_pretendida, ev.categoria_sugerida, state.bandas || []);
+  if (!b) return '';
+  const txt = `${b.banda.categoria}: ${b.banda.minimo != null ? fmtMoney(b.banda.minimo) : '—'} a ${b.banda.maximo != null ? fmtMoney(b.banda.maximo) : '—'}`;
+  return html` <span class="cmp-banda cmp-banda--${b.estado}" title="${txt}">${b.estado === 'arriba' ? 'Por encima de la banda' : b.estado === 'abajo' ? 'Por debajo de la banda' : 'Dentro de la banda'}</span>`;
+}
+
 // Evaluación de otra persona (solo lectura; RRHH puede auditar la recomendación)
 export function tarjetaEval(ev, { auditar = false } = {}) {
   const p = puntaje(ev);
   return html`<article class="ev-otra">
-    <header><b>${ev.evaluador_nombre || 'Entrevistador'}</b> <small class="muted">${ev.rol === 'rrhh' ? 'RRHH' : 'Entrevistador'} · ${fmtDate(ev.fecha)}</small>${decisionChip(ev.decision)}${revisionChip(ev.revision)}</header>
+    <header><b>${ev.evaluador_nombre || 'Entrevistador'}</b> <small class="muted">${ev.rol === 'rrhh' ? 'RRHH' : 'Entrevistador'} · ${fmtDate(ev.fecha)}</small>${decisionChip(ev.decision)}${revisionChip(ev.revision)}${ev.decision === 'espera' && diasEnEspera(ev, todayISO()) != null ? html`<small class="ev-espera-dias ${esperaVencida(ev, todayISO()) ? 'is-vencida' : ''}">hace ${diasEnEspera(ev, todayISO())} días</small>` : ''}</header>
     ${barraPuntaje(p, { chica: true })}
     <p class="ev-notas small">${CRITERIOS.map(([k, l]) => html`<span>${l}: <b>${ev[k] || '–'}</b></span>`)}</p>
-    ${ev.categoria_sugerida || ev.motivo || ev.remuneracion_pretendida ? html`<p class="ev-notas small">${ev.categoria_sugerida ? html`<span>Categoría sugerida: <b>${ev.categoria_sugerida}</b></span>` : ''}${ev.motivo ? html`<span>Motivo: <b>${ev.motivo}</b></span>` : ''}${ev.remuneracion_pretendida ? html`<span>Remuneración bruta pretendida: <b>${fmtMoney(ev.remuneracion_pretendida)}</b></span>` : ''}</p>` : ''}
+    ${ev.categoria_sugerida || ev.motivo || ev.remuneracion_pretendida ? html`<p class="ev-notas small">${ev.categoria_sugerida ? html`<span>Categoría sugerida: <b>${ev.categoria_sugerida}</b></span>` : ''}${ev.motivo ? html`<span>Motivo: <b>${ev.motivo}</b></span>` : ''}${ev.remuneracion_pretendida ? html`<span>Remuneración bruta pretendida: <b>${fmtMoney(ev.remuneracion_pretendida)}</b>${bandaEstado(ev)}</span>` : ''}</p>` : ''}
     ${ev.referir_sector ? html`<p class="ev-referido small"><b>${referidoTxt(ev)}</b> <span class="muted">· ${REFERIDO[ev.referido_estado] || ''}</span></p>
       ${auditar && ev.referido_estado === 'pendiente' ? html`<div class="ev-auditar"><button type="button" class="btn btn--sm btn--primary" data-ref-gestionar="${ev.id}">Crear nueva entrevista</button><button type="button" class="btn btn--sm" data-ref-descartar="${ev.id}">Descartar referencia</button></div>` : ''}` : ''}
     ${(ev.etiquetas || []).length ? html`<p>${ev.etiquetas.map((t) => html`<span class="chip chip--sm">${t}</span>`)}</p>` : ''}
