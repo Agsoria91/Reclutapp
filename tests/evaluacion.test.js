@@ -71,12 +71,3 @@ test('en espera: días y vencimiento a los 15', async () => {
   assert.equal(diasEnEspera({ decision: 'aprobado', decision_fecha: '2026-11-01' }, '2026-11-29'), null);
 });
 
-test('compararBanda: arriba, abajo, dentro o sin banda', async () => {
-  const { compararBanda } = await import('../src/lib/evaluacion.js');
-  const bandas = [{ categoria: 'Oficial', minimo: 1000, maximo: 2000 }, { categoria: 'Ayudante', minimo: null, maximo: null }];
-  assert.equal(compararBanda(2500, 'Oficial', bandas).estado, 'arriba');
-  assert.equal(compararBanda(900, 'Oficial', bandas).estado, 'abajo');
-  assert.equal(compararBanda(1500, 'Oficial', bandas).estado, 'dentro');
-  assert.equal(compararBanda(1500, 'Ayudante', bandas), null);
-  assert.equal(compararBanda(null, 'Oficial', bandas), null);
-});

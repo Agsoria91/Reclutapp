@@ -6,7 +6,9 @@ import { daysBetween } from '../lib/format.js';
 import { mHead, mKpis, mTabs } from '../components/moderno.js';
 import { mascot } from '../components/mascot.js';
 import { stagePill } from '../components/ui.js';
-import { puntajeGrupo, tieneEvaluacion, completa, enAlcance, esperaVencida, diasEnEspera, ESPERA_DIAS, CATEGORIAS } from '../lib/evaluacion.js';
+import { puntajeGrupo, tieneEvaluacion, completa, enAlcance, esperaVencida, diasEnEspera, ESPERA_DIAS } from '../lib/evaluacion.js';
+import { DIAGRAMAS, vigenciaDe, ordenCategoria, TOLERANCIA } from '../lib/salarial.js';
+import { fmtDate } from '../lib/format.js';
 import { todayISO, fmtMoney } from '../lib/format.js';
 import { sb } from '../lib/supabase.js';
 import { loadAll } from '../lib/store.js';
@@ -93,32 +95,28 @@ export function renderControl(el, tab, tabs) {
         </tr>`)}</tbody></table></div>`
       : mascot('empty', { compact: true, size: 110, text: 'Todavía no hay entrevistadores ni evaluaciones.' })}
     </section>
-    <section class="card"><h2 class="card-title">Bandas de remuneración bruta por categoría</h2>
-      <form class="cc-bandas" data-cc-bandas>
-        <div class="cc-bandas-fila cc-bandas-head"><span>Categoría</span><span>Mínimo</span><span>Máximo</span></div>
-        ${CATEGORIAS.map((cat) => { const b = (state.bandas || []).find((x) => x.categoria === cat) || {}; return html`<div class="cc-bandas-fila">
-          <span>${cat}</span>
-          <input name="min|${cat}" inputmode="numeric" value="${b.minimo != null ? fmtMoney(b.minimo) : ''}" placeholder="$" aria-label="Mínimo ${cat}" autocomplete="off">
-          <input name="max|${cat}" inputmode="numeric" value="${b.maximo != null ? fmtMoney(b.maximo) : ''}" placeholder="$" aria-label="Máximo ${cat}" autocomplete="off"></div>`; })}
-        <div class="form-actions"><span class="spacer"></span><button type="submit" class="btn btn--primary btn--sm">Guardar bandas</button></div>
-      </form>
-    </section>
+    ${tablaSalarialCard()}
   </div>`);
 
   if (!el._ccBound) {
     el._ccBound = true;
     el.addEventListener('submit', async (e) => {
-      const f = e.target.closest('[data-cc-bandas]');
+      const f = e.target.closest('[data-ts-form]');
       if (!f) return;
       e.preventDefault();
-      const num = (v) => { const n = Number(String(v || '').replace(/[^\d,]/g, '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : null; };
-      const filas = CATEGORIAS.map((cat) => ({ categoria: cat, minimo: num(f.elements[`min|${cat}`].value), maximo: num(f.elements[`max|${cat}`].value) }));
-      const mal = filas.find((x) => x.minimo != null && x.maximo != null && x.minimo > x.maximo);
-      if (mal) { toast(`En ${mal.categoria} el mínimo es mayor que el máximo.`, 'error'); return; }
-      const { error } = await sb.from('bandas_categoria').upsert(filas, { onConflict: 'categoria' });
-      if (error) { toast(error.message, 'error'); return; }
-      toast('Bandas guardadas', 'ok');
-      await loadAll({ silent: true });
+      await guardarTabla(f);
+      renderControl(el, tab, tabs);
+    });
+    el.addEventListener('change', (e) => {
+      if (e.target.matches('[data-ts-vig]')) { vigSel = e.target.value; renderControl(el, tab, tabs); }
+    });
+    el.addEventListener('click', async (e) => {
+      if (e.target.closest('[data-ts-addcat]')) {
+        const f = e.target.closest('form'); const t = f.ts_tit.value; const c = String(f.ts_cat.value || '').trim().toUpperCase();
+        if (!c) { toast('Escribí la categoría (letra para el Título II, número romano para el III).', 'error'); return; }
+        extraCats.push([t, c]); renderControl(el, tab, tabs); return;
+      }
+      if (e.target.closest('[data-ts-nueva]')) { await nuevaVigencia(e.target.closest('form')); renderControl(el, tab, tabs); }
     });
     el.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-cc-cand]');
@@ -127,3 +125,76 @@ export function renderControl(el, tab, tabs) {
   }
 }
 
+
+// ---------------------------------------------------------------------------
+// Tabla salarial (convenio 644/12): bruto mensual por categoría y diagrama, por vigencia (paritaria)
+// ---------------------------------------------------------------------------
+let vigSel = null;
+const extraCats = [];
+const numero = (v) => { const n = Number(String(v || '').replace(/[^\d]/g, '')); return n > 0 ? n : null; };
+
+function categoriasDe(titulo, vig) {
+  const set = new Set([...(state.puestosConvenio || []).filter((p) => p.titulo === titulo).map((p) => p.categoria),
+    ...(state.tablaSalarial || []).filter((r) => r.titulo === titulo && r.vigencia === vig).map((r) => r.categoria),
+    ...extraCats.filter(([t]) => t === titulo).map(([, c]) => c)]);
+  return [...set].sort(ordenCategoria);
+}
+
+function tablaSalarialCard() {
+  const tabla = state.tablaSalarial || [];
+  const vigs = [...new Set(tabla.map((r) => r.vigencia))].sort().reverse();
+  const actual = vigenciaDe(tabla, todayISO());
+  const vig = vigs.includes(vigSel) ? vigSel : actual;
+  const valor = (t, c, d) => tabla.find((r) => r.vigencia === vig && r.titulo === t && r.categoria === c && r.diagrama === d)?.bruto;
+  const bloque = (t, nombre) => html`<tbody><tr class="ts-tit"><th colspan="${DIAGRAMAS.length + 1}">${nombre}</th></tr>
+    ${categoriasDe(t, vig).map((c) => html`<tr><th scope="row">${c}</th>${DIAGRAMAS.map(([d]) => { const v = valor(t, c, d); return html`<td><input name="${t}|${c}|${d}" inputmode="numeric" value="${v ? fmtMoney(v) : ''}" aria-label="${c} ${d}" autocomplete="off"></td>`; })}</tr>`)}</tbody>`;
+  return html`<section class="card"><h2 class="card-title">Tabla salarial · convenio 644/12 <small class="muted">bruto mensual por diagrama · referencia ±${TOLERANCIA * 100}%</small></h2>
+    <form data-ts-form class="ts-form">
+      <div class="ts-barra">
+        <label class="me-filtro"><span>Vigencia</span><select data-ts-vig>${vigs.length ? vigs.map((v) => html`<option value="${v}" ${v === vig ? html`selected` : ''}>${fmtDate(v)}${v === actual ? ' (vigente)' : ''}</option>`) : html`<option>Sin cargar</option>`}</select></label>
+        <label class="me-filtro"><span>Nueva vigencia (paritaria)</span><input type="date" name="ts_nueva"></label>
+        <button type="button" class="btn btn--sm" data-ts-nueva>Crear con los valores actuales</button>
+        <span class="spacer"></span>
+        <label class="me-filtro"><span>Título</span><select name="ts_tit"><option value="II">II · letras</option><option value="III">III · romanos</option></select></label>
+        <label class="me-filtro"><span>Categoría</span><input name="ts_cat" size="5" autocomplete="off"></label>
+        <button type="button" class="btn btn--sm" data-ts-addcat>Agregar categoría</button>
+      </div>
+      <div class="table-wrap"><table class="ts-tabla">
+        <thead><tr><th>Categoría</th>${DIAGRAMAS.map(([, l]) => html`<th>${l}</th>`)}</tr></thead>
+        ${bloque('II', 'Título II · Mantenimiento y Producción (letras)')}
+        ${bloque('III', 'Título III · Servicios Especiales (números romanos)')}
+      </table></div>
+      <input type="hidden" name="ts_vig" value="${vig || ''}">
+      <div class="form-actions"><span class="spacer"></span><button type="submit" class="btn btn--primary btn--sm" ${vig ? '' : html`disabled`}>Guardar tabla</button></div>
+    </form></section>`;
+}
+
+async function guardarTabla(f) {
+  const vig = f.ts_vig.value;
+  if (!vig) return;
+  const filas = []; const borrar = [];
+  for (const el of f.querySelectorAll('input[name*="|"]')) {
+    const [titulo, categoria, diagrama] = el.name.split('|');
+    const bruto = numero(el.value);
+    const existe = (state.tablaSalarial || []).some((r) => r.vigencia === vig && r.titulo === titulo && r.categoria === categoria && r.diagrama === diagrama);
+    if (bruto) filas.push({ vigencia: vig, titulo, categoria, diagrama, bruto });
+    else if (existe) borrar.push({ titulo, categoria, diagrama });
+  }
+  if (filas.length) { const { error } = await sb.from('tabla_salarial').upsert(filas, { onConflict: 'vigencia,titulo,categoria,diagrama' }); if (error) { toast(error.message, 'error'); return; } }
+  for (const b of borrar) { const { error } = await sb.from('tabla_salarial').delete().match({ vigencia: vig, ...b }); if (error) { toast(error.message, 'error'); return; } }
+  toast('Tabla salarial guardada', 'ok');
+  await loadAll({ silent: true });
+}
+
+async function nuevaVigencia(f) {
+  const nueva = f.ts_nueva.value; const desde = f.ts_vig.value;
+  if (!nueva) { toast('Elegí la fecha desde la que rige la nueva tabla.', 'error'); return; }
+  if ((state.tablaSalarial || []).some((r) => r.vigencia === nueva)) { toast('Ya existe una tabla con esa vigencia.', 'error'); return; }
+  const filas = (state.tablaSalarial || []).filter((r) => r.vigencia === desde).map(({ titulo, categoria, diagrama, bruto }) => ({ vigencia: nueva, titulo, categoria, diagrama, bruto }));
+  if (!filas.length) { toast('No hay valores para copiar.', 'error'); return; }
+  const { error } = await sb.from('tabla_salarial').insert(filas);
+  if (error) { toast(error.message, 'error'); return; }
+  vigSel = nueva;
+  toast(`Vigencia ${fmtDate(nueva)} creada: actualizá los valores y guardá`, 'ok');
+  await loadAll({ silent: true });
+}

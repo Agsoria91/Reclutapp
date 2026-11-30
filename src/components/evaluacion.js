@@ -1,7 +1,9 @@
 // Evaluación de entrevista: formulario propio (habilidades 1 a 5, observaciones, categoría sugerida,
 // recomendación y comentario) y, para RRHH, las evaluaciones de los demás con su auditoría.
 import { html, raw } from '../lib/html.js';
-import { CRITERIOS, ETIQUETAS, CATEGORIAS, SUBSECTORES, puntaje, puntajeGrupo, diasEnEspera, esperaVencida, compararBanda } from '../lib/evaluacion.js';
+import { CRITERIOS, ETIQUETAS, CATEGORIAS, SUBSECTORES, puntaje, puntajeGrupo, diasEnEspera, esperaVencida } from '../lib/evaluacion.js';
+import { refCandidato, salarioChip, refHtml } from './salario.js';
+import { DIAGRAMAS, ordenCategoria } from '../lib/salarial.js';
 import { state } from '../lib/store.js';
 import { todayISO } from '../lib/format.js';
 import { MOTIVOS } from '../lib/motivos.js';
@@ -21,12 +23,11 @@ export const referidoTxt = (ev) => (ev?.referir_sector ? `Referido a ${[ev.refer
 const REVISION = { pendiente: ['Pendiente de RRHH', 'pend'], confirmada: ['Confirmado por RRHH', 'ok'], desestimada: ['No confirmado por RRHH', 'no'] };
 export const revisionChip = (r) => (r && REVISION[r] ? html`<span class="ev-rev ev-rev--${REVISION[r][1]}">${REVISION[r][0]}</span>` : '');
 
-// Remuneración contra la banda de la categoría sugerida (solo RRHH carga las bandas)
-function bandaEstado(ev) {
-  const b = compararBanda(ev.remuneracion_pretendida, ev.categoria_sugerida, state.bandas || []);
-  if (!b) return '';
-  const txt = `${b.banda.categoria}: ${b.banda.minimo != null ? fmtMoney(b.banda.minimo) : '—'} a ${b.banda.maximo != null ? fmtMoney(b.banda.maximo) : '—'}`;
-  return html` <span class="cmp-banda cmp-banda--${b.estado}" title="${txt}">${b.estado === 'arriba' ? 'Por encima de la banda' : b.estado === 'abajo' ? 'Por debajo de la banda' : 'Dentro de la banda'}</span>`;
+// Remuneración pretendida contra el bruto de referencia del convenio (solo RRHH)
+function salarioEstado(ev) {
+  const c = state.candidates.find((x) => x.id === ev.candidate_id);
+  const ref = c ? refCandidato(c, ev) : null;
+  return html`${salarioChip(ev.remuneracion_pretendida, ref)}${ref ? refHtml(ref) : ''}`;
 }
 
 // Evaluación de otra persona (solo lectura; RRHH puede auditar la recomendación)
@@ -36,7 +37,7 @@ export function tarjetaEval(ev, { auditar = false } = {}) {
     <header><b>${ev.evaluador_nombre || 'Entrevistador'}</b> <small class="muted">${ev.rol === 'rrhh' ? 'RRHH' : 'Entrevistador'} · ${fmtDate(ev.fecha)}</small>${decisionChip(ev.decision)}${revisionChip(ev.revision)}${ev.decision === 'espera' && diasEnEspera(ev, todayISO()) != null ? html`<small class="ev-espera-dias ${esperaVencida(ev, todayISO()) ? 'is-vencida' : ''}">hace ${diasEnEspera(ev, todayISO())} días</small>` : ''}</header>
     ${barraPuntaje(p, { chica: true })}
     <p class="ev-notas small">${CRITERIOS.map(([k, l]) => html`<span>${l}: <b>${ev[k] || '–'}</b></span>`)}</p>
-    ${ev.categoria_sugerida || ev.motivo || ev.remuneracion_pretendida ? html`<p class="ev-notas small">${ev.categoria_sugerida ? html`<span>Categoría sugerida: <b>${ev.categoria_sugerida}</b></span>` : ''}${ev.motivo ? html`<span>Motivo: <b>${ev.motivo}</b></span>` : ''}${ev.remuneracion_pretendida ? html`<span>Remuneración bruta pretendida: <b>${fmtMoney(ev.remuneracion_pretendida)}</b>${bandaEstado(ev)}</span>` : ''}</p>` : ''}
+    ${ev.categoria_sugerida || ev.motivo || ev.remuneracion_pretendida ? html`<p class="ev-notas small">${ev.categoria_sugerida ? html`<span>Nivel sugerido: <b>${ev.categoria_sugerida}</b></span>` : ''}${ev.motivo ? html`<span>Motivo: <b>${ev.motivo}</b></span>` : ''}${ev.remuneracion_pretendida ? html`<span>Remuneración bruta pretendida: <b>${fmtMoney(ev.remuneracion_pretendida)}</b>${salarioEstado(ev)}</span>` : ''}</p>` : ''}
     ${ev.referir_sector ? html`<p class="ev-referido small"><b>${referidoTxt(ev)}</b> <span class="muted">· ${REFERIDO[ev.referido_estado] || ''}</span></p>
       ${auditar && ev.referido_estado === 'pendiente' ? html`<div class="ev-auditar"><button type="button" class="btn btn--sm btn--primary" data-ref-gestionar="${ev.id}">Crear nueva entrevista</button><button type="button" class="btn btn--sm" data-ref-descartar="${ev.id}">Descartar referencia</button></div>` : ''}` : ''}
     ${(ev.etiquetas || []).length ? html`<p>${ev.etiquetas.map((t) => html`<span class="chip chip--sm">${t}</span>`)}</p>` : ''}
@@ -49,7 +50,7 @@ export function tarjetaEval(ev, { auditar = false } = {}) {
 }
 
 // Formulario de la evaluación propia. recomendar: muestra la recomendación (entrevistador).
-export function evaluacionPane(mia, { otros = [], titulo = '', recomendar = false, puedeRecomendar = true, remuneracion = false, referir = null, deRRHH = [] } = {}) {
+export function evaluacionPane(mia, { otros = [], titulo = '', recomendar = false, puedeRecomendar = true, remuneracion = false, referir = null, deRRHH = [], candidato = null } = {}) {
   const ev = mia || {};
   const todas = [...otros, ...(mia ? [mia] : [])];
   const bloqueada = ev.revision === 'confirmada' || ev.revision === 'desestimada';
@@ -72,12 +73,12 @@ export function evaluacionPane(mia, { otros = [], titulo = '', recomendar = fals
     <fieldset class="ev-fila ev-fila--tags"><legend>Observaciones rápidas</legend>
       <div class="checks">${ETIQUETAS.map((t) => html`<label class="check chip-check"><input type="checkbox" name="ev_tag" value="${t}" ${raw((ev.etiquetas || []).includes(t) ? 'checked' : '')}> ${t}</label>`)}</div>
     </fieldset>
-    <fieldset class="ev-fila ev-fila--tags"><legend>Categoría sugerida (convenio de petroleros)</legend>
+    <fieldset class="ev-fila ev-fila--tags"><legend>Nivel sugerido (convenio de petroleros)</legend>
       <div class="checks">
         <label class="check chip-check"><input type="radio" name="ev_cat" value="" ${raw(ev.categoria_sugerida ? '' : 'checked')}> Sin sugerir</label>
         ${CATEGORIAS.map((t) => html`<label class="check chip-check"><input type="radio" name="ev_cat" value="${t}" ${raw(ev.categoria_sugerida === t ? 'checked' : '')}> ${t}</label>`)}</div>
     </fieldset>
-    ${remuneracion ? html`<label class="field ev-remu"><span>Remuneración bruta pretendida</span><input name="ev_remu" type="text" inputmode="numeric" value="${ev.remuneracion_pretendida ? fmtMoney(ev.remuneracion_pretendida) : ''}" placeholder="$" autocomplete="off"></label>` : ''}
+    ${remuneracion ? camposSalario(ev, candidato) : ''}
     <label class="field field--wide"><span>Comentarios del entrevistador</span><textarea name="ev_comentario" rows="4">${ev.comentario || ''}</textarea></label>
     ${recomendar ? html`<fieldset class="ev-fila ev-fila--tags me-decision"><legend>Semáforo</legend>
       ${puedeRecomendar && !bloqueada ? html`<div class="checks semaforo-op">
@@ -111,7 +112,7 @@ export function leerEvaluacion(form) {
   const dec = form.querySelector('input[name="ev_dec"]:checked');
   if (dec) { v.decision = dec.value || null; v.motivo = v.decision === 'rechazado' ? form.querySelector('[name="ev_motivo"]')?.value || null : null; }
   const remu = form.querySelector('[name="ev_remu"]');
-  if (remu) v.remuneracion_pretendida = remu.value;
+  if (remu) { v.remuneracion_pretendida = remu.value; v.puesto_convenio = form.querySelector('[name="ev_pconv"]')?.value || null; v.diagrama = form.querySelector('[name="ev_diag"]')?.value || null; }
   const ref = form.querySelector('[name="ev_ref_sector"]');
   if (ref) { v.referir_sector = ref.value || null; v.referir_subsector = subsectoresDe(ref.value).length ? form.querySelector('[name="ev_ref_sub"]')?.value || null : null; }
   return v;
@@ -138,11 +139,42 @@ export async function guardarEvaluacion(sb, candidateId, fila, previa) {
   }
   const datos = { actitud: fila.actitud, tecnico: fila.tecnico, experiencia: fila.experiencia, seguridad: fila.seguridad, etiquetas: fila.etiquetas, comentario: fila.comentario, categoria_sugerida: fila.categoria_sugerida, fecha: fila.fecha };
   if ('decision' in fila) { datos.decision = fila.decision; datos.motivo = fila.motivo; }
-  if ('remuneracion_pretendida' in fila) datos.remuneracion_pretendida = fila.remuneracion_pretendida;
+  if ('remuneracion_pretendida' in fila) { datos.remuneracion_pretendida = fila.remuneracion_pretendida; datos.puesto_convenio = fila.puesto_convenio || null; datos.diagrama = fila.diagrama || null; }
   if ('referir_sector' in fila) { datos.referir_sector = fila.referir_sector; datos.referir_subsector = fila.referir_subsector; }
   const { error } = previa?.id
     ? await sb.from('evaluaciones').update(datos).eq('id', previa.id)
     : await sb.from('evaluaciones').insert({ ...datos, candidate_id: candidateId });
   if (error) throw error;
   return true;
+}
+
+// Entrevista de RRHH: puesto de convenio, diagrama y remuneración pretendida con su referencia en vivo
+function camposSalario(ev, c) {
+  const s = c?._silla;
+  const pcs = [...(state.puestosConvenio || [])].sort((a, b) => a.titulo.localeCompare(b.titulo) || ordenCategoria(a.categoria, b.categoria) || a.puesto.localeCompare(b.puesto, 'es'));
+  const sel = ev.puesto_convenio || '';
+  const grupo = (t, nombre) => html`<optgroup label="${nombre}">${pcs.filter((p) => p.titulo === t).map((p) => { const v = `${p.titulo}|${p.puesto}`; return html`<option value="${v}" ${raw(v === sel ? 'selected' : '')}>${p.categoria} · ${p.puesto}</option>`; })}</optgroup>`;
+  const ref = c ? refCandidato(c, ev) : null;
+  return html`<div class="ev-salario">
+    <label class="field"><span>Puesto de convenio</span><select name="ev_pconv"><option value="">${s?.puesto_convenio ? `De la silla: ${s.puesto_convenio}` : s?.categoria ? `De la silla: categoría ${s.categoria}` : 'Sin definir'}</option>
+      ${grupo('II', 'Título II · Mantenimiento y Producción')}${grupo('III', 'Título III · Servicios Especiales')}</select></label>
+    <label class="field"><span>Diagrama</span><select name="ev_diag"><option value="">${s ? 'De la silla' : 'Sin definir'}</option>${DIAGRAMAS.map(([k, l]) => html`<option value="${k}" ${raw(ev.diagrama === k ? 'selected' : '')}>${l}</option>`)}</select></label>
+    <label class="field ev-remu"><span>Remuneración bruta pretendida</span><input name="ev_remu" type="text" inputmode="numeric" value="${ev.remuneracion_pretendida ? fmtMoney(ev.remuneracion_pretendida) : ''}" placeholder="$" autocomplete="off"></label>
+    <p class="ev-ref" data-ev-ref data-cand="${c?.id || ''}">${salarioChip(ev.remuneracion_pretendida, ref)}${refHtml(ref)}</p>
+  </div>`;
+}
+
+// Recalcula la referencia mientras RRHH completa los campos
+if (typeof document !== 'undefined' && !document._salBound) {
+  document._salBound = true;
+  const actualizar = (e) => {
+    const f = e.target.closest?.('form'); const box = f?.querySelector('[data-ev-ref]');
+    if (!box || !['ev_pconv', 'ev_diag', 'ev_remu'].includes(e.target.name)) return;
+    const c = state.candidates.find((x) => x.id === box.dataset.cand);
+    const n = Number(String(f.ev_remu.value || '').replace(/[^\d]/g, '')) || null;
+    const ref = c ? refCandidato(c, { puesto_convenio: f.ev_pconv.value || null, diagrama: f.ev_diag.value || null }) : null;
+    box.innerHTML = String(html`${salarioChip(n, ref)}${refHtml(ref)}`);
+  };
+  document.addEventListener('input', actualizar);
+  document.addEventListener('change', actualizar);
 }

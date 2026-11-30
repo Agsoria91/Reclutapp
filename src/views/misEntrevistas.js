@@ -179,7 +179,7 @@ async function descargarReporte() {
   downloadXlsx(`Mis_entrevistas_${todayISO()}.xlsx`, [
     { name: 'Candidatos', title: 'Candidatos de mi alcance', note: `${filas.length} candidatos`,
       columns: [['Candidato', 30], ['Puesto', 22], ['Sector', 16], ['Especialidad', 16], ['Yacimiento', 11], ['Etapa', 18], ['Avance', 9, true], ['Entrevista', 12],
-        ['Mi puntaje', 10, true], ['Categoría sugerida', 22], ['Semáforo', 13], ['Referido a', 24], ['RRHH', 18], ['Motivo de baja', 26], ['Fecha de baja', 12]].map(([header, width, pct]) => ({ header, width, pct })),
+        ['Mi puntaje', 10, true], ['Nivel sugerido', 22], ['Semáforo', 13], ['Referido a', 24], ['RRHH', 18], ['Motivo de baja', 26], ['Fecha de baja', 12]].map(([header, width, pct]) => ({ header, width, pct })),
       rows: filas.map(({ c, ev, p }) => { const a = avanceProceso(c.stage, state.stages);
         return [c.nombre, c.posicion, c.servicio, c.subsector, c.area, lbl(c.stage), a == null ? null : a / 100, c.en_entrevista, p ? p.pct / 100 : null,
           ev?.categoria_sugerida, rec[ev?.decision] || null, ev?.referir_sector ? [ev.referir_sector, ev.referir_subsector].filter(Boolean).join(' · ') : null, rev[ev?.revision] || null, (c.motivos_baja || []).join(', ') || null, c.fecha_baja]; }) },
