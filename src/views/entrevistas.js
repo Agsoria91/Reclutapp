@@ -10,6 +10,7 @@ import { filterGroup, toggleFilter, kpi, bars, saveLocal, loadLocal, serializeFi
 import { mascot } from '../components/mascot.js';
 import { renderEvaluaciones } from './evaluaciones.js';
 import { renderControl } from './controlEntrevistas.js';
+import { renderTablaSalarial } from './tablaSalarial.js';
 
 const DIMS = ['area', 'sector', 'procedencia', 'mes'];
 const KEY = 'reclutapp.ent.filters';
@@ -41,10 +42,11 @@ const pctTxt = (v) => (v == null ? '—' : v + '%');
 export function render(el) {
   if (state.loading && !state.candidates.length) { el.innerHTML = String(mascot('loading')); return; }
   if (state.error) { el.innerHTML = String(mascot('error', { text: state.error })); return; }
-  const TABS = [...(state.isStaff ? [['control', 'Centro de control'], ['evaluaciones', 'Evaluaciones']] : []), ['graficos', 'Embudo y meses'], ['tabla', 'Efectividad por grupo']];
+  const TABS = [...(state.isStaff ? [['control', 'Centro de control'], ['evaluaciones', 'Evaluaciones']] : []), ['graficos', 'Embudo y meses'], ['tabla', 'Efectividad por grupo'], ...(state.isStaff ? [['salarios', 'Tabla salarial']] : [])];
   const tab = subTab('entrevistas', TABS.map(([k]) => k), state.isStaff ? 'evaluaciones' : 'graficos');
   if (tab === 'evaluaciones') { renderEvaluaciones(el, tab, TABS); animateIn(el); return; }
   if (tab === 'control') { renderControl(el, tab, TABS); animateIn(el); return; }
+  if (tab === 'salarios') { renderTablaSalarial(el, tab, TABS); return; }
 
   const SM = state.stageMap;
   const rows = filterRows(null);

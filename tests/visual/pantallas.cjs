@@ -95,7 +95,7 @@ async function servidor() {
   await abrir(async () => { (await import('/src/components/ui.js')).confirmDialog('¿Confirmar acción de prueba?', { ok: 'Confirmar' }); }, '34-dialogo');
   await abrir(async () => { (await import('/src/views/usuarios.js')).openChangePassword(); }, '35-contrasena');
   // evaluación de entrevista
-  await go(p, 'entrevistas'); await tab(p, 'control'); await snap(p, '35d2-centro-control'); await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await p.waitForTimeout(400); await snap(p, '35d3-centro-control-abajo'); await p.evaluate(() => window.scrollTo(0, 0));
+  await go(p, 'entrevistas'); await tab(p, 'control'); await snap(p, '35d2-centro-control'); await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await p.waitForTimeout(400); await snap(p, '35d3-centro-control-abajo'); await tab(p, 'salarios'); await snap(p, '35d4-tabla-salarial'); await p.fill('.ts-buscar', 'VII'); await p.waitForTimeout(700); await snap(p, '35d5-tabla-salarial-buscar'); await p.fill('.ts-buscar', ''); await p.waitForTimeout(300); await tab(p, 'control'); await p.evaluate(() => window.scrollTo(0, 0));
   await tab(p, 'evaluaciones'); await snap(p, '35e-evaluaciones-pend');
   await p.click('[data-evvista="eval"]'); await p.waitForTimeout(500);
   const marcas = p.locator('[data-ev-marcar]'); await marcas.nth(0).check(); await p.waitForTimeout(250); await p.locator('[data-ev-marcar]').nth(1).check(); await p.waitForTimeout(250); await p.locator('[data-ev-marcar]').nth(2).check(); await p.waitForTimeout(300);
