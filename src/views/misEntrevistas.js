@@ -58,7 +58,7 @@ export function render(el) {
   const promedio = notas.length ? Math.round(notas.reduce((a, b) => a + b, 0) / notas.length) : null;
   const sub = (alcance?.sillas || []).length ? `${alcance.sillas.length} ${alcance.sillas.length === 1 ? 'silla asignada' : 'sillas asignadas'}`
     : [alcance?.sectores, alcance?.subsectores, alcance?.yacimientos, alcance?.puestos].filter((x) => x?.length).map((x) => x.join(', ')).join(' · ');
-  const tab = subTab('misentrevistas', ['resumen', 'listado', 'agenda'], 'resumen');
+  const tab = subTab('misentrevistas', ['resumen', 'listado', 'agenda', 'sillas'], 'resumen');
 
   el.innerHTML = String(html`
   ${mHead({ titulo: 'Mis entrevistas', sub: sub || ' ', acciones: html`<button type="button" class="btn btn--sm btn--excel" data-me-reporte>Descargar reporte</button>` })}
@@ -69,8 +69,8 @@ export function render(el) {
     { icono: 'reloj', label: 'Pendientes de RRHH', valor: revisar.length, id: 'me-rev', tono: revisar.length ? 'aviso' : '', attrs: 'data-mevista="rev"', sel: tab === 'listado' && vista === 'rev', sub: 'recomendaciones a confirmar' },
     { icono: 'alta', label: 'Puntaje promedio', valor: promedio ?? 0, sufijo: '%', id: 'me-prom', tono: promedio == null ? '' : promedio >= 80 ? 'ok' : promedio < 60 ? 'aviso' : '', barra: promedio ?? 0, sub: `${notas.length} ${notas.length === 1 ? 'evaluación' : 'evaluaciones'}` },
   ])}
-  ${mTabs('misentrevistas', [['resumen', 'Resumen'], ['listado', 'Listado'], ['agenda', 'Agenda']], tab)}
-  <div class="m-cuerpo">${tab === 'agenda' ? agenda(todos, hoy) : tab === 'resumen' ? resumen(todos, hoy) : listado(todos, { pend, hist, revisar, proximas, espera })}</div>`);
+  ${mTabs('misentrevistas', [['resumen', 'Resumen'], ['listado', 'Listado'], ['agenda', 'Agenda'], ['sillas', `Mis sillas · ${(state.misSillas || []).length}`]], tab)}
+  <div class="m-cuerpo">${tab === 'sillas' ? misSillas() : tab === 'agenda' ? agenda(todos, hoy) : tab === 'resumen' ? resumen(todos, hoy) : listado(todos, { pend, hist, revisar, proximas, espera })}</div>`);
   animateIn(el);
 
   if (!el._bound) {
@@ -293,6 +293,34 @@ function agenda(todos, hoy) {
         : html`<p class="ag-vacio">Sin entrevistas</p>`}
       </aside>
     </section>`;
+}
+
+// Mis sillas: las sillas de su alcance agrupadas por yacimiento y sector, con su cobertura
+function misSillas() {
+  const ps = state.misSillas || [];
+  if (!ps.length) return mascot('empty', { compact: true, size: 110, text: 'No tenés sillas asignadas.' });
+  const grupos = new Map();
+  [...ps].sort((a, b) => `${a.yacimiento} ${a.sector} ${a.puesto}`.localeCompare(`${b.yacimiento} ${b.sector} ${b.puesto}`, 'es', { numeric: true }))
+    .forEach((p) => { const k = `${p.yacimiento || ''}|${p.sector || ''}`; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(p); });
+  const cubierta = (p) => p.stage === 'ingresado';
+  const enProceso = (p) => !cubierta(p) && p.stage !== 'sin_candidato' && !!p.candidato_nombre;
+  const tot = ps.length; const cub = ps.filter(cubierta).length; const proc = ps.filter(enProceso).length;
+  return html`<section class="card me-sillas-res">
+      <span><b>${tot}</b> sillas</span><span><b>${cub}</b> cubiertas</span><span><b>${proc}</b> en proceso</span><span><b>${tot - cub - proc}</b> vacantes</span>
+    </section>
+    ${[...grupos.entries()].map(([k, xs]) => { const [yac, sec] = k.split('|'); const c = xs.filter(cubierta).length; return html`<section class="card me-sillas">
+      <header class="me-sillas-head"><span class="tag">${yac}</span><b>${sec || 'Sin sector'}</b><span class="spacer"></span>
+        <span class="me-sillas-prog"><span class="ev-track"><span style="width:${Math.round((c / xs.length) * 100)}%"></span></span><small><b>${c}</b>/${xs.length} cubiertas</small></span></header>
+      <div class="table-wrap"><table class="tbl tbl--tarjetas">
+        <thead><tr><th>Puesto</th><th>Persona asignada</th><th>Etapa</th><th class="hide-sm">Terna</th><th>Mes objetivo</th><th class="hide-sm">Ingreso</th></tr></thead>
+        <tbody>${xs.map((p) => html`<tr>
+          <td data-th="Puesto"><strong>${p.puesto}</strong><small class="muted block">${[p.diagrama, p.turno].filter(Boolean).join(' · ')}</small></td>
+          <td data-th="Persona">${p.candidato_nombre || html`<span class="muted">— vacante —</span>`}${p.procedencia ? html`<small class="muted block">${p.procedencia}</small>` : ''}</td>
+          <td data-th="Etapa">${stagePill(p.stage, { small: true })}</td>
+          <td data-th="Terna" class="hide-sm">${p.en_terna ? `${p.en_terna} en proceso` : ''}</td>
+          <td data-th="Mes objetivo">${p.fecha_objetivo ? mesLbl(p.fecha_objetivo.slice(0, 7)) : ''}</td>
+          <td data-th="Ingreso" class="hide-sm">${p.fecha_ingreso ? fmtDate(p.fecha_ingreso) : p.ingreso_previsto ? html`<span class="muted">previsto ${fmtDate(p.ingreso_previsto)}</span>` : ''}</td>
+        </tr>`)}</tbody></table></div></section>`; })}`;
 }
 
 // Aviso al abrir la app: cuántos candidatos tiene en espera (una vez por sesión)
