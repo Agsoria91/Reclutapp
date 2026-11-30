@@ -66,6 +66,7 @@ function datos() {
   activos[0].fecha_nacimiento = `1990-${md(0)}`; activos[5].fecha_nacimiento = `1984-${md(0)}`; activos[9].fecha_nacimiento = `1999-${md(1)}`;
   activos[12].fecha_ingreso = `2021-${md(2)}`; activos[15].fecha_ingreso = `2016-${md(4)}`; activos[20].fecha_ingreso = `2023-${md(5)}`; // aniversarios
   const prox = candidates.find((c) => c.stage === 'proximo_ingreso'); if (prox) prox.fecha_nacimiento = `2001-${md(1)}`;
+  { const sinDni = nomina.find((n) => n.position_id); if (sinDni) sinDni.dni = null; } // legajo sin DNI
   // casos para "Revisar datos"
   const enCurso = candidates.filter((c) => !['cancelado', 'ingresado'].includes(c.stage));
   enCurso[2].dni = activos[30].dni;

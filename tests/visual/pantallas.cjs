@@ -121,6 +121,7 @@ async function servidor() {
   await p.evaluate(async () => { (await import('/src/components/ui.js')).closeDrawer(); });
   await go(p, 'nomina'); await tab(p, 'listado'); await p.evaluate(() => document.querySelector('.tbl tbody tr')?.click()); await p.waitForTimeout(700); await snap(p, '44-nomina-ficha');
   await p.evaluate(async () => { (await import('/src/components/ui.js')).closeDrawer(); });
+  await go(p, 'legajos', 1000); await tab(p, 'listado'); await p.click('[data-lfalta="dni"]'); await p.waitForTimeout(500); await snap(p, '44b-legajos-sin-dni'); await p.click('[data-lfalta-off]'); await p.waitForTimeout(300);
   await go(p, 'usuarios', 1200); await snap(p, '45-usuarios');
   await p.check('input[name="rol"][value="entrevistador"]'); await p.waitForTimeout(400); await snap(p, '45b-usuarios-entrevistador');
   await go(p, 'presentar', 1200); await snap(p, '46-presentar');
