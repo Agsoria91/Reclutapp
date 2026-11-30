@@ -6,9 +6,9 @@ import { daysBetween } from '../lib/format.js';
 import { mHead, mKpis, mTabs } from '../components/moderno.js';
 import { mascot } from '../components/mascot.js';
 import { stagePill } from '../components/ui.js';
-import { puntajeGrupo, tieneEvaluacion, completa, enAlcance, esperaVencida, diasEnEspera, ESPERA_DIAS } from '../lib/evaluacion.js';
-import { todayISO } from '../lib/format.js';
-import { barraPuntaje, tarjetaEval } from '../components/evaluacion.js';
+import { puntaje, puntajeGrupo, tieneEvaluacion, completa, enAlcance, esperaVencida, diasEnEspera, ESPERA_DIAS } from '../lib/evaluacion.js';
+import { todayISO, fmtDate } from '../lib/format.js';
+import { barraPuntaje, tarjetaEval, decisionChip, revisionChip } from '../components/evaluacion.js';
 
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : null);
 const prom = (xs) => (xs.length ? Math.round(xs.reduce((s, x) => s + x, 0) / xs.length) : null);
@@ -20,13 +20,17 @@ export function indicadoresEntrevistadores() {
     const propias = evs.filter((ev) => ev.evaluador_email === e.email);
     const conEval = new Set(propias.map((ev) => ev.candidate_id));
     const entrevistados = state.candidates.filter((c) => enAlcance(c, e) && c.en_entrevista);
-    return fila(e.nombre || e.email, 'Entrevistador', [e.sectores, e.subsectores, e.yacimientos].filter((x) => x?.length).map((x) => x.join(', ')).join(' · '),
-      propias, entrevistados.length, entrevistados.filter((c) => !conEval.has(c.id)).length, cById);
+    // detalle: entrevistados del alcance + pendientes de entrevista + los que evaluó aunque hoy estén fuera
+    const ids = new Set([...entrevistados.map((c) => c.id), ...propias.map((ev) => ev.candidate_id),
+      ...state.candidates.filter((c) => enAlcance(c, e) && ['cv_recibido', 'entrevista'].includes(c.stage)).map((c) => c.id)]);
+    const alc = (e.sillas || []).length ? `${e.sillas.length} sillas puntuales` : [e.sectores, e.subsectores, e.yacimientos].filter((x) => x?.length).map((x) => x.join(', ')).join(' · ');
+    return { ...fila(e.nombre || e.email, 'Entrevistador', alc, propias, entrevistados.length, entrevistados.filter((c) => !conEval.has(c.id)).length, cById),
+      clave: e.email, detalle: detalle(ids, propias, cById) };
   });
   // RRHH (sin alcance: solo sus devoluciones)
   const rrhh = new Map();
   for (const ev of evs.filter((x) => x.rol === 'rrhh')) { const k = ev.evaluador_email || ev.evaluador; if (!rrhh.has(k)) rrhh.set(k, []); rrhh.get(k).push(ev); }
-  for (const lista of rrhh.values()) filas.push(fila(lista[0].evaluador_nombre || 'RRHH', 'RRHH', '', lista, null, null, cById));
+  for (const [k, lista] of rrhh.entries()) filas.push({ ...fila(lista[0].evaluador_nombre || 'RRHH', 'RRHH', '', lista, null, null, cById), clave: String(k), detalle: detalle(new Set(lista.map((ev) => ev.candidate_id)), lista, cById) });
   return filas.sort((a, b) => (b.devoluciones - a.devoluciones) || a.nombre.localeCompare(b.nombre, 'es'));
 }
 
@@ -39,6 +43,29 @@ function fila(nombre, rol, alcance, propias, entrevistados, sinDevolucion, cById
     confirmadas: propias.filter((ev) => ev.revision === 'confirmada').length,
     noConfirmadas: propias.filter((ev) => ev.revision === 'desestimada').length,
   };
+}
+
+// Candidatos de un entrevistador con su evaluación (si la hay), del más reciente al más viejo
+function detalle(ids, propias, cById) {
+  const evDe = new Map(propias.map((ev) => [ev.candidate_id, ev]));
+  return [...ids].map((id) => ({ c: cById.get(id), ev: evDe.get(id) || null })).filter((x) => x.c)
+    .sort((a, b) => String(b.c.en_entrevista || b.ev?.fecha || '').localeCompare(String(a.c.en_entrevista || a.ev?.fecha || '')) || a.c.nombre.localeCompare(b.c.nombre, 'es'));
+}
+
+const abiertos = new Set(); // entrevistadores desplegados en la tabla de desempeño
+
+function detalleHtml(f) {
+  if (!f.detalle.length) return html`<p class="muted small">Sin candidatos en su alcance.</p>`;
+  return html`<table class="tbl cc-det">
+    <thead><tr><th>Candidato</th><th>Etapa</th><th>Entrevista</th><th>Puntaje</th><th>Resultado</th><th class="hide-sm">Nivel sugerido</th><th class="hide-sm num">Días de devolución</th></tr></thead>
+    <tbody>${f.detalle.map(({ c, ev }) => { const d = ev && c.en_entrevista && ev.fecha >= c.en_entrevista ? daysBetween(c.en_entrevista, ev.fecha) : null; return html`<tr>
+      <td><button type="button" class="link-btn" data-cc-cand="${c.id}"><b>${c.nombre}</b></button><small class="muted block">${[c.posicion, c.subsector || c.servicio, c.area].filter(Boolean).join(' · ')}</small></td>
+      <td>${stagePill(c.stage, { small: true })}</td>
+      <td>${c.en_entrevista ? fmtDate(c.en_entrevista) : html`<span class="muted">a coordinar</span>`}</td>
+      <td>${ev ? barraPuntaje(puntaje(ev), { chica: true }) : html`<span class="ev-sin">Sin devolución</span>`}</td>
+      <td>${ev ? html`${decisionChip(ev.decision)}${revisionChip(ev.revision)}` : ''}</td>
+      <td class="hide-sm">${ev?.categoria_sugerida || ''}</td>
+      <td class="hide-sm num">${d ?? ''}</td></tr>`; })}</tbody></table>`;
 }
 
 export const pendientesRevision = () => (state.evaluaciones || []).filter((ev) => ev.revision === 'pendiente');
@@ -82,12 +109,12 @@ export function renderControl(el, tab, tabs) {
     <section class="card"><h2 class="card-title">Desempeño por entrevistador</h2>
       ${filas.length ? html`<div class="table-wrap"><table class="tbl">
         <thead><tr><th>Entrevistador</th><th class="num">Entrevistados</th><th class="num">Devoluciones</th><th class="num">Sin devolución</th><th class="num" title="Evaluaciones con las 4 habilidades, categoría y comentario">Calidad</th><th>Puntaje promedio</th><th class="num">Días de devolución</th><th class="num">Para revisar</th><th class="num hide-sm">Confirmadas</th><th class="num hide-sm">No confirmadas</th></tr></thead>
-        <tbody>${filas.map((f) => html`<tr>
-          <td><strong>${f.nombre}</strong><small class="muted block">${f.rol}${f.alcance ? ` · ${f.alcance}` : ''}</small></td>
+        <tbody>${filas.map((f) => { const ab = abiertos.has(f.clave); return html`<tr class="cc-fila ${ab ? 'is-abierta' : ''}" data-cc-toggle="${f.clave}" tabindex="0" aria-expanded="${ab}">
+          <td><span class="cc-flecha" aria-hidden="true">${ab ? '▾' : '▸'}</span><strong>${f.nombre}</strong><small class="muted block">${f.rol}${f.alcance ? ` · ${f.alcance}` : ''} · ${f.detalle.length} ${f.detalle.length === 1 ? 'candidato' : 'candidatos'}</small></td>
           <td class="num">${f.entrevistados ?? '—'}</td><td class="num">${f.devoluciones}</td><td class="num">${f.sinDevolucion ?? '—'}</td>
           <td class="num">${f.calidad == null ? '—' : f.calidad + '%'}</td><td>${barraPuntaje(f.p, { chica: true })}</td>
           <td class="num">${f.dias ?? '—'}</td><td class="num">${f.pendientes}</td><td class="num hide-sm">${f.confirmadas}</td><td class="num hide-sm">${f.noConfirmadas}</td>
-        </tr>`)}</tbody></table></div>`
+        </tr>${ab ? html`<tr class="cc-detalle"><td colspan="10">${detalleHtml(f)}</td></tr>` : ''}`; })}</tbody></table></div>`
       : mascot('empty', { compact: true, size: 110, text: 'Todavía no hay entrevistadores ni evaluaciones.' })}
     </section>
   </div>`);
@@ -96,7 +123,10 @@ export function renderControl(el, tab, tabs) {
     el._ccBound = true;
     el.addEventListener('click', async (e) => {
       const b = e.target.closest('[data-cc-cand]');
-      if (b) (await import('./candidatos.js')).openCandidate(b.dataset.ccCand, { pane: 'evaluacion' });
+      if (b) { (await import('./candidatos.js')).openCandidate(b.dataset.ccCand, { pane: 'evaluacion' }); return; }
+      const t = e.target.closest('[data-cc-toggle]');
+      if (t) { const k = t.dataset.ccToggle; if (abiertos.has(k)) abiertos.delete(k); else abiertos.add(k); renderControl(el, tab, tabs); }
     });
+    el.addEventListener('keydown', (e) => { const t = e.target.closest?.('[data-cc-toggle]'); if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.click(); } });
   }
 }

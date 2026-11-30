@@ -1722,3 +1722,10 @@ dialog.buscador::backdrop { background: rgba(8, 18, 14, .45); }
 .u-sillas-buscar { margin: 10px 0; width: 100%; max-width: 360px; padding: 8px 10px; border: 1px solid var(--ir-line); border-radius: 8px; background: var(--ir-card); color: var(--text); font: inherit; }
 .u-sillas-lista { display: grid; gap: 6px; max-height: 360px; overflow-y: auto; padding-right: 6px; }
 .u-sillas [hidden] { display: none !important; }
+.cc-fila { cursor: pointer; }
+.cc-fila:hover { background: var(--ir-sel); }
+.cc-fila.is-abierta { background: var(--ir-sel); }
+.cc-flecha { display: inline-block; width: 16px; color: var(--ir-pri); font-size: 12px; }
+.cc-detalle > td { padding: 4px 12px 14px 28px !important; background: var(--ir-card); }
+.cc-det { width: 100%; }
+.cc-det th { background: transparent !important; color: var(--text-2) !important; font-size: 11.5px; }
