@@ -16,6 +16,7 @@ import * as login from './views/login.js';
 import * as usuarios from './views/usuarios.js';
 import * as revisar from './views/revisar.js';
 import * as misEntrevistas from './views/misEntrevistas.js';
+import * as misSillas from './views/misSillas.js';
 import * as ingresos from './views/ingresos.js';
 import * as entrevistas from './views/entrevistas.js';
 import * as nomina from './views/nomina.js';
@@ -42,6 +43,7 @@ const ROUTES = {
   posiciones: { view: posiciones, label: 'Posiciones' },
   candidatos: { view: candidatos, label: 'Candidatos' },
   misentrevistas: { view: misEntrevistas, label: 'Mis entrevistas', entrev: true },
+  missillas: { view: misSillas, label: 'Mis sillas', entrev: true },
   entrevistas: { view: entrevistas, label: 'Entrevistas' },
   agenda: { view: agenda, label: 'Agenda', staff: true },
   dashboardpj: { view: dashboardpj, label: 'Dashboard PJ', staff: true },
@@ -102,13 +104,13 @@ const app = $('#app');
 // Secciones agrupadas en la barra lateral
 const GRUPOS = [
   ['Cobertura', ['posiciones', 'mapa', 'candidatos']],
-  ['Proceso', ['misentrevistas', 'agenda', 'entrevistas', 'examenes', 'ingresos']],
+  ['Proceso', ['misentrevistas', 'missillas', 'agenda', 'entrevistas', 'examenes', 'ingresos']],
   ['Dotación', ['nomina', 'legajos', 'dashboardpj']],
   ['Administración', ['importar', 'revisar', 'usuarios']],
 ];
 const lateralCorto = () => loadLocal('reclutapp.lateral.corto', false) === true;
 // Iniciales de cada sección (navegación lateral del estilo IRIS)
-const INICIALES = { mapa: 'MA', posiciones: 'PO', candidatos: 'CA', misentrevistas: 'ME', entrevistas: 'EN', dashboardpj: 'PJ', examenes: 'EX', ingresos: 'IN', legajos: 'LE', nomina: 'NO', importar: 'IM', revisar: 'RD', usuarios: 'US' };
+const INICIALES = { mapa: 'MA', posiciones: 'PO', candidatos: 'CA', misentrevistas: 'ME', missillas: 'MS', entrevistas: 'EN', dashboardpj: 'PJ', examenes: 'EX', ingresos: 'IN', legajos: 'LE', nomina: 'NO', importar: 'IM', revisar: 'RD', usuarios: 'US' };
 let current = { name: null, container: null };
 initFolds(app, () => current.name);
 initModerno(() => draw());
