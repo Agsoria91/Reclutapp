@@ -411,7 +411,7 @@ export function openCandidate(id, { volver, pane } = {}) {
       </div>
       <div class="ficha-pane" data-pane="evaluacion" hidden>${(() => {
         const uid = state.session?.user?.id; const evs = c._evals || [];
-        return evaluacionPane(evs.find((x) => x.evaluador === uid), { otros: evs.filter((x) => x.evaluador !== uid), titulo: evs.some((x) => x.evaluador !== uid) ? 'Mi evaluación' : '', remuneracion: true });
+        return evaluacionPane(evs.find((x) => x.evaluador === uid), { otros: evs.filter((x) => x.evaluador !== uid), titulo: evs.some((x) => x.evaluador !== uid) ? 'Mi evaluación' : '', remuneracion: true, candidato: c });
       })()}</div>
       <div class="ficha-pane" data-pane="medico" hidden><div class="form-grid">${examenFields(c)}</div></div>
       <div class="ficha-pane" data-pane="datos" hidden>

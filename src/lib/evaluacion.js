@@ -35,10 +35,10 @@ export function armarEvaluacion(valores, previa, { hoy }) {
   ev.comentario = String(valores.comentario || '').trim() || null;
   ev.categoria_sugerida = CATEGORIAS.includes(valores.categoria_sugerida) ? valores.categoria_sugerida : null;
   if ('decision' in valores) { ev.decision = DECISIONES.includes(valores.decision) ? valores.decision : null; ev.motivo = ev.decision === 'rechazado' ? valores.motivo || null : null; }
-  if ('remuneracion_pretendida' in valores) { const n = Number(String(valores.remuneracion_pretendida ?? '').replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.')); ev.remuneracion_pretendida = Number.isFinite(n) && n > 0 ? n : null; }
+  if ('remuneracion_pretendida' in valores) { const n = Number(String(valores.remuneracion_pretendida ?? '').replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.')); ev.remuneracion_pretendida = Number.isFinite(n) && n > 0 ? n : null; ev.puesto_convenio = valores.puesto_convenio || null; ev.diagrama = valores.diagrama || null; }
   if ('referir_sector' in valores) { ev.referir_sector = String(valores.referir_sector || '').trim() || null; ev.referir_subsector = ev.referir_sector ? String(valores.referir_subsector || '').trim() || null : null; }
   if (!tieneEvaluacion(ev)) return previa ? null : undefined;
-  const opc = ['decision', 'motivo', 'remuneracion_pretendida', 'referir_sector', 'referir_subsector'].filter((k) => k in ev);
+  const opc = ['decision', 'motivo', 'remuneracion_pretendida', 'puesto_convenio', 'diagrama', 'referir_sector', 'referir_subsector'].filter((k) => k in ev);
   const clave = (x) => JSON.stringify([...CRITERIOS.map(([k]) => nota(x?.[k])), [...(x?.etiquetas || [])].sort(), x?.comentario || null, x?.categoria_sugerida || null,
     ...opc.map((k) => (x?.[k] == null ? null : String(x[k])))]);
   if (previa && clave(previa) === clave(ev)) return { ...ev, fecha: previa.fecha, sinCambios: true };
@@ -92,12 +92,3 @@ export function diasEnEspera(ev, hoy) {
   return desde ? Math.max(0, dias(desde, hoy)) : null;
 }
 export const esperaVencida = (ev, hoy) => (diasEnEspera(ev, hoy) ?? -1) >= ESPERA_DIAS;
-
-// Bandas de remuneración por categoría: ¿la pretensión queda por encima o por debajo?
-export function compararBanda(remu, categoria, bandas = []) {
-  const b = bandas.find((x) => x.categoria === categoria);
-  if (!remu || !b || (b.minimo == null && b.maximo == null)) return null;
-  if (b.maximo != null && remu > Number(b.maximo)) return { estado: 'arriba', banda: b };
-  if (b.minimo != null && remu < Number(b.minimo)) return { estado: 'abajo', banda: b };
-  return { estado: 'dentro', banda: b };
-}

@@ -110,9 +110,16 @@ function datos() {
       evaluacion: evaluaciones.find((e) => e.candidate_id === c.id && e.evaluador === 'sup1') || null,
       rrhh: evaluaciones.filter((e) => e.candidate_id === c.id && e.rol === 'rrhh').map(({ remuneracion_pretendida, evaluador_email, ...r }) => r) }));
   misEntrevistas.filter((c) => ['cv_recibido', 'entrevista'].includes(c.stage)).forEach((c, i) => { c.en_entrevista = rel(1 + i * 2); });
-  const bandas = [['Ingresante sin experiencia', 900000, 1100000], ['Ayudante', 1100000, 1350000], ['Medio oficial', 1350000, 1600000], ['Oficial', 1600000, 1900000], ['Especializado', 1900000, 2400000]]
-    .map(([categoria, minimo, maximo]) => ({ categoria, minimo, maximo }));
-  return { candidates, positions, nomina, evaluaciones, misEntrevistas, entrevistadores, bandas };
+  // tabla salarial y puestos de convenio (montos inventados)
+  const puestosConvenio = [['Ingresante (sin experiencia)', 'A', 'II'], ['Ayudante de oficio', 'D', 'II'], ['Medio oficial mecánico', 'F', 'II'], ['Oficial electricista', 'I', 'II'], ['Oficial mecánico', 'I', 'II'],
+    ['Oficial especializado mecánico', 'L', 'II'], ['Ingresante (sin experiencia)', 'I', 'III'], ['Ayudante de mantenimiento', 'IV', 'III'], ['Operador de hidrogrúa', 'VII', 'III'], ['Oficial electricista', 'VIII', 'III']]
+    .map(([puesto, categoria, titulo]) => ({ puesto, categoria, titulo }));
+  const tablaSalarial = [];
+  [['A', 100], ['D', 104], ['F', 108], ['I', 113], ['L', 125]].forEach(([c, k]) => [['5x2', 1], ['1x1_24', 1.01], ['1x1_12', 1.02], ['2x1_12', 1.16]].forEach(([d, f]) => tablaSalarial.push({ vigencia: '2026-11-01', titulo: 'II', categoria: c, diagrama: d, bruto: Math.round(1000000 * k / 100 * f) * 1 })));
+  [['IV', 128], ['VII', 138], ['VIII', 143]].forEach(([c, k]) => tablaSalarial.push({ vigencia: '2026-11-01', titulo: 'III', categoria: c, diagrama: '2x1_24', bruto: 1000000 * k / 100 }));
+  positions.slice(0, 40).forEach((p, i) => { p.diagrama = ['7x7', '7x7', '2x1', 'LaV'][i % 4]; p.turno = ['12h', '24h', '12h', '8h'][i % 4]; if (i % 3 === 0) { p.puesto_convenio = 'Oficial mecánico'; p.categoria = 'I'; } });
+  evaluaciones.filter((e) => e.rol === 'rrhh' && e.remuneracion_pretendida).forEach((e, i) => { e.remuneracion_pretendida = [1050000, 1200000, 1450000, 980000][i % 4]; if (i % 2) e.puesto_convenio = 'II|Medio oficial mecánico'; });
+  return { candidates, positions, nomina, evaluaciones, misEntrevistas, entrevistadores, tablaSalarial, puestosConvenio };
 };
 
 const STAGES = [{"code":"sin_candidato","label":"Sin candidato","orden":0,"color":"neutral","es_activa":false},{"code":"cv_recibido","label":"CV Recibido","orden":10,"color":"sky","es_activa":true},{"code":"entrevista","label":"Entrevista","orden":20,"color":"blue","es_activa":true},{"code":"entrevista_aprobada","label":"Entrevista Aprobada","orden":30,"color":"navy","es_activa":true},{"code":"validacion_rrll","label":"Validación RRLL","orden":40,"color":"plum","es_activa":true},{"code":"propuesta","label":"Propuesta / Oferta","orden":50,"color":"violet","es_activa":true},{"code":"examen_medico","label":"Examen Médico","orden":60,"color":"orange","es_activa":true},{"code":"apto","label":"Apto","orden":70,"color":"yellow","es_activa":true},{"code":"proximo_ingreso","label":"Próximo ingreso","orden":80,"color":"lime","es_activa":true},{"code":"ingresado","label":"Ingresado","orden":90,"color":"green","es_activa":false},{"code":"cancelado","label":"Cancelado","orden":99,"color":"red","es_activa":false}];

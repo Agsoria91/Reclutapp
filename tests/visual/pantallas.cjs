@@ -49,7 +49,7 @@ async function servidor() {
       st.state.session = { user: { email: 'demo@ejemplo.com', id: 'x' } };
       st.state.isStaff = staff; st.state.canRead = !entrev; st.state.isEntrevistador = entrev; st.state.authChecked = true;
       st.set({ stages, stageMap, positions: d.positions, candidates: d.candidates, nomina: staff ? d.nomina : [], hires: staff ? d.nomina.filter((n) => n.position_id) : [],
-        historial: [], avisos: [], plantillas: [], sap: [], evaluaciones: staff ? d.evaluaciones : [], entrevistadores: staff ? d.entrevistadores : [], bandas: staff ? d.bandas : [], misEntrevistas: entrev ? d.misEntrevistas : [], loading: false, error: null, loadedAt: new Date() });
+        historial: [], avisos: [], plantillas: [], sap: [], evaluaciones: staff ? d.evaluaciones : [], entrevistadores: staff ? d.entrevistadores : [], tablaSalarial: staff ? d.tablaSalarial : [], puestosConvenio: staff ? d.puestosConvenio : [], misEntrevistas: entrev ? d.misEntrevistas : [], loading: false, error: null, loadedAt: new Date() });
       if (entrev) { st.set({ positions: [], candidates: [], nomina: [] }); }
     }, [JSON.parse(JSON.stringify(demo)), STAGES, staff, entrev]);
     return p;
@@ -101,7 +101,7 @@ async function servidor() {
   const marcas = p.locator('[data-ev-marcar]'); await marcas.nth(0).check(); await p.waitForTimeout(250); await p.locator('[data-ev-marcar]').nth(1).check(); await p.waitForTimeout(250); await p.locator('[data-ev-marcar]').nth(2).check(); await p.waitForTimeout(300);
   await snap(p, '35f-evaluaciones'); await p.click('[data-ev-comparar]'); await p.waitForTimeout(900); await snap(p, '35f2-comparador');
   await p.evaluate(async () => { document.querySelectorAll('.drawer-root').forEach((x) => x.remove()); }); await p.waitForTimeout(300);
-  await p.click('[data-ev-cand]'); await p.waitForTimeout(900); await snap(p, '35g-ficha-evaluacion');
+  await p.click('[data-ev-cand]'); await p.waitForTimeout(900); await snap(p, '35g-ficha-evaluacion'); await p.evaluate(async () => { const st = await import('/src/lib/store.js'); const c = st.state.candidates.find((x) => (x._evals || []).some((e) => e.evaluador === 'x' && e.remuneracion_pretendida) && x._silla); document.querySelectorAll('.drawer-root').forEach((x) => x.remove()); (await import('/src/views/candidatos.js')).openCandidate(c.id, { pane: 'evaluacion' }); }); await p.waitForTimeout(900); await p.evaluate(() => document.querySelector('.ev-salario')?.scrollIntoView({ block: 'center' })); await p.waitForTimeout(300); await snap(p, '35g2-ficha-salario');
   await p.evaluate(async () => { (await import('/src/components/ui.js')).closeDrawer(); document.querySelectorAll('dialog, .drawer-root').forEach((x) => x.remove()); }); await p.waitForTimeout(300);
   // obligatorios, cambios sin guardar y error en castellano
   const limpiar = async () => { await p.evaluate(async () => { (await import('/src/components/ui.js')).closeDrawer(); document.querySelectorAll('dialog, .drawer-root, .toast').forEach((x) => x.remove()); }); await p.waitForTimeout(300); };
