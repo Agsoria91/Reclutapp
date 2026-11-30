@@ -58,7 +58,7 @@ export function render(el) {
   const promedio = notas.length ? Math.round(notas.reduce((a, b) => a + b, 0) / notas.length) : null;
   const sub = (alcance?.sillas || []).length ? `${alcance.sillas.length} ${alcance.sillas.length === 1 ? 'silla asignada' : 'sillas asignadas'}`
     : [alcance?.sectores, alcance?.subsectores, alcance?.yacimientos, alcance?.puestos].filter((x) => x?.length).map((x) => x.join(', ')).join(' · ');
-  const tab = subTab('misentrevistas', ['resumen', 'listado', 'agenda'], 'resumen');
+  const tab = subTab('misentrevistas', ['resumen', 'listado'], 'resumen');
 
   el.innerHTML = String(html`
   ${mHead({ titulo: 'Mis entrevistas', sub: sub || ' ', acciones: html`<button type="button" class="btn btn--sm btn--excel" data-me-reporte>Descargar reporte</button>` })}
@@ -69,8 +69,8 @@ export function render(el) {
     { icono: 'reloj', label: 'Pendientes de RRHH', valor: revisar.length, id: 'me-rev', tono: revisar.length ? 'aviso' : '', attrs: 'data-mevista="rev"', sel: tab === 'listado' && vista === 'rev', sub: 'recomendaciones a confirmar' },
     { icono: 'alta', label: 'Puntaje promedio', valor: promedio ?? 0, sufijo: '%', id: 'me-prom', tono: promedio == null ? '' : promedio >= 80 ? 'ok' : promedio < 60 ? 'aviso' : '', barra: promedio ?? 0, sub: `${notas.length} ${notas.length === 1 ? 'evaluación' : 'evaluaciones'}` },
   ])}
-  ${mTabs('misentrevistas', [['resumen', 'Resumen'], ['listado', 'Listado'], ['agenda', 'Agenda']], tab)}
-  <div class="m-cuerpo">${tab === 'agenda' ? agenda(todos, hoy) : tab === 'resumen' ? resumen(todos, hoy) : listado(todos, { pend, hist, revisar, proximas, espera })}</div>`);
+  ${mTabs('misentrevistas', [['resumen', 'Resumen'], ['listado', 'Listado']], tab)}
+  <div class="m-cuerpo">${tab === 'resumen' ? resumen(todos, hoy) : listado(todos, { pend, hist, revisar, proximas, espera })}</div>`);
   animateIn(el);
 
   if (!el._bound) {
@@ -247,6 +247,29 @@ function resumen(todos, hoy) {
       ], { chart: 'me-rec' }) : html`<p class="muted">Todavía no hiciste recomendaciones.</p>`}
     </article>
   </section>`;
+}
+
+// Mi agenda (sección propia en la barra lateral): mes con las entrevistas de cada día
+export function renderAgenda(el) {
+  if (!state.isEntrevistador) { el.innerHTML = String(mascot('empty', { title: 'Sin acceso', text: 'Esta sección es para entrevistadores.' })); return; }
+  if (state.loading && !state.misEntrevistas.length) { el.innerHTML = String(mascot('loading')); return; }
+  const hoy = todayISO();
+  const todos = state.misEntrevistas.map((c) => ({ c, ev: c.evaluacion, p: puntaje(c.evaluacion), hecha: tieneEvaluacion(c.evaluacion) }));
+  const prox = todos.filter((x) => x.c.en_entrevista && x.c.en_entrevista >= hoy && ABIERTAS.has(x.c.stage)).length;
+  el.innerHTML = String(html`${mHead({ titulo: 'Mi agenda', sub: `${prox} ${prox === 1 ? 'entrevista agendada' : 'entrevistas agendadas'}` })}
+    <div class="m-cuerpo">${agenda(todos, hoy)}</div>`);
+  animateIn(el);
+  if (!el._agBound) {
+    el._agBound = true;
+    el.addEventListener('click', (e) => {
+      const nav = e.target.closest('[data-me-mes]');
+      if (nav) { mesOff = nav.dataset.meMes === 'hoy' ? 0 : mesOff + Number(nav.dataset.meMes); diaSel = null; renderAgenda(el); return; }
+      const d = e.target.closest('[data-me-dia]');
+      if (d) { diaSel = d.dataset.meDia; renderAgenda(el); return; }
+      const r = e.target.closest('[data-me-cand]');
+      if (r) abrir(r.dataset.meCand);
+    });
+  }
 }
 
 // Agenda del mes: entrevistas por día (fecha de entrevista que carga RRHH)

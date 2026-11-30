@@ -7,9 +7,12 @@ import { stagePill, filterGroup, toggleFilter, animateIn } from '../components/u
 import { mHead, mKpis, mBarra, mChips, mPanel } from '../components/moderno.js';
 import { mascot } from '../components/mascot.js';
 
-const filtros = { mes: new Set(), etapa: new Set(), area: new Set() };
+const filtros = { etapa: new Set(), area: new Set() };
 let vista = null; // cubiertas | proceso | vacantes | vencidas
 let buscar = '';
+let soloPend = false;   // "Mostrar solo pendientes": oculta las sillas cubiertas
+let mesSel = null;      // null = todos los meses; Set = los elegidos (vacío = ninguno)
+let mesAbierto = false;
 
 const cubierta = (p) => p.stage === 'ingresado';
 const enProceso = (p) => !cubierta(p) && p.stage !== 'sin_candidato' && !!p.candidato_nombre;
@@ -17,14 +20,15 @@ const vacante = (p) => !cubierta(p) && !enProceso(p);
 const mesDe = (p) => (p.fecha_objetivo ? fmtMonth(p.fecha_objetivo) : 'Sin fecha');
 const etapaDe = (p) => state.stageMap[p.stage]?.label || p.stage || '—';
 const areaDe = (p) => [p.yacimiento, p.sector].filter(Boolean).join(' · ') || '—';
-const GET = { mes: mesDe, etapa: etapaDe, area: areaDe };
+const GET = { etapa: etapaDe, area: areaDe };
 const VISTAS = { cubiertas: cubierta, proceso: enProceso, vacantes: vacante, vencidas: (p, hoy) => !cubierta(p) && p.fecha_objetivo && p.fecha_objetivo.slice(0, 7) < hoy.slice(0, 7) };
 
-const pasa = (p, except) => Object.entries(filtros).every(([k, set]) => k === except || !set.size || set.has(GET[k](p)));
+const pasa = (p, except) => Object.entries(filtros).every(([k, set]) => k === except || !set.size || set.has(GET[k](p)))
+  && (except === 'mes' || mesSel === null || mesSel.has(mesDe(p))) && (!soloPend || !cubierta(p));
 function opciones(ps, dim) {
   const m = new Map();
-  ps.filter((p) => pasa(p, dim)).forEach((p) => { const v = GET[dim](p); m.set(v, (m.get(v) || 0) + 1); });
-  for (const v of filtros[dim]) if (!m.has(v)) m.set(v, 0);
+  ps.filter((p) => pasa(p, dim)).forEach((p) => { const v = (dim === 'mes' ? mesDe : GET[dim])(p); m.set(v, (m.get(v) || 0) + 1); });
+  for (const v of (filtros[dim] || [])) if (!m.has(v)) m.set(v, 0);
   const orden = dim === 'mes' ? (a, b) => (ps.find((p) => mesDe(p) === a)?.fecha_objetivo || '9').localeCompare(ps.find((p) => mesDe(p) === b)?.fecha_objetivo || '9')
     : dim === 'etapa' ? (a, b) => (Object.values(state.stageMap).find((s) => s.label === a)?.orden ?? 99) - (Object.values(state.stageMap).find((s) => s.label === b)?.orden ?? 99)
     : (a, b) => a.localeCompare(b, 'es');
@@ -42,6 +46,19 @@ export function render(el) {
   const q = norm(buscar);
   if (q) ps = ps.filter((p) => norm([p.puesto, p.candidato_nombre, p.yacimiento, p.sector].join(' ')).includes(q));
   const chips = Object.entries(filtros).flatMap(([d, set]) => [...set].map((v) => ({ dim: d, valor: v })));
+  const meses = opciones(todas, 'mes');
+  const resumenMes = mesSel === null ? 'Todos' : !mesSel.size ? 'Ninguno' : mesSel.size <= 2 ? [...mesSel].join(' + ') : `${mesSel.size} meses`;
+  const desplegableMes = html`<div class="fmulti"><span class="fmulti-label">Mes objetivo</span>
+    <details class="fmulti-box" data-ms-mes ${mesAbierto ? html`open` : ''}>
+      <summary class="${mesSel !== null ? 'is-active' : ''}">${resumenMes}</summary>
+      <div class="fmulti-pop" role="group" aria-label="Mes objetivo">
+        <div class="fmulti-presets">
+          <button type="button" class="btn btn--ghost btn--sm" data-ms-mes-todos>Todos</button>
+          <button type="button" class="btn btn--ghost btn--sm" data-ms-mes-ninguno>Ninguno</button>
+        </div>
+        ${meses.map(([m, n]) => html`<label class="check fmulti-opt"><input type="checkbox" data-ms-mes-opt value="${m}" ${mesSel === null || mesSel.has(m) ? html`checked` : ''}><span>${m}</span><small>${n}</small></label>`)}
+      </div></details></div>`;
+  const botonPend = html`<button type="button" class="btn btn--sm ${soloPend ? 'btn--primary' : ''} ms-pend" data-ms-pend aria-pressed="${soloPend}">Mostrar solo pendientes</button>`;
   const k = (id, icono, label, n, sub, tono) => ({ icono, label, valor: n, id: 'ms-' + id, sub, tono, attrs: `data-msvista="${id}"`, sel: vista === id });
 
   const grupos = new Map();
@@ -50,10 +67,9 @@ export function render(el) {
 
   el.innerHTML = String(html`
   ${mHead({ titulo: 'Mis sillas', sub: `${todas.length} ${todas.length === 1 ? 'silla' : 'sillas'} a cargo` })}
-  ${mBarra({ seccion: 'missillas', buscar: { id: 'ms-buscar', placeholder: 'Buscar puesto o persona', valor: buscar }, nFiltros: chips.length })}
+  ${mBarra({ seccion: 'missillas', buscar: { id: 'ms-buscar', placeholder: 'Buscar puesto o persona', valor: buscar }, nFiltros: chips.length, extra: html`${desplegableMes}${botonPend}` })}
   ${mChips(chips, 'ms-limpiar')}
   ${mPanel('missillas', html`
-    ${filterGroup({ dim: 'mes', label: 'Mes objetivo', options: opciones(todas, 'mes'), selected: filtros.mes, allLabel: 'Todos' })}
     ${filterGroup({ dim: 'etapa', label: 'Etapa', options: opciones(todas, 'etapa'), selected: filtros.etapa })}
     ${filterGroup({ dim: 'area', label: 'Área · sector', options: opciones(todas, 'area'), selected: filtros.area })}`)}
   ${mKpis([
@@ -88,8 +104,24 @@ export function render(el) {
       const ch = e.target.closest('[data-chip-dim]');
       if (ch && filtros[ch.dataset.chipDim]) { filtros[ch.dataset.chipDim].delete(ch.dataset.chipValor); render(el); return; }
       if (e.target.closest('[data-act="ms-limpiar"]')) { Object.values(filtros).forEach((s) => s.clear()); render(el); return; }
+      if (e.target.closest('[data-ms-pend]')) { soloPend = !soloPend; render(el); return; }
+      if (e.target.closest('[data-ms-mes-todos]')) { mesSel = null; mesAbierto = true; render(el); return; }
+      if (e.target.closest('[data-ms-mes-ninguno]')) { mesSel = new Set(); mesAbierto = true; render(el); return; }
+      const sm = e.target.closest('[data-ms-mes] > summary');
+      if (sm) { e.preventDefault(); mesAbierto = !mesAbierto; sm.parentElement.open = mesAbierto; return; }
       const v = e.target.closest('[data-msvista]');
       if (v) { vista = vista === v.dataset.msvista ? null : v.dataset.msvista; render(el); }
+    });
+    el.addEventListener('change', (e) => {
+      const o = e.target.closest('[data-ms-mes-opt]');
+      if (!o) return;
+      if (mesSel === null) mesSel = new Set(opciones(state.misSillas || [], 'mes').map(([m]) => m));
+      if (o.checked) mesSel.add(o.value); else mesSel.delete(o.value);
+      if (mesSel.size === opciones(state.misSillas || [], 'mes').length) mesSel = null;
+      mesAbierto = true; render(el);
+    });
+    document.addEventListener('click', (e) => {
+      if (mesAbierto && el.isConnected && !e.target.closest('[data-ms-mes]')) { mesAbierto = false; el.querySelectorAll('[data-ms-mes]').forEach((d) => { d.open = false; }); }
     });
     el.addEventListener('input', (e) => {
       if (e.target.id !== 'ms-buscar') return;
