@@ -5,7 +5,7 @@ import { fmtDate, fmtMoney, fmtInt, norm, fmtMonth } from '../lib/format.js';
 import { applyFilters, countBy } from '../lib/kpis.js';
 import { mHead, mBarra, mChips, mPanel, mKpis, mTabs, subTab } from '../components/moderno.js';
 import {
-  filterGroup, toggleFilter, kpi, bars, animateIn, openDrawer, closeDrawer, toast, formData, field, pickField,
+  filterGroup, toggleFilter, kpi, bars, animateIn, openDrawer, closeDrawer, toast, formData, field, pickField, saveLocal,
 } from '../components/ui.js';
 import { mascot } from '../components/mascot.js';
 import { convenioFields, bindConvenio, preingresoFields } from '../components/ingreso.js';
@@ -15,6 +15,9 @@ const filters = { area: new Set(), sector: new Set(), estado: new Set(['activo']
 const getters = { area: (h) => h.yacimiento || '—', sector: (h) => h.sector || '—', estado: (h) => h.estado };
 let search = '';
 let currentRows = [];
+// Vista desde un indicador: legajos sin DNI o sin fecha de ingreso, para completarlos
+let faltante = null;
+const FALTA = { dni: (h) => !String(h.dni || '').trim(), fecha: (h) => !h.fecha_ingreso };
 
 export function render(el) {
   if (!state.isStaff) { el.innerHTML = String(mascot('empty', { title: 'Solo RRHH', text: 'Los legajos requieren iniciar sesión con un usuario de RRHH.' })); return; }
@@ -22,6 +25,7 @@ export function render(el) {
 
   const base = applyFilters(state.hires, { area: filters.area, sector: filters.sector }, getters);
   let rows = applyFilters(state.hires, filters, getters);
+  if (faltante) rows = rows.filter(FALTA[faltante]);
   if (search) {
     const q = norm(search);
     rows = rows.filter((h) => norm([h.nombre, h.dni, h.puesto, h.mail, h.jefe].join(' ')).includes(q));
@@ -48,8 +52,8 @@ export function render(el) {
   ${mKpis([
     { icono: 'legajos', label: 'Legajos activos', valor: activos.length, id: 'l-act', sub: html`de <b>${fmtInt(base.length)}</b> ingresados` },
     { icono: 'documento', label: 'Bajas', valor: base.length - activos.length, id: 'l-baj', tono: base.length - activos.length ? 'alerta' : '' },
-    { icono: 'reloj', label: 'Sin fecha de ingreso', valor: base.filter((h) => !h.fecha_ingreso).length, id: 'l-sf', tono: 'aviso', sub: 'a completar' },
-    { icono: 'nomina', label: 'Sin DNI', valor: base.filter((h) => !h.dni).length, id: 'l-sd', tono: 'aviso', sub: 'a completar' },
+    { icono: 'reloj', label: 'Sin fecha de ingreso', valor: base.filter(FALTA.fecha).length, id: 'l-sf', tono: base.some(FALTA.fecha) ? 'aviso' : '', sub: 'a completar', attrs: 'data-lfalta="fecha"', sel: faltante === 'fecha' },
+    { icono: 'nomina', label: 'Sin DNI', valor: base.filter(FALTA.dni).length, id: 'l-sd', tono: base.some(FALTA.dni) ? 'aviso' : '', sub: 'a completar', attrs: 'data-lfalta="dni"', sel: faltante === 'dni' },
   ])}
   ${mTabs('legajos', [['listado', `Listado · ${rows.length}`], ['graficos', 'Gráficos']], tab)}
   <div class="m-cuerpo">
@@ -60,7 +64,8 @@ export function render(el) {
   </section>
 ` : html`
   <section class="card">
-    <header class="list-head"><h2 class="card-title">Legajos <small class="muted">${rows.length}</small></h2></header>
+    <header class="list-head"><h2 class="card-title">${faltante === 'dni' ? 'Legajos sin DNI' : faltante === 'fecha' ? 'Legajos sin fecha de ingreso' : 'Legajos'} <small class="muted">${rows.length}</small></h2>
+      ${faltante ? html`<span class="spacer"></span><button type="button" class="btn btn--sm btn--ghost" data-lfalta-off>Ver todos</button>` : ''}</header>
     ${rows.length ? html`<div class="table-wrap"><table class="tbl tbl--tarjetas is-clickable">
       <thead><tr><th>Nombre</th><th>DNI</th><th>Ingreso</th><th class="hide-sm">Área · Sector</th><th class="hide-sm">Silla</th><th class="hide-sm">Convenio · Cat.</th><th class="hide-sm">Jefe</th><th class="hide-sm num">Básico</th><th>Estado</th></tr></thead>
       <tbody>${rows.map((h) => html`<tr data-id="${h.id}" tabindex="0">
@@ -80,6 +85,9 @@ export function render(el) {
   if (!el._bound) {
     el._bound = true;
     el.addEventListener('click', (e) => {
+      const lf = e.target.closest('[data-lfalta]');
+      if (lf) { faltante = faltante === lf.dataset.lfalta ? null : lf.dataset.lfalta; saveLocal('reclutapp.tab.legajos', 'listado'); render(el); return; }
+      if (e.target.closest('[data-lfalta-off]')) { faltante = null; render(el); return; }
       const f = e.target.closest('[data-filter]');
       if (f) { toggleFilter(filters, f.dataset.filter, f.dataset.value); render(el); return; }
       const act = e.target.closest('[data-act]')?.dataset.act;
