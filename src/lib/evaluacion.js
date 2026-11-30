@@ -68,6 +68,7 @@ export function completa(ev) {
 const nx = (v) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 export function enAlcance(c, e) {
   const en = (lista, v) => (lista || []).some((x) => nx(x) === nx(v));
+  if ((e.sillas || []).length) return e.sillas.includes(c._silla?.id) || (c._ternas || []).some((p) => e.sillas.includes(p.id));
   return en(e.sectores, c.servicio)
     && (!(e.subsectores || []).length || en(e.subsectores, c.subsector))
     && (!(e.yacimientos || []).length || en(e.yacimientos, c.area))

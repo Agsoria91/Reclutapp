@@ -123,7 +123,7 @@ async function servidor() {
   await p.evaluate(async () => { (await import('/src/components/ui.js')).closeDrawer(); });
   await go(p, 'legajos', 1000); await tab(p, 'listado'); await p.click('[data-lfalta="dni"]'); await p.waitForTimeout(500); await snap(p, '44b-legajos-sin-dni'); await p.click('[data-lfalta-off]'); await p.waitForTimeout(300);
   await go(p, 'usuarios', 1200); await snap(p, '45-usuarios');
-  await p.check('input[name="rol"][value="entrevistador"]'); await p.waitForTimeout(400); await snap(p, '45b-usuarios-entrevistador');
+  await p.check('input[name="rol"][value="entrevistador"]'); await p.waitForTimeout(400); await snap(p, '45b-usuarios-entrevistador'); await p.click('.u-sillas summary'); await p.fill('.u-sillas-buscar', 'chofer'); await p.waitForTimeout(300); await p.evaluate(() => document.querySelector('.u-sillas')?.scrollIntoView({ block: 'center' })); await p.waitForTimeout(200); await snap(p, '45c-usuarios-sillas');
   await go(p, 'presentar', 1200); await snap(p, '46-presentar');
   await go(p, 'historial?id=p1', 1200); await snap(p, '47-historial');
   await go(p, 'login', 900); await snap(p, '48-login');

@@ -56,7 +56,8 @@ export function render(el) {
   const proximas = todos.filter((x) => x.c.en_entrevista && x.c.en_entrevista >= hoy && ABIERTAS.has(x.c.stage));
   const notas = todos.map((x) => x.p?.pct).filter((n) => n != null);
   const promedio = notas.length ? Math.round(notas.reduce((a, b) => a + b, 0) / notas.length) : null;
-  const sub = [alcance?.sectores, alcance?.subsectores, alcance?.yacimientos, alcance?.puestos].filter((x) => x?.length).map((x) => x.join(', ')).join(' · ');
+  const sub = (alcance?.sillas || []).length ? `${alcance.sillas.length} ${alcance.sillas.length === 1 ? 'silla asignada' : 'sillas asignadas'}`
+    : [alcance?.sectores, alcance?.subsectores, alcance?.yacimientos, alcance?.puestos].filter((x) => x?.length).map((x) => x.join(', ')).join(' · ');
   const tab = subTab('misentrevistas', ['resumen', 'listado', 'agenda'], 'resumen');
 
   el.innerHTML = String(html`

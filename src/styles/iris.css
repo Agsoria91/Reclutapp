@@ -1717,3 +1717,8 @@ dialog.buscador::backdrop { background: rgba(8, 18, 14, .45); }
 .ts-tabla tr.is-hallada { background: color-mix(in srgb, #E3A51B 22%, transparent); box-shadow: inset 3px 0 0 #E3A51B; }
 .ev-salario { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; align-items: end; }
 .ev-ref { grid-column: 1 / -1; margin: 0; }
+.u-sillas { margin-top: 10px; }
+.u-sillas summary { cursor: pointer; font-weight: 600; }
+.u-sillas-buscar { margin: 10px 0; width: 100%; max-width: 360px; padding: 8px 10px; border: 1px solid var(--ir-line); border-radius: 8px; background: var(--ir-card); color: var(--text); font: inherit; }
+.u-sillas-lista { display: grid; gap: 6px; max-height: 360px; overflow-y: auto; padding-right: 6px; }
+.u-sillas [hidden] { display: none !important; }
