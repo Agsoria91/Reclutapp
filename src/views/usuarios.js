@@ -49,7 +49,7 @@ export function render(el) {
     const email = f.email.value.trim().toLowerCase();
     if (!/^[^@\s]+@(tecpetrol|efis)\.com(\.ar)?$/.test(email)) { toast('Solo correos @efis.com, @efis.com.ar, @tecpetrol.com o @tecpetrol.com.ar', 'error'); return; }
     const alc = f.rol.value === 'entrevistador' ? leerAlcance(f) : null;
-    if (alc && !alc.sectores.length) { toast('Elegí al menos un sector para el entrevistador.', 'error'); return; }
+    if (alc && !alc.sectores.length && !alc.sillas.length) { toast('Elegí al menos un sector o sillas puntuales para el entrevistador.', 'error'); return; }
     await upsert(el, email, f.nombre.value.trim(), `Acceso creado para ${email}`, f.rol.value, alc);
     f.reset(); el.querySelector('.u-alcance').hidden = true;
   });
@@ -93,7 +93,7 @@ async function upsert(el, email, nombre, title, rol = 'staff', alc = null) {
   const pass = tempPassword();
   if (rol === 'entrevistador' && !alc) alc = entrevistadores.find((x) => x.email === email) || null;
   const { error } = rol === 'entrevistador'
-    ? await sb.rpc('entrevistador_upsert', { p_email: email, p_nombre: nombre || null, p_password: pass, p_sectores: alc?.sectores || [], p_yacimientos: alc?.yacimientos || [], p_puestos: alc?.puestos || [], p_subsectores: alc?.subsectores || [] })
+    ? await sb.rpc('entrevistador_upsert', { p_email: email, p_nombre: nombre || null, p_password: pass, p_sectores: alc?.sectores || [], p_yacimientos: alc?.yacimientos || [], p_puestos: alc?.puestos || [], p_subsectores: alc?.subsectores || [], p_sillas: alc?.sillas || [] })
     : await sb.rpc(rol === 'lector' ? 'lector_upsert' : 'staff_upsert_user', { p_email: email, p_nombre: nombre || null, p_password: pass });
   if (error) { toast(error.message, 'error'); return; }
   showPassword(title, email, pass);
@@ -185,15 +185,38 @@ function alcanceCampos(a = {}) {
   return html`${grupo('a_sector', 'Sectores', o.sectores, a.sectores)}
     ${grupo('a_sub', 'Especialidad (sin marcar = todas)', o.subsectores, a.subsectores)}
     ${grupo('a_yac', 'Yacimientos (sin marcar = todos)', o.yacimientos, a.yacimientos)}
-    <details class="u-puestos" ${(a.puestos || []).length ? html`open` : ''}><summary>Limitar a puestos (sin marcar = todos)</summary>${grupo('a_puesto', 'Puestos', o.puestos, a.puestos)}</details>`;
+    <details class="u-puestos" ${(a.puestos || []).length ? html`open` : ''}><summary>Limitar a puestos (sin marcar = todos)</summary>${grupo('a_puesto', 'Puestos', o.puestos, a.puestos)}</details>
+    ${sillasCampos(a.sillas || [])}`;
+}
+
+// Sillas puntuales: si se marcan, el entrevistador ve solo esas sillas (titular, terna e historial)
+function sillasCampos(sel) {
+  const grupos = new Map();
+  [...state.positions].sort((x, y) => `${x.yacimiento} ${x.sector} ${x.puesto}`.localeCompare(`${y.yacimiento} ${y.sector} ${y.puesto}`, 'es', { numeric: true }))
+    .forEach((p) => { const k = [p.yacimiento, p.sector].filter(Boolean).join(' · ') || 'Sin área'; if (!grupos.has(k)) grupos.set(k, []); grupos.get(k).push(p); });
+  return html`<details class="u-sillas" ${sel.length ? html`open` : ''}><summary>Limitar a sillas puntuales${sel.length ? ` · ${sel.length} elegidas` : ''} (reemplaza al sector)</summary>
+    <input type="search" class="u-sillas-buscar" placeholder="Filtrar sillas" aria-label="Filtrar sillas" autocomplete="off">
+    <div class="u-sillas-lista">${[...grupos.entries()].map(([g, ps]) => html`<fieldset class="u-grupo" data-u-grupo><legend>${g}</legend><div class="checks">
+      ${ps.map((p) => html`<label class="check chip-check" data-u-silla="${[g, p.puesto].join(' ').toLowerCase()}"><input type="checkbox" name="a_silla" value="${p.id}" ${sel.includes(p.id) ? html`checked` : ''}> ${p.puesto}</label>`)}</div></fieldset>`)}</div>
+  </details>`;
+}
+if (typeof document !== 'undefined' && !document._uSillas) {
+  document._uSillas = true;
+  document.addEventListener('input', (e) => {
+    if (!e.target.matches?.('.u-sillas-buscar')) return;
+    const q = e.target.value.trim().toLowerCase();
+    const box = e.target.closest('.u-sillas');
+    box.querySelectorAll('[data-u-silla]').forEach((l) => { l.hidden = q && !l.dataset.uSilla.includes(q) && !l.querySelector('input').checked; });
+    box.querySelectorAll('[data-u-grupo]').forEach((g) => { g.hidden = ![...g.querySelectorAll('[data-u-silla]')].some((l) => !l.hidden); });
+  });
 }
 
 function leerAlcance(form) {
   const v = (n) => [...form.querySelectorAll(`input[name="${n}"]:checked`)].map((i) => i.value);
-  return { sectores: v('a_sector'), subsectores: v('a_sub'), yacimientos: v('a_yac'), puestos: v('a_puesto') };
+  return { sectores: v('a_sector'), subsectores: v('a_sub'), yacimientos: v('a_yac'), puestos: v('a_puesto'), sillas: v('a_silla') };
 }
 
-const resumenAlcance = (u) => [u.sectores.join(', '), (u.subsectores || []).join(', '), u.yacimientos.length ? u.yacimientos.join(', ') : 'todos los yacimientos', u.puestos.length ? u.puestos.join(', ') : ''].filter(Boolean).join(' · ');
+const resumenAlcance = (u) => ((u.sillas || []).length ? `${u.sillas.length} ${u.sillas.length === 1 ? 'silla puntual' : 'sillas puntuales'}: ${u.sillas.map((id) => state.positions.find((p) => p.id === id)?.puesto).filter(Boolean).join(', ')}` : [u.sectores.join(', '), (u.subsectores || []).join(', '), u.yacimientos.length ? u.yacimientos.join(', ') : 'todos los yacimientos', u.puestos.length ? u.puestos.join(', ') : ''].filter(Boolean).join(' · '));
 
 async function loadEntrevistadores(el) {
   const box = el.querySelector('#e-list');
@@ -221,8 +244,8 @@ function editarAlcance(el, email) {
   root.querySelector('#alc-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const a = leerAlcance(e.target);
-    if (!a.sectores.length) { toast('Elegí al menos un sector para el entrevistador.', 'error'); return; }
-    const { error } = await sb.rpc('entrevistador_upsert', { p_email: email, p_nombre: e.target.nombre.value.trim() || null, p_password: null, p_sectores: a.sectores, p_yacimientos: a.yacimientos, p_puestos: a.puestos, p_subsectores: a.subsectores });
+    if (!a.sectores.length && !a.sillas.length) { toast('Elegí al menos un sector o sillas puntuales para el entrevistador.', 'error'); return; }
+    const { error } = await sb.rpc('entrevistador_upsert', { p_email: email, p_nombre: e.target.nombre.value.trim() || null, p_password: null, p_sectores: a.sectores, p_yacimientos: a.yacimientos, p_puestos: a.puestos, p_subsectores: a.subsectores, p_sillas: a.sillas });
     if (error) { toast(error.message, 'error'); return; }
     toast('Alcance actualizado', 'ok'); closeDrawer(); loadEntrevistadores(el);
   });
