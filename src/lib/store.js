@@ -25,6 +25,7 @@ export const state = {
   evaluaciones: [], // solo RRHH: evaluaciones de entrevista (todas)
   misEntrevistas: [], // entrevistador: su lista (la base la recorta a su alcance)
   misSillas: [],   // entrevistador: sus sillas (datos generales, sin básico)
+  misCumples: [],  // entrevistador: cumpleaños (día y mes) del personal de sus sillas
   tablaSalarial: [], // solo RRHH: bruto por vigencia, título, categoría y diagrama (convenio 644/12)
   puestosConvenio: [], // solo RRHH: puesto de convenio → categoría y título
   entrevistadores: [], // solo RRHH: supervisores con rol entrevistador y su alcance
@@ -65,9 +66,9 @@ export async function loadAll({ silent = false } = {}) {
   if (!state.canRead) {
     if (!silent) set({ loading: true, error: null });
     try {
-      const [stages, mis, sillas] = await Promise.all([fetchAll('stages', '*', 'orden'), sb.rpc('mis_entrevistas'), sb.rpc('mis_sillas')]);
+      const [stages, mis, sillas, cumples] = await Promise.all([fetchAll('stages', '*', 'orden'), sb.rpc('mis_entrevistas'), sb.rpc('mis_sillas'), sb.rpc('mis_cumples')]);
       if (mis.error) throw mis.error;
-      set({ stages, stageMap: Object.fromEntries(stages.map((s) => [s.code, s])), misEntrevistas: mis.data || [], misSillas: sillas.data || [], positions: [], candidates: [], loading: false, error: null, loadedAt: new Date() });
+      set({ stages, stageMap: Object.fromEntries(stages.map((s) => [s.code, s])), misEntrevistas: mis.data || [], misSillas: sillas.data || [], misCumples: cumples.data || [], positions: [], candidates: [], loading: false, error: null, loadedAt: new Date() });
     } catch (e) { console.error(e); set({ loading: false, error: e.message || String(e) }); }
     return;
   }
