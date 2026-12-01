@@ -1279,7 +1279,8 @@ dialog.buscador::backdrop { background: rgba(8, 18, 14, .45); }
 .ag-tipo.is-off { opacity: .45; }
 .ag-tipo.is-off i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--ag); }
 .ag--entrevista { --ag: #2F7FC1; } .ag--examen { --ag: #D9822B; } .ag--interconsulta { --ag: #C0392B; }
-.ag--ingreso { --ag: var(--ir-pri); } .ag--plazo { --ag: #7A5AA6; }
+.ag--ingreso { --ag: var(--ir-pri); } .ag--plazo { --ag: #7A5AA6; } .ag--cumple { --ag: #C2457A; }
+div.ag-ev { cursor: default; } div.ag-ev:hover { background: color-mix(in srgb, var(--ag) 9%, transparent); }
 .ag--previsto { --ag: color-mix(in srgb, var(--ir-pri) 45%, var(--ir-card)); }
 .ag-ev.ag--previsto { border-left-style: dashed; background: color-mix(in srgb, var(--ir-pri) 5%, transparent); }
 .ag-ev.ag--previsto small { color: color-mix(in srgb, var(--ir-pri) 70%, var(--text-2)); }
@@ -1298,7 +1299,7 @@ dialog.buscador::backdrop { background: rgba(8, 18, 14, .45); }
 .ag-ev span { font-size: 11.5px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ag-vacio { margin: 0; padding: 8px 4px; font-size: 12px; color: var(--text-2); }
 @media (max-width: 900px) { .ag-semana { grid-template-columns: 1fr; } .ag-dia { min-height: 0; } }
-[data-theme="dark"] .ag--entrevista { --ag: #6FB3E8; } [data-theme="dark"] .ag--examen { --ag: #F0A65A; } [data-theme="dark"] .ag--interconsulta { --ag: #F07D62; } [data-theme="dark"] .ag--plazo { --ag: #B497D6; }
+[data-theme="dark"] .ag--entrevista { --ag: #6FB3E8; } [data-theme="dark"] .ag--examen { --ag: #F0A65A; } [data-theme="dark"] .ag--interconsulta { --ag: #F07D62; } [data-theme="dark"] .ag--plazo { --ag: #B497D6; } [data-theme="dark"] .ag--cumple { --ag: #EE86B0; }
 
 /* carga: silueta de la pantalla */
 .esqueleto { display: grid; gap: 16px; }

@@ -11,6 +11,7 @@ import { mHead, mKpis, mTabs, subTab } from '../components/moderno.js';
 import { mascot } from '../components/mascot.js';
 import { puntaje, armarEvaluacion, tieneEvaluacion, avanceProceso, CRITERIOS, NIVELES, diasEnEspera, esperaVencida, ESPERA_DIAS } from '../lib/evaluacion.js';
 import { feriado } from '../data/feriados.js';
+import { cumplenEl } from '../lib/avisosSupervisor.js';
 import { evaluacionPane, leerEvaluacion, bindEvaluacion, guardarEvaluacion, barraPuntaje, decisionChip, revisionChip, referidoTxt } from '../components/evaluacion.js';
 
 const ABIERTAS = new Set(['cv_recibido', 'entrevista']);
@@ -29,6 +30,9 @@ const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', '
 const filtros = { etapa: '', mes: '', area: '', sub: '', motivo: '' };
 let mesOff = 0;
 let diaSel = null;
+// desde la campanita: abrir el listado en una vista o la agenda en el día de hoy
+export function elegirVista(v) { vista = v; saveLocal('reclutapp.tab.misentrevistas', 'listado'); }
+export function agendaHoy() { mesOff = 0; diaSel = null; }
 const mesLbl = (m) => `${MESES[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`;
 const iso = (d) => d.toISOString().slice(0, 10);
 const masDias = (d, n) => { const x = new Date(d); x.setUTCDate(x.getUTCDate() + n); return x; };
@@ -305,15 +309,17 @@ function agenda(todos, hoy) {
             <span class="ag-cel-n">${Number(d.slice(8))}</span>
             ${f ? html`<span class="ag-cel-fer" title="${f.nombre}">${f.tipo === 'feriado' ? 'Feriado' : 'No laborable'}</span>` : ''}
             ${xs.length ? html`<span class="ag-cel-cta ag--entrevista"><i></i>${xs.length} ${xs.length === 1 ? 'entrevista' : 'entrevistas'}</span>` : ''}
+            ${cumplenEl(state.misCumples, d).length && !fuera ? html`<span class="ag-cel-cta ag--cumple"><i></i>${cumplenEl(state.misCumples, d).length} ${cumplenEl(state.misCumples, d).length === 1 ? 'cumpleaños' : 'cumpleaños'}</span>` : ''}
           </button>`;
         })}
       </div>
       <aside class="ag-detalle" aria-live="polite">
         <header><b>${DIAS[di]} ${Number(diaSel.slice(8))} de ${MESES[Number(diaSel.slice(5, 7)) - 1].toLowerCase()}</b>${diaSel === hoy ? html`<em>hoy</em>` : ''}</header>
         ${fSel ? html`<p class="ag-feriado ag-feriado--${fSel.tipo}">${fSel.tipo === 'feriado' ? 'Feriado' : 'No laborable'} · ${fSel.nombre}</p>` : ''}
+        ${cumplenEl(state.misCumples, diaSel).map((p) => html`<div class="ag-ev ag--cumple"><small>Cumpleaños</small><b>${p.nombre}</b><span>${[p.puesto, p.yacimiento].filter(Boolean).join(' · ')}</span></div>`)}
         ${sel.length ? sel.map(({ c, hecha, p }) => html`<button type="button" class="ag-ev ag--entrevista" data-me-cand="${c.id}">
           <small>${hecha ? `Evaluado · ${p ? p.pct + '%' : 'con devolución'}` : 'Entrevista'}</small><b>${c.nombre}</b><span>${[c.posicion, c.subsector || c.servicio, c.area].filter(Boolean).join(' · ')}</span></button>`)
-        : html`<p class="ag-vacio">Sin entrevistas</p>`}
+        : cumplenEl(state.misCumples, diaSel).length ? '' : html`<p class="ag-vacio">Sin entrevistas</p>`}
       </aside>
     </section>`;
 }

@@ -10,6 +10,21 @@ import { estadoMedico } from './examen.js';
 import { icono } from './iconos.js';
 import { cumplesCampana, hayCumples } from './cumples.js';
 import { esperaVencida, ESPERA_DIAS } from '../lib/evaluacion.js';
+import { avisosSupervisor } from '../lib/avisosSupervisor.js';
+import { loadLocal, saveLocal } from './ui.js';
+
+// Supervisor (rol entrevistador): avisos propios. "Nuevas" y "revisadas" se dan por vistas al abrir la campanita.
+const esSupervisor = () => state.isEntrevistador && !state.canRead;
+const claveVistos = () => `reclutapp.sup.vistos.${state.session?.user?.id || ''}`;
+function vistos() { const v = loadLocal(claveVistos(), {}) || {}; return { nuevas: new Set(v.nuevas || []), revisadas: new Set(v.revisadas || []) }; }
+function supervisor() { return avisosSupervisor({ mis: state.misEntrevistas, sillas: state.misSillas, cumples: state.misCumples, hoy: todayISO(), vistos: vistos() }); }
+export function marcarVistos() {
+  if (!esSupervisor()) return;
+  const { claves } = supervisor(); const v = vistos();
+  // solo se guardan los que siguen pendientes (la lista no crece sin límite)
+  const pend = new Set(state.misEntrevistas.map((c) => c.id));
+  saveLocal(claveVistos(), { nuevas: [...v.nuevas, ...claves.nuevas].filter((id) => pend.has(id)), revisadas: [...v.revisadas, ...claves.revisadas].filter((k) => pend.has(k.split(':')[0])) });
+}
 
 const masDias = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
@@ -45,6 +60,14 @@ export function paraHoy() {
 
 // Lleva a la pantalla con el filtro aplicado
 export async function irA(k) {
+  if (k.startsWith('sup-')) {
+    const m = await import('../views/misEntrevistas.js');
+    const destino = { 'sup-nuevas': ['misentrevistas', 'pend'], 'sup-espera': ['misentrevistas', 'espera'], 'sup-revisadas': ['misentrevistas', 'hist'], 'sup-hoy': ['miagenda'], 'sup-manana': ['miagenda'], 'sup-cumple': ['miagenda'], 'sup-ingresos': ['missillas'] }[k] || ['misentrevistas'];
+    if (destino[1]) m.elegirVista(destino[1]);
+    if (destino[0] === 'miagenda') m.agendaHoy();
+    if (location.hash.startsWith('#/' + destino[0])) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#/' + destino[0];
+    return;
+  }
   if (k === 'entrevistas' || k === 'referidos' || k === 'espera') {
     (await import('./ui.js')).saveLocal('reclutapp.tab.entrevistas', 'control');
     if (location.hash.startsWith('#/entrevistas')) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#/entrevistas';
@@ -72,11 +95,13 @@ export async function irA(k) {
 
 // Campanita de la barra superior: cantidad de pendientes y la misma lista desplegable
 export function campanaHtml() {
-  if (!state.isStaff) return '';
-  const n = items().length + (hayCumples() ? 1 : 0);
+  if (!state.isStaff && !esSupervisor()) return '';
+  const sup = esSupervisor() ? supervisor() : null;
+  const n = sup ? sup.items.length + (sup.cumpleHoy.length + sup.cumpleManana.length ? 1 : 0) : items().length + (hayCumples() ? 1 : 0);
   return html`<button type="button" class="icon-btn btn-campana" id="btn-campana" aria-haspopup="true" aria-expanded="false" title="${n ? `Para hoy: ${n} ${n === 1 ? 'aviso' : 'avisos'}` : 'Para hoy: nada pendiente'}">${icono('campana')}${n ? html`<b class="campana-n">${n}</b>` : ''}</button>`;
 }
 export function campanaLista() {
+  if (esSupervisor()) return campanaSupervisor();
   const xs = items();
   const cumples = cumplesCampana();
   return html`${cumples}${xs.length || !cumples ? pendientesLista(xs) : ''}`;
@@ -84,4 +109,15 @@ export function campanaLista() {
 function pendientesLista(xs) {
   return xs.length ? html`<span class="campana-tit">Para hoy</span>${xs.map(([k, n, txt, tono]) => html`<button type="button" class="hoy hoy--${tono}" data-hoy="${k}">${txt(n)}</button>`)}`
     : html`<span class="campana-tit">Para hoy</span><p class="campana-vacio">No hay pendientes.</p>`;
+}
+
+function campanaSupervisor() {
+  const { items: xs, cumpleHoy, cumpleManana } = supervisor();
+  const cum = (p) => html`<button type="button" class="cc-item" data-hoy="sup-cumple"><b>${p.nombre}</b><span>${[p.puesto, p.yacimiento].filter(Boolean).join(' · ')}</span></button>`;
+  return html`${cumpleHoy.length || cumpleManana.length ? html`<div class="campana-cumples">
+      <span class="campana-tit">${icono('cumple')} Cumpleaños de tu equipo</span>
+      ${cumpleHoy.length ? html`<span class="cc-grupo">Hoy</span>${cumpleHoy.map(cum)}` : ''}
+      ${cumpleManana.length ? html`<span class="cc-grupo">Mañana</span>${cumpleManana.map(cum)}` : ''}
+    </div>` : ''}
+    ${xs.length || !(cumpleHoy.length || cumpleManana.length) ? pendientesLista(xs) : ''}`;
 }

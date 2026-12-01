@@ -33,7 +33,7 @@ import { abrirBuscador, initBuscador } from './components/buscador.js';
 import * as agenda from './views/agenda.js';
 import { initCumples } from './components/cumples.js';
 import { initTarjetaFlotante } from './components/tarjetaFlotante.js';
-import { campanaHtml, campanaLista, irA } from './components/paraHoy.js';
+import { campanaHtml, campanaLista, irA, marcarVistos } from './components/paraHoy.js';
 import { pintarYacimientos } from './lib/coloresYac.js';
 import { initDetalleGrafico } from './components/detalleGrafico.js';
 import { initModerno } from './components/moderno.js';
@@ -289,6 +289,7 @@ function alternarCampana(btn) {
   pop.className = 'campana-pop'; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Para hoy');
   pop.innerHTML = String(campanaLista());
   document.body.appendChild(pop);
+  marcarVistos(); refrescarCampana();
   const r = btn.getBoundingClientRect();
   pop.style.top = (r.bottom + 8) + 'px';
   pop.style.right = Math.max(12, window.innerWidth - r.right) + 'px';
