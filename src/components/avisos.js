@@ -29,12 +29,15 @@ const DEFAULTS = [
     cuerpo: 'Hola {nombre}, ¿cómo estás? Te escribimos de Recursos Humanos de EFiS.\n\n¡Tu turno para el examen médico preocupacional quedó confirmado!\n\n📅 {fecha_turno}\n🏥 Clínica Synergys\n📍 República Argentina 1, Rincón de los Sauces\n     (Ref.: detrás de la parrilla del Kacike)\n\nPara que el estudio salga bien a la primera, tené en cuenta:\n\n• Ayuno de 12 horas.\n• Retener la orina durante las 4 horas previas.\n• Llevar tu DNI.\n• Ir con ropa cómoda, fácil de quitar en la parte de arriba.\n• Ese día no te apliques cremas, aceites ni talco en el pecho.\n• Si tenés abundante vello en el pecho, puede ser necesario recortarlo o rasurarlo en parte para colocar bien los electrodos y que la lectura no tenga interferencias.\n• Si tomás alguna medicación, seguí tomándola como siempre.\n\nSi por algún motivo no podés asistir, respondé este mensaje y reprogramamos el turno.\n\n¡Te esperamos! Es un paso más en tu camino a EFiS.\n\nSaludos cordiales,\nRecursos Humanos · EFiS' },
   { tipo: 'turno_cmit', titulo: 'Turno examen médico · CMIT', asunto: 'Turno confirmado · Examen médico preocupacional · EFiS', orden: 7,
     cuerpo: 'Hola {nombre}, ¿cómo estás? Te escribimos de Recursos Humanos de EFiS.\n\n¡Tu turno para el examen médico preocupacional quedó confirmado!\n\n📅 {fecha_turno}\n🏥 CMIT Salud Ocupacional\n📍 Juan B. Justo 825, Neuquén Capital\n\nPara el día del turno:\n\n• Llevá tu DNI original con foto (es obligatorio; sin DNI no pueden atenderte).\n• Llegá unos minutos antes del horario indicado.\n\nSi por algún motivo no podés asistir, respondé este mensaje y reprogramamos el turno.\n\n¡Te esperamos! Es un paso más en tu camino a EFiS.\n\nSaludos cordiales,\nRecursos Humanos · EFiS' },
+  { tipo: 'propuesta', titulo: 'Propuesta laboral (acompaña al PDF)', asunto: 'Propuesta laboral · EFiS', orden: 8,
+    cuerpo: 'Hola {nombre}, ¿cómo estás? Te escribimos de Recursos Humanos de EFiS.\n\n¡Felicitaciones! Te compartimos la propuesta laboral para el puesto de {posicion}. Revisala con atención y respondé este mensaje para confirmarnos si aceptás.\n\nAnte cualquier consulta, quedamos a disposición.\n\nSaludos,\nRecursos Humanos · EFiS' },
 ];
 
 // Las de la base pisan a las por defecto (por tipo); si falta alguna, se usa la por defecto.
+// Las "carta_*" (firma y contactos de la propuesta) no son mensajes: se editan aparte.
 export const plantillas = () => {
   const porTipo = new Map(DEFAULTS.map((p) => [p.tipo, p]));
-  for (const p of state.plantillas || []) porTipo.set(p.tipo, p);
+  for (const p of state.plantillas || []) if (!p.tipo.startsWith('carta_')) porTipo.set(p.tipo, p);
   return [...porTipo.values()].sort((a, b) => a.orden - b.orden);
 };
 const plantilla = (tipo) => plantillas().find((p) => p.tipo === tipo) || plantillas()[0];
@@ -121,11 +124,12 @@ export function pendientesDeAviso() {
   });
 }
 
+const canalTxt = (k) => ({ omitido: 'Marcado sin aviso', whatsapp: 'Avisado por WhatsApp', mail: 'Avisado por mail', compartido: 'Compartida', descargado: 'PDF descargado' }[k] || k);
 function historialAvisos(c) {
   const hs = avisosDe(c).sort((a, b) => b.enviado_at.localeCompare(a.enviado_at));
   if (!hs.length) return '';
   const tit = (t) => plantillas().find((p) => p.tipo === t)?.titulo || t;
-  return html`<ul class="aviso-hist">${hs.map((a) => html`<li>${a.canal === 'omitido' ? 'Marcado sin aviso' : `Avisado por ${a.canal === 'whatsapp' ? 'WhatsApp' : 'mail'}`}
+  return html`<ul class="aviso-hist">${hs.map((a) => html`<li>${canalTxt(a.canal)}
     · ${tit(a.tipo)} · ${fmtDate(a.enviado_at)}</li>`)}</ul>`;
 }
 
@@ -139,7 +143,7 @@ export function avisoBox(c, tipo = tipoSugerido(c)) {
       ${tipoSugerido(c) && !yaAvisado ? html`<span class="tag tag--late">pendiente</span>` : ''}
       <span class="spacer"></span>
       <label class="fselect"><span class="sr-only">Mensaje</span>
-        <select data-aviso="tipo">${plantillas().map((p) => html`<option value="${p.tipo}" ${raw(p.tipo === pl.tipo ? 'selected' : '')}>${p.titulo}</option>`)}</select></label>
+        <select data-aviso="tipo">${plantillas().filter((p) => p.tipo !== 'propuesta').map((p) => html`<option value="${p.tipo}" ${raw(p.tipo === pl.tipo ? 'selected' : '')}>${p.titulo}</option>`)}</select></label>
     </header>
     <textarea data-aviso="texto" rows="9" aria-label="Mensaje a enviar">${armarTexto(pl.cuerpo, c)}</textarea>
     <div class="aviso-actions">
@@ -198,8 +202,9 @@ export function avisoBar(c) {
   return html`<div class="aviso-bar">
     <button type="button" class="btn btn--primary btn--sm" data-aviso-open="${c.id}" ${raw(telWhatsApp(c.telefono) ? '' : 'title="Sin celular válido: igual podés mandar mail"')}>Enviar WhatsApp</button>
     <button type="button" class="btn btn--sm" data-aviso-open="${c.id}">Enviar mail</button>
+    ${c.stage === 'proximo_ingreso' || c._silla?.stage === 'proximo_ingreso' ? html`<button type="button" class="btn btn--sm" data-propuesta="${c.id}">Propuesta</button>` : ''}
     ${pend ? html`<span class="tag tag--late">aviso pendiente</span>` : ''}
-    <span class="small muted">${ult ? `Último aviso: ${ult.canal === 'omitido' ? 'marcado sin aviso' : ult.canal === 'whatsapp' ? 'WhatsApp' : 'mail'} · ${fmtDate(ult.enviado_at)}` : 'Todavía no se le envió ningún aviso.'}</span>
+    <span class="small muted">${ult ? `Último aviso: ${ult.tipo === 'propuesta' ? 'propuesta' : canalTxt(ult.canal).toLowerCase()} · ${fmtDate(ult.enviado_at)}` : 'Todavía no se le envió ningún aviso.'}</span>
   </div>`;
 }
 

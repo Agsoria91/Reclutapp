@@ -76,7 +76,7 @@ async function servidor() {
   await go(p, 'entrevistas'); await tab(p, 'graficos'); await desplegar(p); await snap(p, '09-entrevistas');
   await go(p, 'dashboardpj'); await tab(p, 'busquedas'); await snap(p, '10-dashboardpj');
   await go(p, 'examenes'); await tab(p, 'personas'); await snap(p, '11-examenes');
-  await go(p, 'ingresos'); await snap(p, '12-ingresos');
+  await go(p, 'ingresos'); await snap(p, '12-ingresos'); if (await p.locator('[data-propuesta]').count()) { await p.locator('[data-propuesta]').first().click(); await p.waitForTimeout(600); await snap(p, '12b-propuesta'); await p.evaluate(async () => (await import('/src/components/ui.js')).closeDrawer()); }
   await go(p, 'legajos'); await tab(p, 'listado'); await snap(p, '13-legajos');
   await go(p, 'nomina'); await tab(p, 'resumen'); await snap(p, '14-nomina');
   await p.locator(".m-btn-filtros").first().click(); await p.waitForTimeout(500); await snap(p, '15-nomina-filtros');

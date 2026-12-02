@@ -33,6 +33,7 @@ import { abrirBuscador, initBuscador } from './components/buscador.js';
 import * as agenda from './views/agenda.js';
 import { initCumples } from './components/cumples.js';
 import { initTarjetaFlotante } from './components/tarjetaFlotante.js';
+import './components/propuesta.js';
 import { campanaHtml, campanaLista, irA, marcarVistos } from './components/paraHoy.js';
 import { pintarYacimientos } from './lib/coloresYac.js';
 import { initDetalleGrafico } from './components/detalleGrafico.js';

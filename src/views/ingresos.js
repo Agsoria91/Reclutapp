@@ -85,6 +85,7 @@ function card(p, c, prog) {
       <div class="form-actions">
         <button class="btn btn--sm" data-act="edit" data-pid="${p.id}">Completar datos</button>
         ${!p.fecha_ingreso && p.ingreso_previsto ? html`<button class="btn btn--sm" data-act="previsto" data-pid="${p.id}">Confirmar fecha</button>` : ''}
+        ${p.stage === 'proximo_ingreso' ? html`<button class="btn btn--sm" data-propuesta="${c.id}">Propuesta</button>` : ''}
         <span class="spacer"></span>
         <button class="btn btn--sm btn--primary" data-act="confirm" data-pid="${p.id}">Confirmar ingreso</button>
       </div>`
