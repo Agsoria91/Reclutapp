@@ -59,10 +59,15 @@ export const PREINGRESO_FIELDS = [
   ['telefono', 'Teléfono'], ['mail', 'Mail'], ['domicilio', 'Domicilio'],
   ['localidad', 'Localidad'], ['provincia', 'Provincia'],
   ['talle_mameluco', 'Talle mameluco'], ['talle_botas', 'Talle botas'], ['talle_campera', 'Talle campera'],
+  ['emergencia', 'Contacto de emergencia'],
 ];
+// Contacto de emergencia: completo con nombre y teléfono (parentesco y mail son complemento)
+export const PARENTESCOS = ['Cónyuge / Pareja', 'Madre', 'Padre', 'Hijo/a', 'Hermano/a', 'Otro'];
+export const contactoCompleto = (c) => !!String(c?.emergencia_nombre ?? '').trim() && !!String(c?.emergencia_telefono ?? '').trim();
+const vacio = (c, k) => (k === 'emergencia' ? !contactoCompleto(c) : !c?.[k] || String(c[k]).trim() === '');
 
 export function preingresoProgress(c) {
-  const missing = PREINGRESO_FIELDS.filter(([k]) => !c?.[k] || String(c[k]).trim() === '').map(([, l]) => l);
+  const missing = PREINGRESO_FIELDS.filter(([k]) => vacio(c, k)).map(([, l]) => l);
   return { done: PREINGRESO_FIELDS.length - missing.length, total: PREINGRESO_FIELDS.length, missing };
 }
 
@@ -125,6 +130,14 @@ export function preingresoFields(c) {
         ${pickTalle('Mameluco', 'talle_mameluco', c.talle_mameluco, TALLES_ROPA)}
         ${pickTalle('Botas', 'talle_botas', c.talle_botas, TALLES_BOTAS)}
         ${pickTalle('Campera', 'talle_campera', c.talle_campera, TALLES_ROPA)}
+      </div>
+    </fieldset>
+    <fieldset class="field--wide sensitive"><legend>Contacto de emergencia · solo RRHH</legend>
+      <div class="form-grid">
+        ${field('Apellido y nombre', 'emergencia_nombre', c.emergencia_nombre, { span: 2 })}
+        ${field('Parentesco', 'emergencia_parentesco', c.emergencia_parentesco, { options: [['', '—'], ...PARENTESCOS, ...(c.emergencia_parentesco && !PARENTESCOS.includes(c.emergencia_parentesco) ? [c.emergencia_parentesco] : [])] })}
+        ${field('Teléfono', 'emergencia_telefono', c.emergencia_telefono, { type: 'tel' })}
+        ${field('Email', 'emergencia_mail', c.emergencia_mail, { type: 'email', span: 2 })}
       </div>
     </fieldset>`;
 }

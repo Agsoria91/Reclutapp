@@ -83,6 +83,11 @@ export function datosFaltantes(c) {
     ['dni', 'DNI'], ['cuil', 'CUIL'], ['fecha_nacimiento', 'Fecha de nacimiento'], ['domicilio', 'Dirección'],
     ['localidad', 'Localidad'], ['codigo_postal', 'Código Postal'], ['provincia', 'Provincia'], ['mail', 'Mail'],
   ].filter(([k]) => !String(c[k] ?? '').trim()).map(([, l]) => `${l}:`);
+  // contacto de emergencia: se pide mientras falte el nombre o el teléfono
+  if (!String(c.emergencia_nombre ?? '').trim() || !String(c.emergencia_telefono ?? '').trim()) {
+    f.push('Contacto de emergencia', ...[['emergencia_nombre', 'Apellido y nombre'], ['emergencia_parentesco', 'Parentesco'], ['emergencia_telefono', 'Teléfono'], ['emergencia_mail', 'Email']]
+      .filter(([k]) => !String(c[k] ?? '').trim()).map(([, l]) => `- ${l}:`));
+  }
   return f.length ? f.join('\n') : '(Ya tenemos todos tus datos, ¡gracias!)';
 }
 

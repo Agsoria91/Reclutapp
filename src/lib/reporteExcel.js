@@ -41,6 +41,8 @@ const FICHA_COLS = [
   ['Teléfono', 14], ['Mail', 28],
   // talles
   ['Talle mameluco', 9], ['Talle botas', 8], ['Talle campera', 9],
+  // contacto de emergencia
+  ['Emergencia: nombre', 26], ['Emergencia: parentesco', 14], ['Emergencia: teléfono', 14], ['Emergencia: email', 26],
   // proceso
   ['CV recibido', 12], ['En entrevista', 12], ['Entrevista OK', 9], ['Validación RRLL', 12], ['EPO (examen)', 12], ['Clínica', 12],
   ['Aptitud recibida', 12], ['Aptitud', 16], ['Fecha de ingreso', 12], ['Días CV → ingreso', 9], ['Motivos de baja', 24], ['Comentarios', 30],
@@ -64,6 +66,7 @@ export function fichaCompletaSheet(cands, { incluirSinFicha = true, titulo = 'Fi
     c?.dni || n?.dni, c?.cuil || n?.cuil, c?.fecha_nacimiento || n?.fecha_nacimiento, edadDe(c?.fecha_nacimiento || n?.fecha_nacimiento),
     c?.domicilio || n?.domicilio, c?.localidad || n?.localidad || p?.localidad, c?.codigo_postal || n?.codigo_postal, c?.provincia || n?.provincia, c?.telefono || n?.telefono, c?.mail || n?.mail,
     c?.talle_mameluco || n?.talle_mameluco, c?.talle_botas || n?.talle_botas, c?.talle_campera || n?.talle_campera,
+    c?.emergencia_nombre || n?.emergencia_nombre, c?.emergencia_parentesco || n?.emergencia_parentesco, c?.emergencia_telefono || n?.emergencia_telefono, c?.emergencia_mail || n?.emergencia_mail,
     c?.cv_recibido, c?.en_entrevista, c ? (c.entrevista_ok ? 'Sí' : 'No') : '', c?.validacion_rrll, c?.epo, c?.clinica, c?.aptitud_recibida, c?.aptitud,
     c?.fecha_ingreso || p?.fecha_ingreso || n?.fecha_ingreso, days(c?.cv_recibido, c?.fecha_ingreso), (c?.motivos_baja || []).join(', '), c?.comentarios,
     c ? (c.cv_path ? 'Sí' : 'No') : '',
@@ -153,23 +156,25 @@ export function armarLibro() {
     name: 'Próximos ingresos', title: 'Próximos ingresos y datos de alta faltantes',
     columns: [['Persona', 30], ['Silla', 26], ['Área', 6], ['Sector', 16], ['Fecha de ingreso', 12], ['Origen', 13], ['Datos completos', 10], ['Falta', 50],
       ['DNI', 11], ['CUIL', 14], ['Nacimiento', 12], ['Domicilio', 30], ['Localidad', 18], ['Provincia', 11], ['Teléfono', 13], ['Mail', 26],
-      ['Mameluco', 9], ['Botas', 7], ['Campera', 9]].map(([header, width]) => ({ header, width })),
+      ['Mameluco', 9], ['Botas', 7], ['Campera', 9], ['Contacto de emergencia', 34]].map(([header, width]) => ({ header, width })),
     rows: P.filter((p) => p.stage === 'proximo_ingreso').map((p) => {
       const c = p.candidate_id ? byId.get(p.candidate_id) : null;
       const pr = preingresoProgress(c);
       return [p.candidato_nombre, p.puesto, p.yacimiento, p.sector, p.fecha_ingreso, p.procedencia, c ? `${pr.done}/${pr.total}` : 'sin ficha',
         c ? pr.missing.join(', ') : 'Crear ficha', c?.dni, c?.cuil, c?.fecha_nacimiento, c?.domicilio, c?.localidad, c?.provincia, c?.telefono, c?.mail,
-        c?.talle_mameluco, c?.talle_botas, c?.talle_campera];
+        c?.talle_mameluco, c?.talle_botas, c?.talle_campera,
+        c?.emergencia_nombre ? [c.emergencia_nombre, c.emergencia_parentesco, c.emergencia_telefono, c.emergencia_mail].filter(Boolean).join(' · ') : null];
     }),
   });
 
   const nomCols = [['Nombre', 30], ['DNI', 11], ['CUIL', 14], ['Nº pers.', 9], ['Nacimiento', 12], ['Fecha de ingreso', 12], ['Sexo', 6], ['Encuadre', 9],
     ['Categoría', 9], ['Fin plazo fijo', 12], ['Función', 22], ['Sector', 16], ['Yacimiento', 11], ['Diagrama', 9], ['Jefe', 16], ['POS', 10], ['CECO', 12],
     ['Domicilio', 30], ['Localidad', 18], ['Provincia', 11], ['Teléfono', 14], ['Mail', 28], ['Mameluco', 9], ['Botas', 7], ['Campera', 9],
+    ['Emergencia: nombre', 26], ['Emergencia: parentesco', 14], ['Emergencia: teléfono', 14], ['Emergencia: email', 26],
     ['DDJJ', 10], ['Regalo kit', 10], ['Estado', 8], ['Fecha de baja', 12], ['Silla (ingreso)', 24], ['Origen', 13], ['Cobertura', 17]];
   const nomRow = (n) => [n.nombre, n.dni, n.cuil, n.nro_pers, n.fecha_nacimiento, n.fecha_ingreso, n.sexo, n.encuadre, n.categoria, n.fin_pf,
     n.funcion || n.titling, n.sector, n.yacimiento, n.diagrama, n.jefe, n.pos, n.ceco, n.domicilio, n.localidad, n.provincia, n.telefono, n.mail,
-    n.talle_mameluco, n.talle_botas, n.talle_campera, n.ddjj, n.regalo_kit, n.estado, n.fecha_baja, n.puesto, n.procedencia, n.tipo_cobertura];
+    n.talle_mameluco, n.talle_botas, n.talle_campera, n.emergencia_nombre, n.emergencia_parentesco, n.emergencia_telefono, n.emergencia_mail, n.ddjj, n.regalo_kit, n.estado, n.fecha_baja, n.puesto, n.procedencia, n.tipo_cobertura];
   const nom = [...state.nomina].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'));
   sheets.push({
     name: 'Legajos (ingresos)', title: 'Legajos: personas que ingresaron por una silla',
