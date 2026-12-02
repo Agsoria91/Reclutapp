@@ -1,0 +1,27 @@
+name: Mantener activa la base
+
+# El plan gratuito de Supabase pausa el proyecto tras 7 días sin uso.
+# Cada 3 días se hace una consulta mínima (no lee datos) para que eso no pase.
+on:
+  schedule:
+    - cron: '17 13 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Consulta mínima a la base
+        run: |
+          # dirección y clave publicable (las mismas que usa la app en el navegador)
+          URL=$(grep -o "SUPABASE_URL = [^;]*" src/config.js | grep -o "'[^']*'" | tr -d "'")
+          KEY=$(grep -o "SUPABASE_KEY = [^;]*" src/config.js | grep -o "'[^']*'" | tr -d "'")
+          for i in 1 2 3; do
+            if curl -fsS -X POST "$URL/rest/v1/rpc/keepalive" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d '{}'; then echo; echo "Base activa"; exit 0; fi
+            sleep 20
+          done
+          echo "No respondió la base" >&2; exit 1
