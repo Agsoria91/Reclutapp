@@ -112,8 +112,9 @@ export async function generarPdf(d, { firma = [], contactos = [] } = {}) {
     pg.drawImage(ico[k], { x: cx - s / 2, y: Y(ct) - s / 2, width: s, height: s });
   };
   const cabecera = (pg) => {
-    rect(pg, 40, 30, 128, 76, { color: C.blanco, borderColor: C.borde, borderWidth: 0.8 });
-    pg.drawImage(logo, { x: 50, y: Y(98), width: 108, height: 108 * (400 / 808) });
+    // logo limpio, sin recuadro, alineado al margen y centrado con la etiqueta de la derecha
+    const lw = 122, lh = lw * (400 / 808);
+    pg.drawImage(logo, { x: 36, y: Y(55 + lh / 2), width: lw, height: lh });
     sombra(pg, 418, 40, 126, 30, 15);
     rr(pg, 418, 40, 126, 30, 15, { color: C.verde });
     centrado(pg, '¡Felicidades!', 481, 59, 11, FB, C.blanco);
