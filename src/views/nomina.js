@@ -171,6 +171,7 @@ const FIELDS = [
   ['procedencia', 'Procedencia'], ['tipo_cobertura', 'Tipo de cobertura', { options: [['', '—'], 'Búsqueda externa', 'Movimiento interno'] }], ['domicilio', 'Domicilio', { span: 2 }], ['localidad', 'Localidad'], ['provincia', 'Provincia'],
   ['telefono', 'Teléfono', { type: 'tel' }], ['mail', 'Mail', { type: 'email' }],
   ['talle_mameluco', 'Talle mameluco'], ['talle_botas', 'Talle botas'], ['talle_campera', 'Talle campera'],
+  ['emergencia_nombre', 'Contacto de emergencia', { span: 2 }], ['emergencia_parentesco', 'Parentesco'], ['emergencia_telefono', 'Teléfono de emergencia', { type: 'tel' }], ['emergencia_mail', 'Email de emergencia', { type: 'email' }],
   ['aportes', 'Aportes'], ['ddjj', 'DDJJ'], ['regalo_kit', 'Regalo kit'],
   ['estado', 'Estado', { options: [['activo', 'Activo'], ['baja', 'Baja']] }], ['fecha_baja', 'Fecha de baja', { type: 'date' }],
   ['motivo_baja', 'Motivo de baja'], ['notas', 'Notas', { type: 'textarea', span: 2 }],
