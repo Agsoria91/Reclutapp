@@ -26,6 +26,9 @@ async function doAssign(cand, pos, force = false) {
   return true;
 }
 
+// sentar como titular desde otras pantallas (p. ej. sillas sin titular)
+export const sentar = (cand, pos) => doAssign(cand, pos);
+
 async function doAddTerna(cand, pos) {
   const { error } = await sb.from('position_candidates').upsert(
     { position_id: pos.id, candidate_id: cand.id }, { onConflict: 'position_id,candidate_id', ignoreDuplicates: true });

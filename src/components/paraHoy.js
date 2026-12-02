@@ -11,6 +11,7 @@ import { icono } from './iconos.js';
 import { cumplesCampana, hayCumples } from './cumples.js';
 import { esperaVencida, ESPERA_DIAS } from '../lib/evaluacion.js';
 import { avisosSupervisor } from '../lib/avisosSupervisor.js';
+import { sinTitular } from './ternaCaida.js';
 import { loadLocal, saveLocal } from './ui.js';
 
 // Supervisor (rol entrevistador): avisos propios. "Nuevas" y "revisadas" se dan por vistas al abrir la campanita.
@@ -37,6 +38,7 @@ export function items() {
     .filter((p) => { const c = byId.get(p.candidate_id); return !c || preingresoProgress(c).missing.length; });
   const mes = monthKey(hoy);
   return [
+    ['sintitular', sinTitular().length, (n) => `${n} ${n === 1 ? 'silla quedó' : 'sillas quedaron'} sin titular por baja`, 'alerta'],
     ['entrevistas', (state.evaluaciones || []).filter((ev) => ev.revision === 'pendiente').length, (n) => `${n} ${n === 1 ? 'resultado de entrevista' : 'resultados de entrevista'} para revisar`, 'alerta'],
     ['espera', (state.evaluaciones || []).filter((ev) => ev.rol === 'entrevistador' && esperaVencida(ev, hoy) && ['cv_recibido', 'entrevista'].includes(byId.get(ev.candidate_id)?.stage)).length, (n) => `${n} ${n === 1 ? 'candidato' : 'candidatos'} en espera hace más de ${ESPERA_DIAS} días`, 'alerta'],
     ['referidos', (state.evaluaciones || []).filter((ev) => ev.referido_estado === 'pendiente').length, (n) => `${n} ${n === 1 ? 'candidato referido' : 'candidatos referidos'} a otro sector`, 'aviso'],
@@ -77,6 +79,8 @@ export async function irA(k) {
     const { saveLocal } = await import('./ui.js');
     saveLocal('reclutapp.tab.candidatos', 'listado');
     location.hash = '#/candidatos';
+  } else if (k === 'sintitular') {
+    (await import('./ternaCaida.js')).abrirSinTitular();
   } else if (k === 'interconsulta') {
     (await import('../views/examenes.js')).elegirGrupo('interconsulta');
     (await import('./ui.js')).saveLocal('reclutapp.tab.examenes', 'personas');
