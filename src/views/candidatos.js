@@ -1,4 +1,5 @@
 import { MOTIVOS } from '../lib/motivos.js';
+import { lineaDeTiempo } from '../lib/lineaTiempo.js';
 import { evaluacionPane, leerEvaluacion, bindEvaluacion, guardarEvaluacion } from '../components/evaluacion.js';
 import { armarEvaluacion, SUBSECTORES } from '../lib/evaluacion.js';
 import { html, raw, $ } from '../lib/html.js';
@@ -378,6 +379,7 @@ export function openCandidate(id, { volver, pane } = {}) {
         ${c.id ? etapasLinea(c) : ''}
         ${(() => { const d = c.id && diasEnEtapa(c, todayISO()); return d?.agendado ? html`<p class="etapa-dias">${state.stageMap[c.stage]?.label || c.stage} <span>· turno agendado para el ${d.agendado.split('-').reverse().join('/')}</span></p>`
           : d ? html`<p class="etapa-dias etapa-dias--${d.nivel}">${d.dias} días en ${state.stageMap[c.stage]?.label || c.stage} <span>· desde ${d.desde.split('-').reverse().join('/')} · plazo ${d.plazo} días</span></p>` : ''; })()}
+        ${c.id ? lineaTiempoHtml(c) : ''}
         ${c.id ? html`<div class="seat-box">
           <div><span class="muted">Silla</span>
             <div class="seat-name">${c._silla ? html`${c._silla.puesto} <small class="muted">· ${c._silla.yacimiento} · ${c._silla.sector || ''}</small>` : html`<span class="muted">Sin silla asignada</span>`}</div>
@@ -702,6 +704,20 @@ async function sincronizarPersona(c, data) {
 
 // Línea de etapas de la ficha: clic en una etapa la elige (se guarda con "Guardar")
 const ETAPAS_LINEA = () => state.stages.filter((x) => !['sin_candidato', 'cancelado'].includes(x.code));
+// Línea de tiempo: fecha real de cada paso y días entre uno y otro
+function lineaTiempoHtml(c) {
+  const { pasos, total, cerrado } = lineaDeTiempo(c, { hoy: todayISO(), stageMap: state.stageMap });
+  if (!pasos.some((p) => p.fecha)) return '';
+  const f = (iso) => iso.split('-').reverse().join('/');
+  const txt = (p) => (p.fecha ? f(p.fecha) : p.estado === 'hecho' ? 'Sin fecha' : p.estado === 'baja' ? 'Sin fecha' : 'Pendiente');
+  return html`<section class="lt" aria-label="Línea de tiempo del proceso">
+    <ol class="lt-pasos">${pasos.map((p) => html`<li class="lt-paso is-${p.estado}">
+      ${p.dias != null ? html`<span class="lt-dias" title="Días desde el paso anterior">${p.dias} d</span>` : ''}
+      <i aria-hidden="true"></i><b>${p.label}</b><small>${p.estado === 'programado' ? `Programado · ${f(p.fecha)}` : txt(p)}</small></li>`)}</ol>
+    ${total != null ? html`<p class="lt-total"><b>${total} días</b> ${c.stage === 'cancelado' ? 'desde el CV hasta la baja' : cerrado ? 'desde el CV hasta el ingreso' : 'desde el CV a hoy'}</p>` : ''}
+  </section>`;
+}
+
 function etapasLinea(c) {
   return html`<ol class="etapas" aria-label="Etapas">${ETAPAS_LINEA().map((x) => html`<li><button type="button" data-etapa="${x.code}" title="Pasar a ${x.label}">
     <i aria-hidden="true"></i><span>${x.label}</span></button></li>`)}
