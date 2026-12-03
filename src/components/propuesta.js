@@ -8,6 +8,7 @@ import { sb } from '../lib/supabase.js';
 import { fmtDate } from '../lib/format.js';
 import { openDrawer, closeDrawer, toast, field } from './ui.js';
 import { YACIMIENTOS } from '../data/yacimientos.js';
+import { tituloDe } from '../lib/salarial.js';
 import { tieneGimnasio, datosPropuesta, faltantesPropuesta, textoBasico, fmtPesos, numero, nombreArchivo, MODALIDADES } from '../lib/propuesta.js';
 import { plantillas, armarTexto } from './avisos.js';
 
@@ -42,6 +43,7 @@ const ICONOS = {
   revisar: '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M8.5 13l2.5 2.5 4.5-5"/>',
   responder: '<rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="m3.5 7 8.5 6.5L20.5 7"/>',
   bienvenida: '<path d="M2.5 11 6 7.5l3 1.2L12 7l5 2.5 4.5 1.5"/><path d="M9 8.7 6.5 12a1.3 1.3 0 0 0 2 1.6l2-2 4 3.6a1.2 1.2 0 0 0 1.7-1.7M13 13.4l1.5 1.4M11 14.8l1.2 1.2M2.5 11l3 3.5M21.5 11l-3.5 4"/>',
+  web: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.7 5.4 3.7 8.5s-1.2 5.9-3.7 8.5c-2.5-2.6-3.7-5.4-3.7-8.5s1.2-5.9 3.7-8.5z"/>',
   contacto: '<path d="M5 4h3l1.5 4-2 1.3a10 10 0 0 0 5.2 5.2l1.3-2 4 1.5v3a1.5 1.5 0 0 1-1.6 1.5C10 18 6 14 4.5 5.6A1.5 1.5 0 0 1 5 4z"/>',
 };
 
@@ -63,32 +65,35 @@ const limpio = (s) => String(s ?? '').replace(/[“”]/g, '"').replace(/[‘’
 // ---------------------------------------------------------------------------
 // PDF
 // ---------------------------------------------------------------------------
-export async function generarPdf(d, { firma = [], contactos = [] } = {}) {
+export async function generarPdf(d, { firma = [], contactos = [], hoy = new Date().toISOString().slice(0, 10) } = {}) {
   const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
   const hex = (h) => rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255);
-  const C = { verde: hex('#008750'), verdeOsc: hex('#0B5E38'), lima: hex('#78B548'), gris: hex('#4A5056'), grisPanel: hex('#5E6062'), texto: hex('#5B6168'),
-    blanco: rgb(1, 1, 1), arco: hex('#C9E3D2'), borde: hex('#E3E6E8'), fondoIco: hex('#F1F5F3'), sombra: hex('#000000') };
+  const C = { verde: hex('#008750'), osc: hex('#00573A'), texto: hex('#23302A'), gris: hex('#5B6168'), gris2: hex('#7F8082'), gris3: hex('#9AA09C'),
+    linea: hex('#DADADA'), linea2: hex('#ECECEC'), suave: hex('#E6F3EC'), suave2: hex('#F3F8F5'), cebra: hex('#F6F7F5'), borde2: hex('#CFE6D9'), blanco: rgb(1, 1, 1) };
   const pdf = await PDFDocument.create();
   pdf.setTitle(limpio(`Propuesta laboral · ${d.nombre}`));
   pdf.setAuthor('Energy Field Services · Recursos Humanos');
   const F = await pdf.embedFont(StandardFonts.Helvetica);
   const FB = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const FI = await pdf.embedFont(StandardFonts.HelveticaOblique);
-  const W = 595.28, H = 841.89;
+  const W = 595.28, H = 841.89, M = 42, AN = W - 2 * M;
 
   const logoSvg = await (await fetch('./brand/efis-isologo.svg')).text();
   const logo = await pdf.embedPng(await rasterizar(logoSvg, 808, 400));
-  const ico = {};
-  for (const k of Object.keys(ICONOS)) ico[k] = await pdf.embedPng(await rasterizar(iconoSvg(k), 96, 96));
+  const cache = new Map();
+  const img = async (k, color) => {
+    const key = `${k}|${color}`;
+    if (!cache.has(key)) cache.set(key, await pdf.embedPng(await rasterizar(iconoSvg(k, color), 96, 96)));
+    return cache.get(key);
+  };
 
-  // utilidades con coordenadas desde arriba
+  // utilidades (coordenadas desde arriba)
   const Y = (t) => H - t;
   const ancho = (s, f, z) => f.widthOfTextAtSize(limpio(s), z);
-  const partir = (texto, f, z, max) => {
+  const partir = (txt, f, z, max) => {
     const out = [];
-    for (const parrafo of limpio(texto).split('\n')) {
+    for (const par of limpio(txt).split('\n')) {
       let lin = '';
-      for (const w of parrafo.split(/\s+/).filter(Boolean)) {
+      for (const w of par.split(/\s+/).filter(Boolean)) {
         const prueba = lin ? `${lin} ${w}` : w;
         if (ancho(prueba, f, z) > max && lin) { out.push(lin); lin = w; } else lin = prueba;
       }
@@ -96,133 +101,193 @@ export async function generarPdf(d, { firma = [], contactos = [] } = {}) {
     }
     return out;
   };
-  const rect = (pg, x, t, w, h, o) => pg.drawRectangle({ x, y: Y(t + h), width: w, height: h, ...o });
-  // rectángulo redondeado (como trazo SVG)
-  const rr = (pg, x, t, w, h, r, o) => {
-    const d = `M ${r} 0 H ${w - r} Q ${w} 0 ${w} ${r} V ${h - r} Q ${w} ${h} ${w - r} ${h} H ${r} Q 0 ${h} 0 ${h - r} V ${r} Q 0 0 ${r} 0 Z`;
-    pg.drawSvgPath(d, { x, y: Y(t), ...o });
-  };
-  const sombra = (pg, x, t, w, h, r) => rr(pg, x + 1.5, t + 2.5, w, h, r, { color: C.sombra, opacity: 0.12 });
-  const texto = (pg, s, x, t, z, f = F, color = C.texto, o = {}) => pg.drawText(limpio(s), { x, y: Y(t), size: z, font: f, color, ...o });
+  const texto = (pg, s, x, t, z, f = F, color = C.gris) => pg.drawText(limpio(s), { x, y: Y(t), size: z, font: f, color });
+  const derecha = (pg, s, xd, t, z, f, color) => texto(pg, s, xd - ancho(s, f, z), t, z, f, color);
   const centrado = (pg, s, cx, t, z, f, color) => texto(pg, s, cx - ancho(s, f, z) / 2, t, z, f, color);
-  const arcos = (pg, cx, ct, desde, hasta, paso) => { for (let r = desde; r <= hasta; r += paso) pg.drawCircle({ x: cx, y: Y(ct), size: r, borderColor: C.arco, borderWidth: 0.6, opacity: 0, borderOpacity: 0.9 }); };
-  const icono = (pg, k, cx, ct, rCirc, colorCirc) => {
-    pg.drawCircle({ x: cx, y: Y(ct), size: rCirc, color: colorCirc });
-    const s = rCirc * 1.05;
-    pg.drawImage(ico[k], { x: cx - s / 2, y: Y(ct) - s / 2, width: s, height: s });
+  const rr = (pg, x, t, w, h, r, o) => {
+    const p = `M ${r} 0 H ${w - r} Q ${w} 0 ${w} ${r} V ${h - r} Q ${w} ${h} ${w - r} ${h} H ${r} Q 0 ${h} 0 ${h - r} V ${r} Q 0 0 ${r} 0 Z`;
+    pg.drawSvgPath(p, { x, y: Y(t), ...o });
   };
+  const linea = (pg, x1, t, x2, color = C.linea, grosor = 0.75) => pg.drawLine({ start: { x: x1, y: Y(t) }, end: { x: x2, y: Y(t) }, thickness: grosor, color });
+  const icono = async (pg, k, x, t, s, color) => pg.drawImage(await img(k, color), { x, y: Y(t + s), width: s, height: s });
+  const fecha = (iso) => iso.split('-').reverse().join('/');
+
   const cabecera = (pg) => {
-    // logo limpio, sin recuadro, alineado al margen y centrado con la etiqueta de la derecha
-    const lw = 122, lh = lw * (400 / 808);
-    pg.drawImage(logo, { x: 36, y: Y(55 + lh / 2), width: lw, height: lh });
-    sombra(pg, 418, 40, 126, 30, 15);
-    rr(pg, 418, 40, 126, 30, 15, { color: C.verde });
-    centrado(pg, '¡Felicidades!', 481, 59, 11, FB, C.blanco);
+    const lh = 34, lw = lh * (808 / 400);
+    pg.drawImage(logo, { x: M - 2, y: Y(30 + lh), width: lw, height: lh });
+    derecha(pg, 'PROPUESTA LABORAL', W - M, 46, 8, FB, C.osc);
+    derecha(pg, `RECURSOS HUMANOS · ${fecha(hoy)}`, W - M, 59, 8, F, C.gris2);
+    linea(pg, M, 78, W - M, C.verde, 1.5);
+  };
+  const pie = (pg, n) => {
+    linea(pg, M, H - 34, W - M, C.linea2);
+    texto(pg, 'EFiS · Energy Field Services — Recursos Humanos', M, H - 21, 7, F, C.gris3);
+    derecha(pg, `Página ${n} de 2`, W - M, H - 21, 7, F, C.gris3);
+  };
+  const seccion = (pg, s, t, z = 13) => {
+    texto(pg, s, M, t, z, FB, C.osc);
+    linea(pg, M + ancho(s, FB, z) + 8, t - z * 0.32, W - M);
   };
 
-  // ---------- Página 1: saludo y propuesta laboral ----------
+  // ---------- Página 1: saludo, datos destacados y condiciones ----------
   const p1 = pdf.addPage([W, H]);
-  arcos(p1, 610, 120, 40, 230, 19);
-  arcos(p1, -20, 760, 40, 200, 19);
   cabecera(p1);
-  let z = 27;
+  const tag = '¡FELICIDADES!';
+  rr(p1, M, 100, ancho(tag, FB, 7.5) + 16, 16, 8, { color: C.suave });
+  texto(p1, tag, M + 8, 110.8, 7.5, FB, C.verde);
+  let z = 30;
   const saludo = d.saludo || d.nombre;
-  while (z > 16 && ancho(`¡Hola ${saludo}!`, FB, z) > 510) z -= 1;
-  let x = 40;
-  texto(p1, '¡Hola ', x, 165, z, FB, C.gris); x += ancho('¡Hola ', FB, z);
-  texto(p1, saludo, x, 165, z, FB, C.verde); x += ancho(saludo, FB, z);
-  texto(p1, '!', x, 165, z, FB, C.gris);
-  const lead = 'En Energy Field Services, la energía nos conecta.';
-  texto(p1, lead, 40, 205, 10.5, F, C.verde);
-  const intro = partir(`Te confirmamos la finalización del proceso de incorporación a Energy Field Services y te compartimos el detalle de las condiciones ofrecidas. Esperamos tu respuesta; desde ya quedamos en contacto ante cualquier inquietud.`, F, 10.5, 505);
-  intro.forEach((l, i) => texto(p1, l, 40, 222 + i * 15, 10.5, F, C.texto));
-  sombra(p1, 36, 262, 212, 36, 7);
-  rr(p1, 36, 262, 212, 36, 7, { color: C.verde });
-  texto(p1, 'Propuesta Laboral', 50, 285, 14, FB, C.blanco);
-  rr(p1, 36, 310, 508, 470, 10, { color: C.verde });
-  const fecha = d.fecha_ingreso ? fmtDate(d.fecha_ingreso) : 'A confirmar';
-  const celdas = [
-    ['persona', 'APELLIDO Y NOMBRE', d.nombre], ['dni', 'DNI', d.dni], ['calendario', 'FECHA DE INGRESO', fecha],
-    ['maletin', 'FUNCIÓN', d.funcion || '-'], ['convenio', 'CONVENIO', d.convenio], ['medalla', 'CATEGORÍA', d.categoria],
-    ['billetera', 'SUELDO BÁSICO (*)', d.basico ? `${fmtPesos(d.basico)}\n+ Adicionales de Convenio` : '-'], ['contrato', 'MODALIDAD DE CONTRATO', d.modalidad], ['lugar', 'LUGAR DE TRABAJO', d.lugar || '-'],
+  while (z > 18 && ancho(`¡Hola ${saludo}!`, FB, z) > AN) z -= 1;
+  let x = M;
+  texto(p1, '¡Hola ', x, 150, z, FB, C.osc); x += ancho('¡Hola ', FB, z);
+  texto(p1, saludo, x, 150, z, FB, C.verde); x += ancho(saludo, FB, z);
+  texto(p1, '!', x, 150, z, FB, C.osc);
+  const lead1 = 'En Energy Field Services, la energía nos conecta.';
+  const resto = 'Te confirmamos la finalización del proceso de incorporación y te compartimos el detalle de las condiciones ofrecidas. Esperamos tu respuesta; desde ya quedamos en contacto ante cualquier inquietud.';
+  texto(p1, lead1, M, 176, 10, FB, C.verde);
+  const lineasLead = partir(resto, F, 10, 450);
+  lineasLead.forEach((l, i) => texto(p1, l, M, 191 + i * 15, 10, F, C.gris));
+  // tira de datos destacados
+  const tk = 191 + lineasLead.length * 15 + 8, hk = 70;
+  const cols = [AN * 1.5 / 3.5, AN / 3.5, AN / 3.5];
+  const tit = tituloDe(d.categoria);
+  const kpis = [
+    ['billetera', 'SUELDO BÁSICO (*)', d.basico ? fmtPesos(d.basico) : '-', '+ Adicionales de Convenio'],
+    ['medalla', 'CATEGORÍA', d.categoria || '-', tit ? `Título ${tit}` : ''],
+    ['calendario', 'FECHA DE INGRESO', d.fecha_ingreso ? fecha(d.fecha_ingreso).slice(0, 5) : 'A confirmar', d.fecha_ingreso ? d.fecha_ingreso.slice(0, 4) : ''],
   ];
-  celdas.forEach(([k, et, val], i) => {
-    const cx = 36 + 508 * ((i % 3) * 2 + 1) / 6;
-    const ct = 372 + Math.floor(i / 3) * 145;
-    icono(p1, k, cx, ct, 34, C.verdeOsc);
-    centrado(p1, et, cx, ct + 52, 8.2, FB, C.blanco);
-    partir(val, F, 9.5, 150).slice(0, 4).forEach((l, j) => centrado(p1, l, cx, ct + 69 + j * 12.5, 9.5, F, C.blanco));
-  });
-
-  // ---------- Página 2: beneficios ----------
-  const p2 = pdf.addPage([W, H]);
-  arcos(p2, 610, 120, 40, 230, 19);
-  arcos(p2, -20, 760, 40, 200, 19);
-  cabecera(p2);
-  const BEN = [
-    ['bus', 'Transporte de Personal', 'Se cuenta con servicio de traslado desde y hacia yacimiento.'],
-    ['bienestar', 'Wellhub', 'Con esta aplicación podés acceder a todos los gimnasios del plan que elijas, clases online, nutricionistas, psicólogos, apps de bienestar y mucho más.'],
-    ...(tieneGimnasio(d.lugar) ? [['pesa', 'Gimnasio en campamento', 'En el campamento del yacimiento tenés acceso a un gimnasio disponible todos los días para ir cuando lo desees.']] : []),
-    ['etiqueta', 'Mis descuentos', 'Portal con promociones y descuentos en compras, gastronomía, indumentaria y más.\nIngresá en: misdescuentos.com.ar'],
-    ['apoyo', 'Programa de Asistencia al Empleado (EAP)', 'Asesoría profesional especializada para prevenir, en colaboradores y familiares directos, las dificultades cotidianas que influyen en su calidad de vida. Servicio gratuito, confidencial y voluntario: asistencia psicológica, nutricional, legal y financiera/contable, prestado por EAP Latina, organización especializada externa a EFiS.\nConsultas: eapconsultas@eaplatina.com'],
-  ];
-  const filas = BEN.map(([k, t, desc]) => ({ k, tl: partir(t, FB, 9.6, 112), dl: partir(desc, F, 9.5, 288) }));
-  const altoFila = (f) => Math.max(66 + f.tl.length * 11.5, 22 + f.dl.length * 13.5);
-  const panelH = 92 + filas.reduce((s, f) => s + altoFila(f) + 10, 0) + 8;
-  rr(p2, 36, 125, 508, panelH, 10, { color: C.lima });
-  texto(p2, 'Beneficios', 66, 162, 19, FB, C.blanco);
-  texto(p2, 'Además de las condiciones de la propuesta, contás con estos beneficios:', 66, 186, 10, FI, C.blanco);
-  let t2 = 207;
-  for (const f of filas) {
-    const h = altoFila(f);
-    sombra(p2, 62, t2, 456, h, 7);
-    rr(p2, 62, t2, 456, h, 7, { color: C.blanco });
-    rect(p2, 62.5, t2 + 0.5, 128, h - 1, { color: C.fondoIco });
-    icono(p2, f.k, 126, t2 + 28, 17, C.verde);
-    f.tl.forEach((l, j) => centrado(p2, l, 126, t2 + 59 + j * 11.5, 9.6, FB, C.verde));
-    const tTexto = t2 + h / 2 - (f.dl.length * 13.5) / 2 + 10;
-    f.dl.forEach((l, j) => {
-      if (j === 0) p2.drawCircle({ x: 206, y: Y(tTexto - 3.3), size: 1.6, color: C.texto });
-      texto(p2, l, 214, tTexto + j * 13.5, 9.5, F, C.texto);
-    });
-    t2 += h + 10;
+  rr(p1, M, tk, AN, hk, 8, { color: C.blanco, borderColor: C.linea, borderWidth: 0.75 });
+  p1.drawRectangle({ x: M + 0.6, y: Y(tk + hk - 0.6), width: cols[0] - 0.6, height: hk - 1.2, color: C.suave2 });
+  rr(p1, M, tk, AN, hk, 8, { borderColor: C.linea, borderWidth: 0.75 });
+  let xk = M;
+  for (let i = 0; i < 3; i++) {
+    const [k, et, val, sub] = kpis[i];
+    if (i) p1.drawLine({ start: { x: xk, y: Y(tk) }, end: { x: xk, y: Y(tk + hk) }, thickness: 0.75, color: C.linea });
+    await icono(p1, k, xk + 14, tk + 12, 10, '#7F8082');
+    texto(p1, et, xk + 28, tk + 20, 7, FB, C.gris2);
+    let zv = 19; while (zv > 12 && ancho(val, FB, zv) > cols[i] - 28) zv -= 1;
+    texto(p1, val, xk + 14, tk + 45, zv, FB, C.osc);
+    texto(p1, sub, xk + 14, tk + 59, 8, F, C.gris2);
+    xk += cols[i];
   }
+  // tabla de condiciones
+  const ts = tk + hk + 30;
+  seccion(p1, 'Condiciones de la propuesta', ts);
+  const filas = [['persona', 'APELLIDO Y NOMBRE', d.nombre], ['dni', 'DNI', d.dni], ['maletin', 'FUNCIÓN', d.funcion || '-'],
+    ['convenio', 'CONVENIO', d.convenio], ['contrato', 'MODALIDAD DE CONTRATO', d.modalidad], ['lugar', 'LUGAR DE TRABAJO', d.lugar || '-']];
+  const c1 = AN * 0.38, anchoValor = AN - c1 - 24;
+  const alturas = filas.map(([, , v]) => Math.max(27, 14 + partir(v, FB, 9.5, anchoValor).length * 12.5));
+  const tt = ts + 12, hHead = 22, hTabla = hHead + alturas.reduce((a, b) => a + b, 0);
+  rr(p1, M, tt, AN, hTabla, 8, { color: C.blanco });
+  // encabezado verde con esquinas redondeadas arriba (las filas tapan la parte de abajo)
+  rr(p1, M, tt, AN, hHead + 8, 8, { color: C.osc });
+  texto(p1, 'DETALLE', M + 12, tt + 14.5, 7.5, FB, C.blanco);
+  let tf = tt + hHead;
+  for (let i = 0; i < filas.length; i++) {
+    const [k, et, v] = filas[i];
+    p1.drawRectangle({ x: M + 0.5, y: Y(tf + alturas[i]), width: AN - 1, height: alturas[i] - (i === filas.length - 1 ? 8 : 0), color: i % 2 === 0 ? C.cebra : C.blanco });
+    if (i) linea(p1, M, tf, W - M, C.linea2);
+    await icono(p1, k, M + 11, tf + 7.5, 13, '#008750');
+    texto(p1, et, M + 30, tf + 17.5, 8, FB, C.gris2);
+    partir(v, FB, 9.5, anchoValor).forEach((l, j) => texto(p1, l, M + c1, tf + 17.5 + j * 12.5, 9.5, FB, C.texto));
+    tf += alturas[i];
+  }
+  rr(p1, M, tt, AN, hTabla, 8, { borderColor: C.linea, borderWidth: 0.75 });
+  texto(p1, '(*) El sueldo básico se complementa con los adicionales que establece el convenio colectivo de trabajo aplicable.', M, tt + hTabla + 15, 7, F, C.gris3);
+  pie(p1, 1);
 
-  // ---------- Página 3: próximos pasos, contactos y firma ----------
-  const p3 = pdf.addPage([W, H]);
-  arcos(p3, 610, 120, 40, 230, 19);
-  arcos(p3, -20, 760, 40, 200, 19);
-  cabecera(p3);
-  rr(p3, 36, 125, 508, 345, 10, { color: C.grisPanel });
-  texto(p3, 'Tus próximos pasos', 66, 165, 19, FB, C.blanco);
-  const PASOS = [
-    ['revisar', 'Revisá la propuesta', 'Leé con atención las condiciones de la propuesta y los beneficios que preparamos para vos.'],
-    ['responder', 'Confirmá tu respuesta', 'Respondé este mensaje a la brevedad indicándonos si aceptás la posición ofrecida, así avanzamos con los próximos pasos.'],
-    ['bienvenida', '¡Te damos la bienvenida!', 'Coordinamos las últimas etapas del proceso de ingreso y tu incorporación al equipo.'],
+  // ---------- Página 2: beneficios, próximos pasos, contactos y firma ----------
+  const p2 = pdf.addPage([W, H]);
+  cabecera(p2);
+  seccion(p2, 'Beneficios', 108);
+  texto(p2, 'Además de las condiciones de la propuesta, contás con estos beneficios.', M, 126, 9.4, F, C.gris);
+  const BEN = [
+    ['bus', 'Transporte de personal', 'Servicio de traslado desde y hacia el yacimiento.'],
+    ['bienestar', 'Wellhub', 'Acceso a gimnasios del plan que elijas, clases online, nutricionistas, psicólogos y apps de bienestar.'],
+    ...(tieneGimnasio(d.lugar) ? [['pesa', 'Gimnasio en campamento', 'En el campamento del yacimiento tenés acceso a un gimnasio disponible todos los días.']] : []),
+    ['etiqueta', 'Mis descuentos', 'Promociones y descuentos en compras, gastronomía, indumentaria y más.', ['web', 'misdescuentos.com.ar']],
   ];
-  PASOS.forEach(([k, t, desc], i) => {
-    const tt = 188 + i * 92;
-    rr(p3, 66, tt, 448, 78, 7, { color: C.blanco });
-    icono(p3, k, 108, tt + 39, 22, C.grisPanel);
-    texto(p3, t, 146, tt + 30, 12, FB, C.verde);
-    partir(desc, F, 9.5, 352).forEach((l, j) => texto(p3, l, 146, tt + 46 + j * 12.5, 9.5, F, C.texto));
+  const EAP = ['apoyo', 'Programa de Asistencia al Empleado (EAP)', 'Asesoría profesional gratuita, confidencial y voluntaria para vos y tu familia directa: asistencia psicológica, nutricional, legal y financiera/contable. Servicio prestado por EAP Latina, organización especializada externa a EFiS.', ['responder', 'eapconsultas@eaplatina.com']];
+  const filasBen = [];
+  for (let i = 0; i < BEN.length; i += 2) filasBen.push(BEN.slice(i, i + 2));
+  filasBen.push([EAP]);
+  const gap = 7.5, colW = (AN - gap) / 2;
+  const medir = (b, w) => {
+    const tl = partir(b[1], FB, 9.8, w - 61), dl = partir(b[2], F, 8.5, w - 61);
+    return { tl, dl, h: 22 + tl.length * 12 + dl.length * 11.5 + (b[3] ? 20 : 0) };
+  };
+  let tb = 136;
+  for (const fila of filasBen) {
+    const w = fila.length === 1 ? AN : colW;
+    const med = fila.map((b) => medir(b, w));
+    const h = Math.max(...med.map((m) => m.h), 50);
+    for (let j = 0; j < fila.length; j++) {
+      const b = fila[j], m = med[j], xb = M + j * (colW + gap);
+      rr(p2, xb, tb, w, h, 7, { color: C.blanco, borderColor: C.linea, borderWidth: 0.75 });
+      rr(p2, xb + 10, tb + 10, 27, 27, 6, { color: C.suave });
+      await icono(p2, b[0], xb + 15.5, tb + 15.5, 16, '#008750');
+      let ty = tb + 20;
+      m.tl.forEach((l) => { texto(p2, l, xb + 46, ty, 9.8, FB, C.osc); ty += 12; });
+      m.dl.forEach((l) => { texto(p2, l, xb + 46, ty + 1, 8.5, F, C.gris); ty += 11.5; });
+      if (b[3]) {
+        const cw = ancho(b[3][1], FB, 8) + 28;
+        rr(p2, xb + 46, ty - 3, cw, 16, 8, { color: C.suave2, borderColor: C.borde2, borderWidth: 0.75 });
+        await icono(p2, b[3][0], xb + 53, ty + 0.5, 9, '#00573A');
+        texto(p2, b[3][1], xb + 66, ty + 8.5, 8, FB, C.osc);
+      }
+    }
+    tb += h + gap;
+  }
+  // próximos pasos
+  const tp = tb + 22;
+  seccion(p2, 'Tus próximos pasos', tp);
+  const PASOS = [['Revisá la propuesta', 'Leé con atención las condiciones y los beneficios que preparamos para vos.'],
+    ['Confirmá tu respuesta', 'Respondé este mensaje indicándonos si aceptás la posición ofrecida.'],
+    ['¡Te damos la bienvenida!', 'Coordinamos las últimas etapas del ingreso y tu incorporación al equipo.']];
+  const pw = (AN - 15) / 3;
+  const medPasos = PASOS.map(([t, s]) => ({ tl: partir(t, FB, 9.4, pw - 48), dl: partir(s, F, 8.1, pw - 48) }));
+  const hp = Math.max(...medPasos.map((m) => 20 + m.tl.length * 11.5 + m.dl.length * 10.5), 52);
+  PASOS.forEach((_, i) => {
+    const xp = M + i * (pw + 7.5), tt0 = tp + 12, m = medPasos[i];
+    rr(p2, xp, tt0, pw, hp, 7, { color: C.blanco, borderColor: C.linea, borderWidth: 0.75 });
+    p2.drawCircle({ x: xp + 20, y: Y(tt0 + 20), size: 11.25, color: C.verde });
+    centrado(p2, String(i + 1), xp + 20, tt0 + 23.5, 10, FB, C.blanco);
+    let ty = tt0 + 17;
+    m.tl.forEach((l) => { texto(p2, l, xp + 38, ty, 9.4, FB, C.osc); ty += 11.5; });
+    m.dl.forEach((l) => { texto(p2, l, xp + 38, ty + 1, 8.1, F, C.gris); ty += 10.5; });
   });
-  rr(p3, 36, 482, 508, 64, 10, { color: C.grisPanel });
-  partir('Esperamos darte la bienvenida muy pronto para que sumes tu energía y tu talento a nuestro equipo', F, 13, 440)
-    .forEach((l, j, a) => centrado(p3, l, 290, 510 + j * 17 - (a.length - 1) * 8.5 + 4, 13, F, C.blanco));
+  // franja de bienvenida
+  const tbn = tp + 12 + hp + 11;
+  const bl = partir('Esperamos darte la bienvenida muy pronto para que sumes tu energía y tu talento a nuestro equipo.', F, 10, AN - 70);
+  const hb = Math.max(42, 18 + bl.length * 13.5);
+  rr(p2, M, tbn, AN, hb, 9, { color: C.osc });
+  await icono(p2, 'bienvenida', M + 15, tbn + hb / 2 - 12, 24, '#ffffff');
+  bl.forEach((l, i) => texto(p2, l, M + 52, tbn + hb / 2 + 3.5 - ((bl.length - 1) * 13.5) / 2 + i * 13.5, 10, F, C.blanco));
   // contactos y firma
-  sombra(p3, 36, 566, 212, 34, 7);
-  rr(p3, 36, 566, 212, 34, 7, { color: C.verde });
-  texto(p3, 'Contactos RR.HH.', 50, 588, 13, FB, C.blanco);
+  const tc = tbn + hb + 11;
+  const cw1 = (AN - 9) * 1.4 / 2.4, cw2 = AN - 9 - cw1;
   const cont = contactos.length ? contactos : ['Recursos Humanos · EFiS'];
-  const altoCards = Math.max(96, 34 + cont.length * 15, 34 + (firma.length + 1) * 15);
-  rr(p3, 36, 612, 250, altoCards, 8, { color: C.blanco, borderColor: C.borde, borderWidth: 0.8 });
-  texto(p3, 'EFiS', 52, 634, 11, FB, C.verde);
-  cont.forEach((l, j) => { icono(p3, 'contacto', 58, 650 + j * 15 - 3.5, 5.2, C.verde); texto(p3, l, 68, 650 + j * 15, 9.2, F, C.texto); });
-  rr(p3, 294, 612, 250, altoCards, 8, { color: C.blanco, borderColor: C.borde, borderWidth: 0.8 });
-  texto(p3, 'Atte.', 310, 634, 11, FB, C.verde);
-  (firma.length ? firma : ['Recursos Humanos', 'Energy Field Services']).forEach((l, j) => texto(p3, l, 310, 652 + j * 15, j === 0 ? 10.5 : 9.5, j === 0 ? FB : F, j === 0 ? C.gris : C.texto));
-  texto(p3, '(*) El sueldo básico se complementa con los adicionales que establece el convenio colectivo de trabajo aplicable.', 40, 800, 7.5, F, C.texto);
+  const firm = firma.length ? firma : ['Recursos Humanos'];
+  const hc = Math.max(20 + cont.length * 21, 20 + 30 + firm.length * 12 + 10);
+  for (const [xc, wc, et] of [[M, cw1, 'CONTACTOS RR.HH.'], [M + cw1 + 9, cw2, 'FIRMA']]) {
+    rr(p2, xc, tc, wc, hc, 7, { color: C.blanco });
+    rr(p2, xc, tc, wc, 20 + 7, 7, { color: C.suave2 });
+    p2.drawRectangle({ x: xc + 0.5, y: Y(tc + 20 + 7), width: wc - 1, height: 8, color: C.blanco });
+    linea(p2, xc, tc + 20, xc + wc, C.linea);
+    rr(p2, xc, tc, wc, hc, 7, { borderColor: C.linea, borderWidth: 0.75 });
+    texto(p2, et, xc + 11, tc + 13.5, 7, FB, C.osc);
+  }
+  cont.forEach((l, i) => {
+    const ty = tc + 20 + i * 21;
+    if (i) linea(p2, M, ty, M + cw1, C.linea2);
+    const k = l.lastIndexOf(':');
+    texto(p2, k > 0 ? l.slice(0, k) : l, M + 11, ty + 14, 8.6, F, C.gris);
+    if (k > 0) derecha(p2, l.slice(k + 1).trim(), M + cw1 - 11, ty + 14, 8.6, FB, C.texto);
+  });
+  const xf = M + cw1 + 20;
+  texto(p2, 'ATTE.', xf, tc + 38, 7, F, C.gris2);
+  firm.forEach((l, i) => texto(p2, l, xf, tc + 55 + i * 13, i === 0 ? 10 : 8.2, i === 0 ? FB : F, i === 0 ? C.texto : C.gris2));
+  pie(p2, 2);
 
   return pdf.save();
 }
