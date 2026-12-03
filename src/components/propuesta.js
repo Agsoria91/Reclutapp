@@ -161,11 +161,10 @@ export async function generarPdf(d, { firma = [], contactos = [] } = {}) {
   cabecera(p2);
   const BEN = [
     ['bus', 'Transporte de Personal', 'Se cuenta con servicio de traslado desde y hacia yacimiento.'],
-    ['comedor', 'Servicio de Comedor', 'Se cuenta con servicio de comedor tanto en oficinas como en yacimientos, donde diariamente se ofrecen varias alternativas de menú.'],
     ['bienestar', 'Wellhub', 'Con esta aplicación podés acceder a todos los gimnasios del plan que elijas, clases online, nutricionistas, psicólogos, apps de bienestar y mucho más.'],
     ...(tieneGimnasio(d.lugar) ? [['pesa', 'Gimnasio en campamento', 'En el campamento del yacimiento tenés acceso a un gimnasio disponible todos los días para ir cuando lo desees.']] : []),
-    ['etiqueta', 'Mis descuentos', 'Portal con promociones y descuentos en compras, gastronomía, indumentaria y más.'],
-    ['apoyo', 'Programa de Asistencia al Empleado (EAP)', 'Asesoría profesional especializada para prevenir, en colaboradores y familiares directos, las dificultades cotidianas que influyen en su calidad de vida. Servicio gratuito, confidencial y voluntario: asistencia psicológica, nutricional, legal y financiera/contable, prestado por EAP Latina, organización especializada externa a EFiS.'],
+    ['etiqueta', 'Mis descuentos', 'Portal con promociones y descuentos en compras, gastronomía, indumentaria y más.\nIngresá en: misdescuentos.com.ar'],
+    ['apoyo', 'Programa de Asistencia al Empleado (EAP)', 'Asesoría profesional especializada para prevenir, en colaboradores y familiares directos, las dificultades cotidianas que influyen en su calidad de vida. Servicio gratuito, confidencial y voluntario: asistencia psicológica, nutricional, legal y financiera/contable, prestado por EAP Latina, organización especializada externa a EFiS.\nConsultas: eapconsultas@eaplatina.com'],
   ];
   const filas = BEN.map(([k, t, desc]) => ({ k, tl: partir(t, FB, 9.6, 112), dl: partir(desc, F, 9.5, 288) }));
   const altoFila = (f) => Math.max(66 + f.tl.length * 11.5, 22 + f.dl.length * 13.5);
