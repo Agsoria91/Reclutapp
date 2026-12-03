@@ -1,0 +1,52 @@
+// Datos FICTICIOS de novedades (parte diario) para las pruebas visuales. Nunca agregar datos reales.
+// Personas tomadas de la nómina ficticia de datos-demo.cjs; montos de parámetros inventados.
+function novedades(nominaDemo) {
+  const nomina = JSON.parse(JSON.stringify(nominaDemo)); // copia: no cambia las otras pantallas
+  const hoy = new Date();
+  const per = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-01`;
+  const nDias = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0).getDate();
+  const hoyD = hoy.getDate();
+  const CUAD = [['Compresión', 'FDP', 'Facilitador Demo 1', '7x7', 'A'], ['Generación', 'FDP', 'Facilitador Demo 1', '7x7', 'B'], ['Mecánica', 'LT2E', 'Facilitador Demo 2', '5x2', 'Y'], ['Recorredores', 'LT2E', 'Facilitador Demo 2', '10x5', 'B']];
+  const CATS = ['H', 'I', 'J', 'L', 'M'];
+  const sem = (d) => new Date(Date.UTC(hoy.getFullYear(), hoy.getMonth(), d)).getUTCDay();
+  const personal = nomina.filter((n) => n.estado === 'activo').slice(0, 28).map((n, i) => {
+    const [cuadrilla, yac, fac, diag, turno] = CUAD[i % 4];
+    n.categoria = CATS[i % CATS.length]; n.nro_pers = String(70000 + i);
+    const dias = [];
+    for (let d = 1; d <= Math.min(nDias, hoyD); d++) {
+      const fecha = `${per.slice(0, 8)}${String(d).padStart(2, '0')}`;
+      let cod; let ing = null; let egr = null; let h = {};
+      if (diag === '5x2') { cod = [0, 6].includes(sem(d)) ? 'F' : 'D'; if (cod === 'D') { ing = 8; egr = 18; h = { h_dia: 9, h50: 1 }; } }
+      else {
+        const L = diag === '10x5' ? 15 : 14; const W = diag === '10x5' ? 10 : 7; const k = (d - 1 + i * 3) % L;
+        if (k >= W) cod = 'F';
+        else if (turno === 'A' && k >= 4) { cod = 'N'; ing = 20; egr = 8; h = { h_dia: 1, h50: 2, noc: 7, noc50: 2 }; }
+        else { cod = 'D'; ing = 8; egr = 20; h = { h_dia: 8, h50: 4 }; }
+      }
+      if (i === 5 && d >= 2 && d <= 3) { cod = 'V'; ing = null; egr = null; h = {}; }
+      if (i === 9 && d === 2) { cod = 'AU'; ing = null; egr = null; h = {}; }
+      if (i === 11 && d === 1) { cod = 'F'; ing = 8; egr = 20; h = { h_dia: 8, h50: 4 }; } // alerta: franco con horario
+      if (i >= 26 && d === hoyD) { cod = null; ing = null; egr = null; h = {}; } // sin cargar hoy
+      dias.push({ personal_id: 'np' + i, fecha, codigo: cod, ing, egr, vianda: ing != null ? 1 : null, ...h, updated_at: hoy.toISOString() });
+    }
+    return { id: 'np' + i, periodo: per, nro_pers: n.nro_pers, nomina_id: n.id, nombre: n.nombre, yacimiento: yac, cuadrilla, diagrama: diag, turno, facilitador: fac, ingresante: false, dias };
+  });
+  const sinNom = { id: 'np-x', periodo: per, nro_pers: '79999', nomina_id: null, nombre: 'Persona Demo Sin Cruce', yacimiento: 'FDP', cuadrilla: 'Compresión', diagrama: '7x7', turno: 'A', facilitador: 'Facilitador Demo 1', dias: [] };
+  personal.push(sinNom);
+  const dias = personal.flatMap((p) => p.dias);
+  const historial = [{ id: 'h1', nro_pers: personal[5].nro_pers, nomina_id: personal[5].nomina_id, nombre: personal[5].nombre, periodo: per, fecha: per, tipo: 'vacaciones', detalle: '02/12 al 03/12 · 2 días', origen: 'planilla' },
+    { id: 'h2', nro_pers: personal[3].nro_pers, nomina_id: personal[3].nomina_id, nombre: personal[3].nombre, periodo: per, fecha: per, tipo: 'mayor_funcion', detalle: '6 días a Cat M', origen: 'planilla' }];
+  const basicos = Object.fromEntries([...'ABCDEFGHIJKLM'].map((c, i) => [c, 500000 + i * 30000]).concat([['IV', 700000], ['VI', 760000], ['VII', 800000], ['VIII', 850000], ['X', 900000]]));
+  const params = [{ vigencia: '2026-01-01', basicos, adicionales: { antig: 6000, viaje: 6000, vianda: 35000, vianda_extra: 35000, desayuno: 15000, paz: 250000, yac: 150000, disp: 150000, gp: 30000, lavado: 30000, torre: 100000, nr1: 550000, nr2: 400000 } }];
+  const resumen = [{ personal_id: 'np5', periodo: per, nro_pers: personal[5].nro_pers, nomina_id: personal[5].nomina_id, cuadrilla: 'Generación', diagrama: '7x7', turno: 'B', trabajados: 14, francos: 14, francos_trabajados: 1, vacaciones: 2, licencias: 0, ausencias: 0, h50: 56, h100: 12, nocturnas: 0, feriado: 0, pasivas: 2, viaje: 0, viandas: 14, mayor_funcion: 0, desarraigo: 14 }];
+  const miParte = { periodo: per, estado: 'abierto', enviados: [1], personal: personal.filter((p) => p.facilitador === 'Facilitador Demo 1').map(({ id, nombre, yacimiento, cuadrilla, diagrama, turno, ingresante, dias: ds }) => ({ id, nombre, yacimiento, cuadrilla, diagrama, turno, ingresante, dias: ds })) };
+  const ingresantes = [{ nomina_id: 'nl0', nombre: 'Ingresante Demo', puesto: 'Operador de planta', yacimiento: 'FDP', sector: 'Producción', fecha_ingreso: per.slice(0, 8) + '16' }];
+  return {
+    nomina,
+    periodos: [{ periodo: per, estado: 'abierto', archivo: 'Novedades_demo.xlsx' }],
+    personal: personal.map(({ dias: _d, ...p }) => p), dias, historial, params, resumen, miParte, ingresantes,
+    facilitadores: [{ email: 'facilitador1@ejemplo.com', nombre: 'Facilitador Demo 1', yacimientos: ['FDP'], cuadrillas: ['Compresión', 'Generación'] }],
+    envios: [{ periodo: per, email: 'facilitador1@ejemplo.com', quincena: 1, enviado_at: hoy.toISOString() }],
+  };
+}
+module.exports = { novedades };

@@ -205,7 +205,15 @@ function openPersona(id) {
         <button type="button" class="btn btn--ghost" data-close>Cancelar</button>
         <button type="submit" class="btn btn--primary">Guardar</button>
       </div>
-    </form>`, { title: n.id ? n.nombre : 'Alta en nómina', wide: true, modificado: n.id ? n : null });
+    </form>
+    ${n.id ? html`<section class="nv-nom" id="nom-nov"><h3 class="nv-sub">Historial de novedades</h3><div class="muted small">Cargando…</div></section>` : ''}`, { title: n.id ? n.nombre : 'Alta en nómina', wide: true, modificado: n.id ? n : null });
+  if (n.id) {
+    Promise.all([import('../lib/novedadesDatos.js'), import('../components/historialNov.js')]).then(async ([d, h]) => {
+      const box = root.querySelector('#nom-nov div'); if (!box) return;
+      try { box.outerHTML = String(h.historialNovHtml(await d.historialPersona({ nominaId: n.id, nroPers: n.nro_pers || null }), { compacto: true })); }
+      catch (err) { box.textContent = err.message; }
+    });
+  }
   root.querySelector('#nom-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const data = formData(e.target);

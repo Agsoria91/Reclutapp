@@ -6,11 +6,13 @@ const fs = require('fs');
 const path = require('path');
 const { chromium } = require('playwright');
 const { datos, STAGES, VAC } = require('./datos-demo.cjs');
+const { novedades } = require('./datos-novedades.cjs');
 
 const OUT = path.resolve(process.argv[2] || 'tests/visual/.nuevo') + '/';
 const PUERTO = 5179;
 const URL = `http://localhost:${PUERTO}`;
 const demo = datos();
+const NOV = novedades(demo.nomina);
 
 async function servidor() {
   const raiz = path.resolve(__dirname, '../..');
@@ -26,12 +28,14 @@ async function servidor() {
   fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
   const srv = await servidor();
   const b = await chromium.launch(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: 'localhost,127.0.0.1' } } : {});
-  async function page({ theme = 'light', mobile = false, staff = true, entrev = false } = {}) {
+  async function page({ theme = 'light', mobile = false, staff = true, entrev = false, fac = false, nov = false } = {}) {
     const ctx = await b.newContext(mobile ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } : { viewport: { width: +(process.env.ANCHO || 1440), height: 900 }, deviceScaleFactor: 1 });
     // nada sale hacia la base real
     await ctx.route(/supabase\.co/, (r) => {
       const u = r.request().url();
-      const body = /nombre_de_usuario/.test(u) ? '"RRHH Demo"' : /vacantes_pj\?/.test(u) ? JSON.stringify(VAC) : /vacantes_pj_importaciones/.test(u) ? JSON.stringify([{ importado_at: '2026-11-24T10:00:00Z', archivo: 'Status_Vacantes_demo.csv', filas: VAC.length }]) : '[]';
+      const nv = nov || fac ? [[/rest\/v1\/nov_periodos/, NOV.periodos], [/rest\/v1\/nov_personal/, NOV.personal], [/rest\/v1\/nov_dias/, NOV.dias], [/rest\/v1\/nov_historial/, NOV.historial],
+        [/rest\/v1\/nov_resumen/, NOV.resumen], [/rest\/v1\/nov_envios/, NOV.envios], [/rest\/v1\/liq_parametros/, NOV.params], [/rest\/v1\/facilitadores/, NOV.facilitadores], [/rpc\/mi_parte/, NOV.miParte], [/rpc\/mis_ingresantes/, NOV.ingresantes]].find(([re]) => re.test(u)) : null;
+      const body = nv ? JSON.stringify(nv[1]) : /nombre_de_usuario/.test(u) ? '"RRHH Demo"' : /vacantes_pj\?/.test(u) ? JSON.stringify(VAC) : /vacantes_pj_importaciones/.test(u) ? JSON.stringify([{ importado_at: '2026-11-24T10:00:00Z', archivo: 'Status_Vacantes_demo.csv', filas: VAC.length }]) : '[]';
       r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '0-999/*' }, body });
     });
     const p = await ctx.newPage();
@@ -40,18 +44,19 @@ async function servidor() {
     await p.goto(URL + '/#/login', { waitUntil: 'networkidle' }); await p.waitForTimeout(600);
     // esperar a que la app termine de revisar la sesión (si no, pisa los datos de prueba)
     await p.waitForFunction(async () => (await import('/src/lib/store.js')).state.authChecked === true, null, { timeout: 15000 });
-    await p.evaluate(async ([d, stages, staff, entrev]) => {
+    await p.evaluate(async ([d, stages, staff, entrev, fac, nomNov]) => {
+      if (nomNov) d.nomina = nomNov;
       const st = await import('/src/lib/store.js');
       const stageMap = Object.fromEntries(stages.map((s) => [s.code, s]));
       const seat = new Map(d.positions.filter((x) => x.candidate_id).map((x) => [x.candidate_id, x]));
       d.candidates.forEach((c) => { c._silla = seat.get(c.id) || null; c._ternas = []; c._evals = staff ? d.evaluaciones.filter((e) => e.candidate_id === c.id) : []; });
       d.positions.forEach((x) => { x._terna = []; });
       st.state.session = { user: { email: 'demo@ejemplo.com', id: 'x' } };
-      st.state.isStaff = staff; st.state.canRead = !entrev; st.state.isEntrevistador = entrev; st.state.authChecked = true;
+      st.state.isStaff = staff; st.state.canRead = !entrev && !fac; st.state.isEntrevistador = entrev; st.state.isFacilitador = fac; st.state.isLiquidador = !!nomNov; st.state.authChecked = true;
       st.set({ stages, stageMap, positions: d.positions, candidates: d.candidates, nomina: staff ? d.nomina : [], hires: staff ? d.nomina.filter((n) => n.position_id) : [],
         historial: [], avisos: [], plantillas: [], sap: [], evaluaciones: staff ? d.evaluaciones : [], entrevistadores: staff ? d.entrevistadores : [], tablaSalarial: staff ? d.tablaSalarial : [], puestosConvenio: staff ? d.puestosConvenio : [], misEntrevistas: entrev ? d.misEntrevistas : [], misSillas: entrev ? d.misSillas : [], misCumples: entrev ? d.misCumples : [], loading: false, error: null, loadedAt: new Date() });
-      if (entrev) { st.set({ positions: [], candidates: [], nomina: [] }); }
-    }, [JSON.parse(JSON.stringify(demo)), STAGES, staff, entrev]);
+      if (entrev || fac) { st.set({ positions: [], candidates: [], nomina: [] }); }
+    }, [JSON.parse(JSON.stringify(demo)), STAGES, staff, entrev, fac, nov ? NOV.nomina : null]);
     return p;
   }
   const go = async (p, r, wait = 900) => { await p.evaluate((r) => { location.hash = '#/' + r; }, r); await p.waitForTimeout(wait); await p.evaluate(() => window.scrollTo(0, 0)); };
@@ -181,6 +186,27 @@ async function servidor() {
   p = await page({ staff: false, entrev: true });
   await go(p, 'misentrevistas', 1200); await snap(p, '75a-entrevistador-resumen'); await p.evaluate(() => window.scrollTo(0, 700)); await p.waitForTimeout(300); await snap(p, '75a2-entrevistador-resumen-abajo'); await p.evaluate(() => window.scrollTo(0, 0)); await tab(p, 'listado'); await snap(p, '75-entrevistador'); await p.click('[data-mevista="hist"]'); await p.waitForTimeout(400); await snap(p, '75b-entrevistador-historial'); await go(p, 'missillas', 1000); await snap(p, '75e-entrevistador-sillas'); await p.click('[data-ms-mes] > summary'); await p.waitForTimeout(300); await p.click('[data-ms-mes-ninguno]'); await p.waitForTimeout(300); await p.locator('[data-ms-mes-opt]').first().check(); await p.waitForTimeout(400); await snap(p, '75e2-sillas-meses'); await p.click('[data-ms-mes-todos]'); await p.waitForTimeout(300); await p.click('[data-ms-pend]'); await p.waitForTimeout(400); await snap(p, '75e3-sillas-pendientes'); await p.click('[data-ms-pend]'); await p.waitForTimeout(200); await p.click('[data-m-filtros="missillas"]'); await p.waitForTimeout(300); await p.click('[data-filter="etapa"][data-value]:not([data-value=""])'); await p.waitForTimeout(400); await snap(p, '75f-entrevistador-sillas-filtro'); await go(p, 'miagenda', 900); await snap(p, '75g-entrevistador-agenda'); await p.click('#btn-campana'); await p.waitForTimeout(400); await snap(p, '75h-entrevistador-campana'); await p.keyboard.press('Escape'); await go(p, 'misentrevistas', 800); await tab(p, 'listado'); await tab(p, 'listado'); await p.click('[data-mevista="pend"]'); await p.waitForTimeout(300);
   await p.click('[data-mevista="espera"]'); await p.waitForTimeout(400); await snap(p, '75d-entrevistador-espera'); await p.click('[data-me-cand]'); await p.waitForTimeout(900); await snap(p, '76-entrevistador-ficha'); await p.check('input[name="ev_dec"][value="rechazado"]'); await p.evaluate(() => { const b = document.querySelector('.drawer-body'); b.scrollTop = b.scrollHeight; }); await p.waitForTimeout(300); await snap(p, '76b-entrevistador-decision');
+  await p.context().close();
+
+  // Novedades (RRHH con permiso Liquidador) y Parte diario (Facilitador)
+  p = await page({ nov: true });
+  await go(p, 'novedades', 1500); await snap(p, '80-novedades-estado');
+  await tab(p, 'grilla'); await snap(p, '81-novedades-grilla');
+  await p.click('[data-nv-dia]'); await p.waitForTimeout(600); await snap(p, '82-novedades-dia'); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+  await tab(p, 'alertas'); await snap(p, '83-novedades-alertas');
+  await tab(p, 'historial'); await p.fill('#nv-q', 'a'); await p.waitForTimeout(500); await p.click('[data-hist]'); await p.waitForTimeout(800); await snap(p, '84-novedades-historial');
+  await p.fill('#nv-q', ''); await tab(p, 'liquidacion'); await p.waitForTimeout(800); await p.click('[data-liq]'); await p.waitForTimeout(500); await snap(p, '85-novedades-liquidacion');
+  await tab(p, 'estado'); await p.click('#nv-importar'); await p.waitForTimeout(500); await snap(p, '86-novedades-importar'); await p.keyboard.press('Escape');
+  await go(p, 'usuarios', 1200); await p.check('input[name="rol"][value="facilitador"]'); await p.waitForTimeout(600); await snap(p, '87-usuarios-facilitador');
+  await go(p, 'nomina'); await p.evaluate(async (id) => { const m = await import('/src/views/nomina.js'); m.abrirPersona(id); }, NOV.personal[5].nomina_id); await p.waitForTimeout(900);
+  await p.evaluate(() => { const b = document.querySelector('.drawer-body'); b.scrollTop = b.scrollHeight; }); await p.waitForTimeout(300); await snap(p, '88-nomina-historial-novedades');
+  await p.context().close();
+  p = await page({ staff: false, fac: true });
+  await go(p, 'parte', 1500); await snap(p, '89-facilitador-hoy');
+  await tab(p, 'mes'); await snap(p, '90-facilitador-mes');
+  await p.context().close();
+  p = await page({ staff: false, fac: true, mobile: true });
+  await go(p, 'parte', 1500); await snap(p, '91-movil-facilitador-hoy');
   await p.context().close();
 
   p = await page({ mobile: true });
