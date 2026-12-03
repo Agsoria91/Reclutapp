@@ -25,6 +25,8 @@ import * as historial from './views/historial.js';
 import * as dashboardpj from './views/dashboardpj.js';
 import * as examenes from './views/examenes.js';
 import * as reunion from './views/reunion.js';
+import * as novedades from './views/novedades.js';
+import * as parte from './views/parte.js';
 import { descargarRespaldo, diasDesdeRespaldo } from './lib/respaldo.js';
 import { descargarExcel } from './lib/reporteExcel.js';
 import { initFolds } from './components/folds.js';
@@ -60,6 +62,8 @@ const ROUTES = {
   presentar: { view: presentar, bare: true },
   reunion: { view: reunion, bare: true },
   historial: { view: historial, bare: true, staff: true },
+  novedades: { view: novedades, label: 'Novedades', staff: true },
+  parte: { view: parte, label: 'Parte diario', fac: true },
   login: { view: login },
 };
 
@@ -109,11 +113,12 @@ const GRUPOS = [
   ['Cobertura', ['posiciones', 'mapa', 'candidatos']],
   ['Proceso', ['misentrevistas', 'missillas', 'miagenda', 'agenda', 'entrevistas', 'examenes', 'ingresos']],
   ['Dotación', ['nomina', 'legajos', 'dashboardpj']],
+  ['Novedades', ['parte', 'novedades']],
   ['Administración', ['importar', 'revisar', 'usuarios']],
 ];
 const lateralCorto = () => loadLocal('reclutapp.lateral.corto', false) === true;
 // Iniciales de cada sección (navegación lateral del estilo IRIS)
-const INICIALES = { mapa: 'MA', posiciones: 'PO', candidatos: 'CA', misentrevistas: 'ME', missillas: 'MS', miagenda: 'AG', entrevistas: 'EN', dashboardpj: 'PJ', examenes: 'EX', ingresos: 'IN', legajos: 'LE', nomina: 'NO', importar: 'IM', revisar: 'RD', usuarios: 'US' };
+const INICIALES = { parte: 'PD', novedades: 'NV', mapa: 'MA', posiciones: 'PO', candidatos: 'CA', misentrevistas: 'ME', missillas: 'MS', miagenda: 'AG', entrevistas: 'EN', dashboardpj: 'PJ', examenes: 'EX', ingresos: 'IN', legajos: 'LE', nomina: 'NO', importar: 'IM', revisar: 'RD', usuarios: 'US' };
 let current = { name: null, container: null };
 initFolds(app, () => current.name);
 initModerno(() => draw());
@@ -136,10 +141,16 @@ new MutationObserver(() => { if (!rotPend) { rotPend = true; queueMicrotask(() =
 // Barra inferior en celular: las secciones de uso diario + "Más" (menú completo)
 const INFERIOR = ['posiciones', 'candidatos', 'entrevistas', 'nomina', 'mapa'];
 
+// Quién puede entrar a cada sección
+const permitida = (r) => (r.fac ? state.isFacilitador : r.entrev ? state.isEntrevistador : state.canRead && (!r.staff || state.isStaff));
+const rolTxt = () => (state.isStaff ? (state.isLiquidador ? 'RRHH · Liquidador' : 'RRHH') : state.canRead ? 'Lectura' : state.isEntrevistador ? 'Entrevistador' : state.isFacilitador ? 'Facilitador' : 'Sin permisos');
+const inicio = () => (state.canRead ? '#/posiciones' : state.isEntrevistador ? '#/misentrevistas' : state.isFacilitador ? '#/parte' : '#/login');
+const habilitado = () => state.canRead || state.isEntrevistador || state.isFacilitador;
+
 function shell(name) {
   const r = ROUTES[name];
   if (r.bare) return html`<main id="view" class="view view--bare"></main>`;
-  const navItems = Object.entries(ROUTES).filter(([, v]) => v.label && (v.entrev ? state.isEntrevistador : state.canRead && (!v.staff || state.isStaff)));
+  const navItems = Object.entries(ROUTES).filter(([, v]) => v.label && permitida(v));
   return html`
   <a href="#view" class="skip">Saltar al contenido</a>
   <header class="topbar">
@@ -160,7 +171,7 @@ function shell(name) {
       ${GRUPOS.map(([g, ks]) => { const items = ks.map((k) => navItems.find(([n]) => n === k)).filter(Boolean); return items.length ? html`<div class="nav-grupo"><span class="nav-gtit">${g}</span>
         ${items.map(([k, v]) => html`<a href="#/${k}" class="${k === name ? 'is-active' : ''}" ${k === name ? html`aria-current="page"` : ''} title="${v.label}"><span class="nav-ini" aria-hidden="true">${INICIALES[k] || v.label.slice(0, 2).toUpperCase()}</span><span class="nav-ico">${icono(k)}</span><span class="nav-txt">${v.label}</span></a>`)}</div>` : ''; })}
       ${state.session ? html`<div class="nav-pie">
-        <span class="nav-user" title="${state.session.user.email}"><b>${state.session.user.email.split('@')[0]}</b><small>${state.isStaff ? 'RRHH' : state.canRead ? 'Lectura' : 'Entrevistador'}</small></span>
+        <span class="nav-user" title="${state.session.user.email}"><b>${state.session.user.email.split('@')[0]}</b><small>${rolTxt()}</small></span>
         <button type="button" class="nav-acc" data-act="pass" title="Mi contraseña">${icono('llave')}<span class="nav-txt">Mi contraseña</span></button>
         <button type="button" class="nav-acc" data-act="salir" title="Salir">${icono('salir')}<span class="nav-txt">Salir</span></button>
       </div>` : ''}
@@ -174,8 +185,8 @@ function shell(name) {
       ${state.canRead ? html`<button class="icon-btn btn-compacto ${loadLocal('reclutapp.compacto', false) ? 'is-on' : ''}" id="btn-compacto" title="${loadLocal('reclutapp.compacto', false) ? 'Vista normal' : 'Vista compacta: más filas por pantalla'}" aria-label="Vista compacta" aria-pressed="${!!loadLocal('reclutapp.compacto', false)}">${icono('densidad')}</button>` : ''}
       <button class="icon-btn btn-tema ${temaPreferido() === 'auto' ? 'is-auto' : ''}" id="btn-theme" title="Tema: ${TEMA_TXT[temaPreferido()]}" aria-label="Cambiar tema (claro, oscuro o automático)">${ICON.tema}</button>
       ${state.session
-        ? html`<span class="user ${state.canRead || state.isEntrevistador ? '' : 'user--warn'}" title="${state.session.user.email}">${state.isStaff ? 'RRHH' : state.canRead ? 'Lectura' : state.isEntrevistador ? 'Entrevistador' : 'Sin permisos'} · ${state.session.user.email.split('@')[0]}</span>
-               ${state.canRead || state.isEntrevistador ? html`<button class="btn btn--ghost btn--sm" id="btn-pass">Mi contraseña</button>` : ''}
+        ? html`<span class="user ${habilitado() ? '' : 'user--warn'}" title="${state.session.user.email}">${rolTxt()} · ${state.session.user.email.split('@')[0]}</span>
+               ${habilitado() ? html`<button class="btn btn--ghost btn--sm" id="btn-pass">Mi contraseña</button>` : ''}
                <button class="btn btn--ghost btn--sm" id="btn-logout">Salir</button>`
         : ''}
     </div>
@@ -202,8 +213,7 @@ function route() {
   const r = ROUTES[name];
   // Todo requiere cuenta corporativa habilitada; las pantallas de RRHH, además, rol RRHH.
   if (state.authChecked && name !== 'login') {
-    const permitido = r.entrev ? state.isEntrevistador : state.canRead && (!r.staff || state.isStaff);
-    if (!permitido) { location.hash = state.isEntrevistador && !state.canRead ? '#/misentrevistas' : '#/login'; return; }
+    if (!permitida(r)) { const ir = inicio(); location.hash = ir === `#/${name}` ? '#/login' : ir; return; }
   }
   closeDrawer();
   app.innerHTML = String(shell(name));
@@ -340,9 +350,9 @@ async function boot() {
     await refreshAuth();
     set({ positions: [], candidates: [], hires: [], nomina: [], loading: true }); // nunca mezclar datos de sesiones distintas
     if (event === 'SIGNED_IN') {
-      const habilitado = state.canRead || state.isEntrevistador;
-      toast(habilitado ? `Hola, ${session.user.email}` : 'Tu cuenta no está habilitada. Pedile acceso a RRHH.', habilitado ? 'ok' : 'error', 5000);
-      if (habilitado && parseHash().name === 'login') location.hash = state.canRead ? '#/posiciones' : '#/misentrevistas';
+      const ok = habilitado();
+      toast(ok ? `Hola, ${session.user.email}` : 'Tu cuenta no está habilitada. Pedile acceso a RRHH.', ok ? 'ok' : 'error', 5000);
+      if (ok && parseHash().name === 'login') location.hash = inicio();
     }
     if (event === 'SIGNED_OUT') location.hash = '#/login';
     route();

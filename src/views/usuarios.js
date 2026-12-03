@@ -1,6 +1,7 @@
 // Usuarios: RRHH (edita y ve datos sensibles) y Lectores (supervisión/dirección,
 // solo lectura, sin datos personales). Alta, nueva contraseña y baja sin entrar a Supabase.
 // Lectores: solo correos @efis.com(.ar) / @tecpetrol.com(.ar) (la base también lo valida).
+import '../views/novedades.css';
 import { html } from '../lib/html.js';
 import { state } from '../lib/store.js';
 import { sb } from '../lib/supabase.js';
@@ -28,12 +29,15 @@ export function render(el) {
         <fieldset class="field--wide"><legend>Rol</legend><div class="checks">
           <label class="check"><input type="radio" name="rol" value="lector" checked> <span><b>Lectura</b> — supervisión y dirección: ve posiciones, candidatos e indicadores, sin datos personales ni sueldos. No edita.</span></label>
           <label class="check"><input type="radio" name="rol" value="entrevistador"> <span><b>Entrevistador</b> — supervisores: ve y evalúa solo a los candidatos de su sector y yacimiento, sin datos personales.</span></label>
+          <label class="check"><input type="radio" name="rol" value="facilitador"> <span><b>Facilitador</b> — carga el parte diario de sus cuadrillas. No ve DNI, sueldos ni importes.</span></label>
           <label class="check"><input type="radio" name="rol" value="staff"> <span><b>RRHH</b> — edita todo y ve datos sensibles, nómina y legajos.</span></label>
         </div></fieldset>
         <div class="field--wide u-alcance" hidden></div>
+        <div class="field--wide u-fac" hidden></div>
         <div class="form-actions field--wide"><span class="spacer"></span><button class="btn btn--primary" type="submit">Dar acceso</button></div>
       </form>
     </section>
+    <section class="card"><h2 class="card-title">Facilitadores</h2><div id="f-list">${mascot('loading', { compact: true, size: 90 })}</div></section>
     <section class="card"><h2 class="card-title">Entrevistadores</h2><div id="e-list">${mascot('loading', { compact: true, size: 90 })}</div></section>
     <section class="card"><h2 class="card-title">Lectura (supervisión y dirección)</h2><div id="l-list">${mascot('loading', { compact: true, size: 90 })}</div></section>
     <section class="card"><h2 class="card-title">RRHH</h2><div id="u-list">${mascot('loading', { compact: true, size: 90 })}</div></section>
@@ -50,20 +54,32 @@ export function render(el) {
     if (!/^[^@\s]+@(tecpetrol|efis)\.com(\.ar)?$/.test(email)) { toast('Solo correos @efis.com, @efis.com.ar, @tecpetrol.com o @tecpetrol.com.ar', 'error'); return; }
     const alc = f.rol.value === 'entrevistador' ? leerAlcance(f) : null;
     if (alc && !alc.sectores.length && !alc.sillas.length) { toast('Elegí al menos un sector o sillas puntuales para el entrevistador.', 'error'); return; }
-    await upsert(el, email, f.nombre.value.trim(), `Acceso creado para ${email}`, f.rol.value, alc);
-    f.reset(); el.querySelector('.u-alcance').hidden = true;
+    const fac = f.rol.value === 'facilitador' ? leerFac(f) : null;
+    if (fac && !fac.yacimientos.length && !fac.cuadrillas.length) { toast('Elegí al menos un yacimiento o una cuadrilla para el facilitador.', 'error'); return; }
+    await upsert(el, email, f.nombre.value.trim(), `Acceso creado para ${email}`, f.rol.value, alc || fac);
+    f.reset(); el.querySelector('.u-alcance').hidden = true; el.querySelector('.u-fac').hidden = true;
   });
   el.querySelector('#u-form').addEventListener('change', (e) => {
     if (e.target.name !== 'rol') return;
     const box = el.querySelector('.u-alcance');
     box.hidden = e.target.value !== 'entrevistador';
     if (!box.hidden && !box.childElementCount) box.innerHTML = String(alcanceCampos());
+    const bf = el.querySelector('.u-fac');
+    bf.hidden = e.target.value !== 'facilitador';
+    if (!bf.hidden && !bf.childElementCount) facCampos().then((h) => { bf.innerHTML = String(h); });
   });
   el.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
     const { email, nombre, rol } = b.dataset;
     if (b.dataset.act === 'alcance') editarAlcance(el, email);
+    if (b.dataset.act === 'fac-editar') editarFac(el, email);
+    if (b.dataset.act === 'remove-fac') {
+      if (!(await confirmDialog(`¿Quitarle el acceso de facilitador a ${email}? El parte que cargó queda guardado.`, { ok: 'Quitar acceso', danger: true }))) return;
+      const { error } = await sb.rpc('facilitador_remove', { p_email: email });
+      if (error) return toast(error.message, 'error');
+      toast('Acceso quitado', 'ok'); load(el);
+    }
     if (b.dataset.act === 'remove-entrev') {
       if (!(await confirmDialog(`¿Quitarle el acceso de entrevistador a ${email}? Sus evaluaciones quedan guardadas.`, { ok: 'Quitar acceso', danger: true }))) return;
       const { error } = await sb.rpc('entrevistador_remove', { p_email: email });
@@ -92,7 +108,10 @@ export function render(el) {
 async function upsert(el, email, nombre, title, rol = 'staff', alc = null) {
   const pass = tempPassword();
   if (rol === 'entrevistador' && !alc) alc = entrevistadores.find((x) => x.email === email) || null;
-  const { error } = rol === 'entrevistador'
+  if (rol === 'facilitador' && !alc) alc = facilitadores.find((x) => x.email === email) || null;
+  const { error } = rol === 'facilitador'
+    ? await sb.rpc('facilitador_upsert', { p_email: email, p_nombre: nombre || null, p_password: pass, p_yacimientos: alc?.yacimientos || [], p_cuadrillas: alc?.cuadrillas || [], p_ver_historial: !!alc?.ver_historial })
+    : rol === 'entrevistador'
     ? await sb.rpc('entrevistador_upsert', { p_email: email, p_nombre: nombre || null, p_password: pass, p_sectores: alc?.sectores || [], p_yacimientos: alc?.yacimientos || [], p_puestos: alc?.puestos || [], p_subsectores: alc?.subsectores || [], p_sillas: alc?.sillas || [] })
     : await sb.rpc(rol === 'lector' ? 'lector_upsert' : 'staff_upsert_user', { p_email: email, p_nombre: nombre || null, p_password: pass });
   if (error) { toast(error.message, 'error'); return; }
@@ -116,15 +135,28 @@ function showPassword(title, email, pass) {
 
 async function load(el) {
   loadLectores(el);
+  loadFacilitadores(el);
   loadEntrevistadores(el);
   const { data, error } = await sb.from('staff').select('*').order('email');
   const box = el.querySelector('#u-list');
   if (!box) return;
   if (error) { box.innerHTML = String(mascot('error', { compact: true, size: 90, text: error.message })); return; }
   const me = state.session?.user?.email?.toLowerCase();
+  if (!box._liq) {
+    box._liq = true;
+    box.addEventListener('change', async (e) => {
+      const i = e.target.closest('[data-liq-email]'); if (!i) return;
+      const em = i.dataset.liqEmail;
+      if (em === me && !i.checked && !(await confirmDialog('¿Quitarte el permiso Liquidador? Solo otro liquidador puede volver a dártelo.', { ok: 'Quitar', danger: true }))) { i.checked = true; return; }
+      const { error: er } = await sb.rpc('set_liquidador', { p_email: em, p_valor: i.checked });
+      if (er) { toast(er.message, 'error'); i.checked = !i.checked; return; }
+      toast(i.checked ? `${em} ahora es Liquidador` : `${em} ya no es Liquidador`, 'ok');
+    });
+  }
   box.innerHTML = String(html`<ul class="user-list">${data.map((u) => html`<li>
     <span><strong>${u.nombre || u.email}</strong> <small class="muted">${u.email}</small> ${u.email === me ? html`<span class="tag">vos</span>` : ''}</span>
     <span class="user-actions">
+      ${state.isLiquidador ? html`<label class="nv-sw" title="Liquidación estimada y parámetros con importes"><input type="checkbox" data-liq-email="${u.email}" ${u.liquidador ? html`checked` : ''}><span></span>Liquidador</label>` : u.liquidador ? html`<span class="tag">Liquidador</span>` : ''}
       <button class="btn btn--ghost btn--sm" data-act="reset" data-rol="staff" data-email="${u.email}" data-nombre="${u.nombre || ''}">Nueva contraseña</button>
       ${u.email === me ? '' : html`<button class="btn btn--danger-ghost btn--sm" data-act="remove" data-email="${u.email}">Quitar acceso</button>`}
     </span></li>`)}</ul>`);
@@ -248,5 +280,57 @@ function editarAlcance(el, email) {
     const { error } = await sb.rpc('entrevistador_upsert', { p_email: email, p_nombre: e.target.nombre.value.trim() || null, p_password: null, p_sectores: a.sectores, p_yacimientos: a.yacimientos, p_puestos: a.puestos, p_subsectores: a.subsectores, p_sillas: a.sillas });
     if (error) { toast(error.message, 'error'); return; }
     toast('Alcance actualizado', 'ok'); closeDrawer(); loadEntrevistadores(el);
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Facilitadores: cargan el parte diario de sus cuadrillas (yacimientos y/o cuadrillas)
+// ---------------------------------------------------------------------------
+let facilitadores = [];
+let cuadrillasCache = null;
+async function facCampos(a = {}) {
+  if (!cuadrillasCache) { const { data } = await sb.from('nov_cuadrillas').select('*'); cuadrillasCache = data || []; }
+  const yacs = opcionesDe(cuadrillasCache.map((x) => x.yacimiento), state.nomina.map((n) => n.yacimiento), a.yacimientos || []);
+  const cuads = opcionesDe(cuadrillasCache.map((x) => x.cuadrilla), a.cuadrillas || []);
+  const marcado = (lista, v) => (lista || []).some((x) => x.toLowerCase() === v.toLowerCase());
+  const grupo = (name, titulo, vals, sel) => html`<fieldset class="u-grupo"><legend>${titulo}</legend><div class="checks">
+    ${vals.map((v) => html`<label class="check chip-check"><input type="checkbox" name="${name}" value="${v}" ${marcado(sel, v) ? html`checked` : ''}> ${v}</label>`)}</div></fieldset>`;
+  return html`${grupo('f_yac', 'Yacimientos (sin marcar = los de sus cuadrillas)', yacs, a.yacimientos)}
+    ${grupo('f_cua', 'Cuadrillas (sin marcar = todas las de sus yacimientos)', cuads, a.cuadrillas)}`;
+}
+function leerFac(form) {
+  const v = (n) => [...form.querySelectorAll(`input[name="${n}"]:checked`)].map((i) => i.value);
+  return { yacimientos: v('f_yac'), cuadrillas: v('f_cua') };
+}
+async function loadFacilitadores(el) {
+  const box = el.querySelector('#f-list');
+  if (!box) return;
+  const { data, error } = await sb.from('facilitadores').select('*').order('email');
+  if (error) { box.innerHTML = String(mascot('error', { compact: true, size: 90, text: error.message })); return; }
+  facilitadores = data;
+  box.innerHTML = String(data.length ? html`<ul class="user-list">${data.map((u) => html`<li>
+    <span><strong>${u.nombre || u.email}</strong> <small class="muted">${u.email}</small><small class="muted block">${[u.yacimientos.join(', '), u.cuadrillas.join(', ')].filter(Boolean).join(' · ')}</small></span>
+    <span class="user-actions">
+      <button class="btn btn--ghost btn--sm" data-act="fac-editar" data-email="${u.email}">Editar cuadrillas</button>
+      <button class="btn btn--ghost btn--sm" data-act="reset" data-rol="facilitador" data-email="${u.email}" data-nombre="${u.nombre || ''}">Nueva contraseña</button>
+      <button class="btn btn--danger-ghost btn--sm" data-act="remove-fac" data-email="${u.email}">Quitar acceso</button>
+    </span></li>`)}</ul>` : html`<p class="muted small">Todavía no hay facilitadores.</p>`);
+}
+async function editarFac(el, email) {
+  const u = facilitadores.find((x) => x.email === email);
+  if (!u) return;
+  const campos = await facCampos(u);
+  const root = openDrawer(html`<form id="fac-form" class="form-grid">
+    <label class="field field--wide"><span>Nombre (como figura en la planilla de novedades)</span><input name="nombre" value="${u.nombre || ''}" autocomplete="off"></label>
+    <div class="field--wide">${campos}</div>
+    <div class="form-actions field--wide"><span class="spacer"></span><button type="button" class="btn btn--ghost" data-close>Cancelar</button><button class="btn btn--primary" type="submit">Guardar</button></div>
+  </form>`, { title: u.nombre || u.email });
+  root.querySelector('#fac-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const a = leerFac(e.target);
+    if (!a.yacimientos.length && !a.cuadrillas.length) { toast('Elegí al menos un yacimiento o una cuadrilla para el facilitador.', 'error'); return; }
+    const { error } = await sb.rpc('facilitador_upsert', { p_email: email, p_nombre: e.target.nombre.value.trim() || null, p_password: null, p_yacimientos: a.yacimientos, p_cuadrillas: a.cuadrillas, p_ver_historial: !!u.ver_historial });
+    if (error) { toast(error.message, 'error'); return; }
+    toast('Cuadrillas actualizadas', 'ok'); closeDrawer(); loadFacilitadores(el);
   });
 }

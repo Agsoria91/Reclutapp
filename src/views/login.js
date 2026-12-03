@@ -9,12 +9,13 @@ const CORPORATIVO = /^[^@\s]+@(tecpetrol|efis)\.com(\.ar)?$/i;
 export function render(el) {
   if (state.session && state.canRead) { location.hash = '#/posiciones'; return; }
   if (state.session && state.isEntrevistador) { location.hash = '#/misentrevistas'; return; }
+  if (state.session && state.isFacilitador) { location.hash = '#/parte'; return; }
   el.innerHTML = String(html`<div class="login-fondo">${fondoVacaMuerta()}
   <section class="login card">
     <img src="./brand/efis-isologo.svg" alt="EFiS Energy Field Services" class="login-logo brand-logo--color">
     <img src="./brand/efis-isologo-negativo.svg" alt="" aria-hidden="true" class="login-logo brand-logo--mono">
     <h1>Reclutamiento EFiS</h1>
-    ${state.session && !state.canRead && !state.isEntrevistador ? html`<p class="note">La cuenta <b>${state.session.user.email}</b> no está habilitada. Pedile acceso a RRHH, o salí e ingresá con otra cuenta.</p>` : ''}
+    ${state.session && !state.canRead && !state.isEntrevistador && !state.isFacilitador ? html`<p class="note">La cuenta <b>${state.session.user.email}</b> no está habilitada. Pedile acceso a RRHH, o salí e ingresá con otra cuenta.</p>` : ''}
     <form id="login-form" class="form-grid">
       <label class="field field--wide"><span>Correo corporativo</span><input name="email" type="email" required autocomplete="username" placeholder="nombre.apellido@efis.com"></label>
       <label class="field field--wide"><span>Contraseña</span><input name="password" type="password" required autocomplete="current-password"></label>

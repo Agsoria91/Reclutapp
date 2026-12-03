@@ -30,6 +30,8 @@ export const state = {
   puestosConvenio: [], // solo RRHH: puesto de convenio → categoría y título
   entrevistadores: [], // solo RRHH: supervisores con rol entrevistador y su alcance
   isEntrevistador: false,
+  isFacilitador: false, // carga el parte diario de sus cuadrillas (solo por funciones de la base)
+  isLiquidador: false,  // RRHH con permiso para la liquidación estimada
   loadedAt: null,
 };
 
@@ -43,23 +45,34 @@ export async function refreshAuth() {
   let isStaff = false;
   let canRead = false;
   let isEntrevistador = false;
+  let isFacilitador = false;
+  let isLiquidador = false;
   if (session) {
-    const [st, rd, en] = await Promise.all([sb.rpc('is_staff'), sb.rpc('puede_leer'), sb.rpc('es_entrevistador')]);
+    const [st, rd, en, fa, li] = await Promise.all([sb.rpc('is_staff'), sb.rpc('puede_leer'), sb.rpc('es_entrevistador'), sb.rpc('es_facilitador'), sb.rpc('is_liquidador')]);
     isStaff = !st.error && st.data === true;
     canRead = isStaff || (!rd.error && rd.data === true);
     isEntrevistador = !isStaff && !en.error && en.data === true;
+    isFacilitador = !isStaff && !fa.error && fa.data === true;
+    isLiquidador = isStaff && !li.error && li.data === true;
   }
   state.session = session;
   state.isStaff = isStaff;
   state.canRead = canRead;
   state.isEntrevistador = isEntrevistador;
+  state.isFacilitador = isFacilitador;
+  state.isLiquidador = isLiquidador;
   state.authChecked = true;
 }
 
 export async function loadAll({ silent = false } = {}) {
   // Sin cuenta habilitada no se pide NADA a la base (y la base tampoco lo daría).
-  if (!state.canRead && !state.isEntrevistador) {
+  if (!state.canRead && !state.isEntrevistador && !state.isFacilitador) {
     set({ stages: [], stageMap: {}, positions: [], candidates: [], hires: [], nomina: [], historial: [], avisos: [], plantillas: [], sap: [], evaluaciones: [], misEntrevistas: [], loading: false, error: null });
+    return;
+  }
+  // Facilitador: el parte lo pide su pantalla (mi_parte); acá no se carga nada más
+  if (!state.canRead && !state.isEntrevistador) {
+    set({ stages: [], stageMap: {}, positions: [], candidates: [], hires: [], nomina: [], loading: false, error: null, loadedAt: new Date() });
     return;
   }
   // Entrevistador (supervisor): solo su lista, ya recortada por la base a su alcance
