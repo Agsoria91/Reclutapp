@@ -174,13 +174,13 @@ function ultimaModif(root, row) {
     .then(({ data }) => { nombresUsuario.set(uid, data || null); poner(data); }).catch(() => {});
 }
 
-export function openDrawer(content, { title = '', sub = '', wide = false, onClose, modificado } = {}) {
+export function openDrawer(content, { title = '', sub = '', cabecera = null, wide = false, onClose, modificado } = {}) {
   closeDrawer();
   const root = document.createElement('div');
   root.className = 'drawer-root';
   root.innerHTML = String(html`<div class="drawer-backdrop" data-close></div>
     <aside class="drawer ${wide ? 'drawer--wide' : ''}" role="dialog" aria-modal="true" aria-label="${title}">
-      <header class="drawer-head"><div class="drawer-tit"><h2>${title}</h2>${sub ? html`<p class="drawer-sub">${sub}</p>` : ''}${modificado?.updated_at ? raw('<p class="ult-mod"></p>') : ''}</div><button class="icon-btn" data-close aria-label="Cerrar">${raw('&times;')}</button></header>
+      <header class="drawer-head"><div class="drawer-tit">${cabecera || html`<h2>${title}</h2>${sub ? html`<p class="drawer-sub">${sub}</p>` : ''}`}${modificado?.updated_at ? raw('<p class="ult-mod"></p>') : ''}</div><button class="icon-btn" data-close aria-label="Cerrar">${raw('&times;')}</button></header>
       <div class="drawer-body">${content}</div>
     </aside>`);
   document.body.appendChild(root);
@@ -207,7 +207,7 @@ export function openDrawer(content, { title = '', sub = '', wide = false, onClos
   document.addEventListener('keydown', onKey);
   requestAnimationFrame(() => {
     root.classList.add('is-open');
-    (root.querySelector('input,select,textarea,button:not([data-close])') || root.querySelector('button'))?.focus();
+    (root.querySelector('input,select,textarea,button:not([data-close]):not([data-ir-pane])') || root.querySelector('button'))?.focus();
   });
   // celular: se cierra deslizándolo hacia la derecha
   const panel = root.querySelector('.drawer');
