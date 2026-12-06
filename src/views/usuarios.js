@@ -175,7 +175,7 @@ async function loadLectores(el) {
     <span class="user-actions">
       <button class="btn btn--ghost btn--sm" data-act="reset" data-rol="lector" data-email="${u.email}" data-nombre="${u.nombre || ''}">Nueva contraseña</button>
       <button class="btn btn--danger-ghost btn--sm" data-act="remove-lector" data-email="${u.email}">Quitar acceso</button>
-    </span></li>`)}</ul>` : html`<p class="muted small">Todavía no diste acceso de lectura a nadie.</p>`);
+    </span></li>`)}</ul>` : html`<p class="muted small vacio">Todavía no diste acceso de lectura a nadie.</p>`);
 }
 
 export function openChangePassword() {
@@ -262,7 +262,7 @@ async function loadEntrevistadores(el) {
       <button class="btn btn--ghost btn--sm" data-act="alcance" data-email="${u.email}">Editar alcance</button>
       <button class="btn btn--ghost btn--sm" data-act="reset" data-rol="entrevistador" data-email="${u.email}" data-nombre="${u.nombre || ''}">Nueva contraseña</button>
       <button class="btn btn--danger-ghost btn--sm" data-act="remove-entrev" data-email="${u.email}">Quitar acceso</button>
-    </span></li>`)}</ul>` : html`<p class="muted small">Todavía no hay entrevistadores.</p>`);
+    </span></li>`)}</ul>` : html`<p class="muted small vacio">Todavía no hay entrevistadores.</p>`);
 }
 
 function editarAlcance(el, email) {
@@ -314,7 +314,7 @@ async function loadFacilitadores(el) {
       <button class="btn btn--ghost btn--sm" data-act="fac-editar" data-email="${u.email}">Editar cuadrillas</button>
       <button class="btn btn--ghost btn--sm" data-act="reset" data-rol="facilitador" data-email="${u.email}" data-nombre="${u.nombre || ''}">Nueva contraseña</button>
       <button class="btn btn--danger-ghost btn--sm" data-act="remove-fac" data-email="${u.email}">Quitar acceso</button>
-    </span></li>`)}</ul>` : html`<p class="muted small">Todavía no hay facilitadores.</p>`);
+    </span></li>`)}</ul>` : html`<p class="muted small vacio">Todavía no hay facilitadores.</p>`);
 }
 async function editarFac(el, email) {
   const u = facilitadores.find((x) => x.email === email);

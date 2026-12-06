@@ -174,13 +174,13 @@ function ultimaModif(root, row) {
     .then(({ data }) => { nombresUsuario.set(uid, data || null); poner(data); }).catch(() => {});
 }
 
-export function openDrawer(content, { title = '', wide = false, onClose, modificado } = {}) {
+export function openDrawer(content, { title = '', sub = '', wide = false, onClose, modificado } = {}) {
   closeDrawer();
   const root = document.createElement('div');
   root.className = 'drawer-root';
   root.innerHTML = String(html`<div class="drawer-backdrop" data-close></div>
     <aside class="drawer ${wide ? 'drawer--wide' : ''}" role="dialog" aria-modal="true" aria-label="${title}">
-      <header class="drawer-head"><div class="drawer-tit"><h2>${title}</h2>${modificado?.updated_at ? raw('<p class="ult-mod"></p>') : ''}</div><button class="icon-btn" data-close aria-label="Cerrar">${raw('&times;')}</button></header>
+      <header class="drawer-head"><div class="drawer-tit"><h2>${title}</h2>${sub ? html`<p class="drawer-sub">${sub}</p>` : ''}${modificado?.updated_at ? raw('<p class="ult-mod"></p>') : ''}</div><button class="icon-btn" data-close aria-label="Cerrar">${raw('&times;')}</button></header>
       <div class="drawer-body">${content}</div>
     </aside>`);
   document.body.appendChild(root);
@@ -444,7 +444,7 @@ export function pivot(rows, rowFn, colFn) {
 }
 
 export function pivotTable(p, { rowLabel = '', limit = 30 } = {}) {
-  if (!p.total) return html`<p class="muted">Sin datos para esta selección.</p>`;
+  if (!p.total) return html`<p class="muted vacio">Sin datos para esta selección.</p>`;
   const rows = p.rowKeys.slice(0, limit);
   const resto = p.rowKeys.slice(limit);
   return html`<div class="table-wrap"><table class="tbl tbl--pivot">

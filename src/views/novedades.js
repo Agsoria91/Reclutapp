@@ -115,7 +115,7 @@ function vistaAlertas(alertas) {
   return html`${barraFiltros(pers)}<section class="card"><h2 class="card-title">Alertas de carga · ${vis.length}</h2>
     ${vis.length ? html`<div class="table-wrap"><table class="tbl"><thead><tr><th>Persona</th><th>Día</th><th>Código</th><th>Horario</th><th>Alerta</th><th>Facilitador</th></tr></thead><tbody>
       ${vis.slice(0, 400).map(({ p, d, al }) => html`<tr data-nv-dia="${p.id}|${d.fecha}" class="nv-click"><td><b>${p.nombre}</b><small class="muted block">${p.cuadrilla || ''}</small></td><td>${d.fecha.slice(8, 10)}/${d.fecha.slice(5, 7)}</td><td>${d.codigo || '—'}</td>
-        <td>${d.ing != null ? `${fmtHora(Number(d.ing))} a ${fmtHora(Number(d.egr))}` : ''}</td><td>${al}</td><td>${p.facilitador || ''}</td></tr>`)}</tbody></table></div>` : html`<p class="muted">Sin alertas.</p>`}</section>`;
+        <td>${d.ing != null ? `${fmtHora(Number(d.ing))} a ${fmtHora(Number(d.egr))}` : ''}</td><td>${al}</td><td>${p.facilitador || ''}</td></tr>`)}</tbody></table></div>` : html`<p class="muted vacio">Sin alertas.</p>`}</section>`;
 }
 
 // ---------- historial por persona ----------

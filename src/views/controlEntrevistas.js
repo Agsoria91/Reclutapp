@@ -55,7 +55,7 @@ function detalle(ids, propias, cById) {
 const abiertos = new Set(); // entrevistadores desplegados en la tabla de desempeño
 
 function detalleHtml(f) {
-  if (!f.detalle.length) return html`<p class="muted small">Sin candidatos en su alcance.</p>`;
+  if (!f.detalle.length) return html`<p class="muted small vacio">Sin candidatos en su alcance.</p>`;
   return html`<table class="tbl cc-det">
     <thead><tr><th>Candidato</th><th>Etapa</th><th>Entrevista</th><th>Puntaje</th><th>Resultado</th><th class="hide-sm">Nivel sugerido</th><th class="hide-sm num">Días de devolución</th></tr></thead>
     <tbody>${f.detalle.map(({ c, ev }) => { const d = ev && c.en_entrevista && ev.fecha >= c.en_entrevista ? daysBetween(c.en_entrevista, ev.fecha) : null; return html`<tr>
@@ -92,7 +92,7 @@ export function renderControl(el, tab, tabs) {
         <div class="cc-cand"><button type="button" class="link-btn" data-cc-cand="${ev.candidate_id}"><b>${c?.nombre || 'Candidato'}</b></button>
           <small class="muted block">${[c?.posicion, c?.subsector || c?.servicio, c?.area].filter(Boolean).join(' · ')}</small>${c ? stagePill(c.stage, { small: true }) : ''}</div>
         ${tarjetaEval(ev, { auditar: true })}</div>`; })}</div>`
-      : html`<p class="muted">No hay recomendaciones pendientes.</p>`}
+      : html`<p class="muted vacio">No hay recomendaciones pendientes.</p>`}
     </section>
     ${(() => { const refs = (state.evaluaciones || []).filter((ev) => ev.referido_estado === 'pendiente'); return refs.length ? html`<section class="card"><h2 class="card-title">Referidos a otro sector <small class="muted">${refs.length}</small></h2>
       <div class="cc-revisar">${refs.map((ev) => { const c = cById.get(ev.candidate_id); return html`<div class="cc-item">

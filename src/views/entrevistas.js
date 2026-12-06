@@ -155,7 +155,7 @@ export function render(el) {
       </div>
       <p class="legend small muted"><i class="lg-ent"></i> entrevistas <i class="lg-ok"></i> aprobadas</p>
       <h2 class="card-title mt">Motivos de baja después de la entrevista</h2>
-      ${motivos.length ? bars(motivos, { color: 'red', total: s.bajasPost, chart: 'e-mot' }) : html`<p class="muted">Sin bajas con motivo.</p>`}
+      ${motivos.length ? bars(motivos, { color: 'red', total: s.bajasPost, chart: 'e-mot' }) : html`<p class="muted vacio">Sin bajas con motivo.</p>`}
     </article>
   </section>
 

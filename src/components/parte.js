@@ -57,7 +57,6 @@ export function abrirDia(persona, fecha, dia = {}, { onGuardado, soloLectura = f
   const codigo = dia.codigo || '';
   const enLista = CODIGOS.some(([c]) => c === codigo);
   const root = openDrawer(html`<form class="form-grid nv-dia" id="nv-dia-form">
-    <p class="muted field--wide">${persona.cuadrilla || 'Sin cuadrilla'} · ${persona.diagrama || 'sin diagrama'} · ${sem} ${fecha.slice(8, 10)}/${fecha.slice(5, 7)}</p>
     <div class="field field--wide"><span>Código del día</span><div class="nv-codes">${CODIGOS.map(([c, t]) => html`<button type="button" class="nv-code ${c === codigo ? 'is-on' : ''}" data-cod="${c}" title="${t}">${c === 'FT' ? 'Franco trabajado' : c}</button>`)}
       <input class="nv-cod-otro" name="codigo" value="${codigo}" maxlength="8" aria-label="Código" placeholder="Otro" ${enLista ? '' : raw('data-otro')}></div></div>
     <div class="field field--wide nv-ftpago" ${FT.has(codigo.toUpperCase()) ? '' : raw('hidden')}><span>Franco trabajado se paga</span><div class="nv-codes">
@@ -73,7 +72,7 @@ export function abrirDia(persona, fecha, dia = {}, { onGuardado, soloLectura = f
     <label class="field field--wide"><span>Observación</span><input name="observacion" value="${dia.observacion || ''}" maxlength="200"></label>
     ${soloLectura ? html`<p class="note field--wide">El período está cerrado.</p>` : ''}
     <div class="form-actions field--wide"><span class="spacer"></span><button type="button" class="btn btn--ghost" data-close>Cancelar</button>${soloLectura ? '' : html`<button class="btn btn--primary" type="submit">Guardar día</button>`}</div>
-  </form>`, { title: persona.nombre });
+  </form>`, { title: persona.nombre, sub: `${sem} ${fecha.slice(8, 10)}/${fecha.slice(5, 7)} · ${persona.cuadrilla || 'Sin cuadrilla'} · ${persona.diagrama || 'sin diagrama'}` });
   const f = root.querySelector('#nv-dia-form');
   const leer = () => {
     const v = (n) => f[n].value;

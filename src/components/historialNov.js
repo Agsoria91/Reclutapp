@@ -9,7 +9,7 @@ const n1 = (v) => { const x = Math.round((Number(v) || 0) * 10) / 10; return x ?
 const suma = (ms, k) => ms.reduce((a, m) => a + (Number(m[k]) || 0), 0);
 
 export function historialNovHtml({ meses = [], historial = [] }, { compacto = false } = {}) {
-  if (!meses.length && !historial.length) return html`<p class="muted small">Sin novedades cargadas.</p>`;
+  if (!meses.length && !historial.length) return html`<p class="muted small vacio">Sin novedades cargadas.</p>`;
   const sanciones = historial.filter((h) => h.tipo === 'sancion').length;
   const bloques = [
     ['Meses con parte', meses.length, meses.length ? `${nombreMesMay(meses.at(-1).periodo)} a ${nombreMesMay(meses[0].periodo)}` : ''],

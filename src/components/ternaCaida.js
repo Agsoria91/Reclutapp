@@ -27,9 +27,9 @@ export function abrirSinTitular() {
         <small class="muted block">${quien ? `${quien} se dio de baja` : 'El titular se dio de baja'} el ${fmtDate(fecha)}${p.fecha_objetivo ? ` · mes objetivo ${fmtDate(p.fecha_objetivo).slice(3)}` : ''}</small></div>
         <button type="button" class="btn btn--ghost btn--sm" data-stc-ocultar="${clave}">Ocultar</button></header>
       ${disponibles.length || ocupados.length ? html`<ul class="stc-lista">${disponibles.map((c) => fila(c, p, true))}${ocupados.map((c) => fila(c, p, false))}</ul>`
-        : html`<p class="muted small">No hay candidatos en la terna.</p>`}
+        : html`<p class="muted small vacio">No hay candidatos en la terna.</p>`}
       <div class="form-actions"><span class="spacer"></span><button type="button" class="btn btn--sm" data-stc-buscar="${p.id}">Buscar otro candidato</button></div>
-    </section>`)}</div>` : html`<p class="muted">No hay sillas que hayan quedado sin titular.</p>`, { title: 'Sillas sin titular por baja', wide: true });
+    </section>`)}</div>` : html`<p class="muted vacio">No hay sillas que hayan quedado sin titular.</p>`, { title: 'Sillas sin titular por baja', wide: true });
   root.addEventListener('click', async (e) => {
     const s = e.target.closest('[data-stc-sentar]');
     if (s) {

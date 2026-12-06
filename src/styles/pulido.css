@@ -1,0 +1,45 @@
+/* Pulido visual (06/12/2026): encabezados de tabla livianos, título de paneles,
+   estados vacíos, tendencia en indicadores, indicadores compactos en celular y modo oscuro. */
+
+/* ---------- tablas: encabezado verde suave con línea verde ---------- */
+[data-estilo="iris"] .tbl th {
+  background: var(--ir-soft); color: var(--ir-osc); font: 700 12px var(--font-sans);
+  border-bottom: 2px solid var(--ir-pri);
+}
+[data-estilo="iris"][data-theme="dark"] .tbl th { background: #17302A; color: #A8E0C0; border-bottom-color: #2FA36B; }
+[data-estilo="iris"] .tbl--compact th { font-size: 11.5px; border-bottom-width: 1px; }
+
+/* ---------- título de los paneles laterales ---------- */
+[data-estilo="iris"] .drawer-head h2 { text-transform: none; font: 700 22px/1.15 var(--font-sans); letter-spacing: -.02em; }
+.drawer-sub { margin: 3px 0 0; font: 500 13px/1.35 var(--font-sans); color: var(--text-2); }
+
+/* ---------- estados vacíos ---------- */
+p.vacio {
+  margin: 4px 0; padding: 20px 14px; text-align: center; font-size: 13px; color: var(--text-2);
+  background: var(--ir-zebra, #F6F7F5); border: 1px dashed var(--ir-line, #DADADA); border-radius: 10px;
+}
+p.vacio.small { padding: 12px 10px; font-size: 12.5px; }
+
+/* ---------- tendencia en indicadores ---------- */
+.mk-delta { font-weight: 700; white-space: nowrap; }
+
+/* ---------- celular: indicadores en una fila deslizable (Parte diario) ---------- */
+@media (max-width: 700px) {
+  .mk-fila .mk-grid { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; background: none; box-shadow: none; border: 0; }
+  .mk-fila .mk { flex: 0 0 46%; scroll-snap-align: start; padding: 10px 12px; gap: 4px; border: 1px solid var(--ir-line); border-radius: 12px; }
+  .mk-fila .mk-ico { display: none; }
+  .mk-fila .mk-num, .mk-fila .mk--main .mk-num { font-size: 24px !important; }
+  .mk-fila .mk-lbl { font-size: 11.5px; }
+  .mk-fila .mk-sub { font-size: 11.5px; }
+}
+
+/* ---------- modo oscuro: novedades y avisos ---------- */
+[data-theme="dark"] .nv-cel.is-al { box-shadow: inset 0 0 0 2px #F07D62; }
+[data-theme="dark"] .nv-rojo { color: #F07D62; }
+[data-theme="dark"] .nv-k-0 { border-color: #33403A; color: #6E7A74; }
+[data-theme="dark"] .nv-calc div { background: #17302A; color: #A8E0C0; }
+[data-theme="dark"] .nv-code.is-on { background: #2FA36B; border-color: #2FA36B; color: #0E1412; }
+[data-theme="dark"] .nv-g thead th.is-finde { background: #1A231F; }
+[data-theme="dark"] .nv-imp-res, [data-theme="dark"] .nv-bloque { border-color: #33403A; }
+[data-theme="dark"] .nv-bloque b { color: #6FCB98; }
+[data-theme="dark"] p.vacio { background: #161E1B; border-color: #33403A; }

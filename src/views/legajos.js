@@ -59,7 +59,7 @@ export function render(el) {
   <div class="m-cuerpo">
   ${tab === 'graficos' ? html`
   <section class="grid-2">
-    <article class="card"><h2 class="card-title">Ingresos por mes</h2>${porMes.length ? bars(porMes, { color: 'green', limit: 12 }) : html`<p class="muted">Sin fechas.</p>`}</article>
+    <article class="card"><h2 class="card-title">Ingresos por mes</h2>${porMes.length ? bars(porMes, { color: 'green', limit: 12 }) : html`<p class="muted vacio">Sin fechas.</p>`}</article>
     <article class="card"><h2 class="card-title">Activos por área</h2>${bars(countBy(activos, (h) => h.yacimiento || '—'), { color: 'blue' })}</article>
   </section>
 ` : html`
