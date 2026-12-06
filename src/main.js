@@ -35,6 +35,8 @@ import { icono } from './components/iconos.js';
 import { abrirBuscador, initBuscador } from './components/buscador.js';
 import * as agenda from './views/agenda.js';
 import { initCumples } from './components/cumples.js';
+import { initOcupado } from './components/ocupado.js';
+import { initOrdenar } from './components/ordenar.js';
 import { initTarjetaFlotante } from './components/tarjetaFlotante.js';
 import './components/propuesta.js';
 import { campanaHtml, campanaLista, irA, marcarVistos } from './components/paraHoy.js';
@@ -42,6 +44,8 @@ import { pintarYacimientos } from './lib/coloresYac.js';
 import { initDetalleGrafico } from './components/detalleGrafico.js';
 import { initModerno } from './components/moderno.js';
 import { initAuditoria } from './components/auditoria.js';
+
+let tituloBase = document.title; // título de la pestaña sin el contador de pendientes
 
 const ROUTES = {
   mapa: { view: mapa, label: 'Mapa', full: true },
@@ -125,6 +129,8 @@ initFolds(app, () => current.name);
 initModerno(() => draw());
 initBuscador();
 initCumples();
+initOcupado();
+initOrdenar();
 initTarjetaFlotante();
 initDetalleGrafico();
 initAuditoria();
@@ -224,7 +230,8 @@ function route() {
   document.documentElement.classList.toggle('lateral-corto', conLateral && lateralCorto());
   const container = $('#view');
   current = { name, container, params };
-  document.title = `${r.label || ({ presentar: 'Mapa de posiciones', historial: 'Historial de silla', reunion: 'Modo reunión' }[name] || 'Ingreso')} · Reclutamiento EFiS`;
+  tituloBase = `${r.label || ({ presentar: 'Mapa de posiciones', historial: 'Historial de silla', reunion: 'Modo reunión' }[name] || 'Ingreso')} · Reclutamiento EFiS`;
+  ponerTitulo(); requestAnimationFrame(ponerTitulo);
   draw();
   document.documentElement.classList.remove('menu-abierto');
   $('#btn-menu')?.addEventListener('click', (e) => {
@@ -316,11 +323,17 @@ function alternarCampana(btn) {
 }
 document.addEventListener('click', (e) => { const pop = document.querySelector('.campana-pop'); if (pop && !e.target.closest('.campana-pop, #btn-campana')) { pop.remove(); $('#btn-campana')?.setAttribute('aria-expanded', 'false'); } });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelector('.campana-pop')?.remove(); });
+// título de la pestaña con la cantidad de pendientes de la campanita: "(7) Posiciones · Reclutamiento EFiS"
+function ponerTitulo() {
+  const n = Number(document.querySelector('#btn-campana .campana-n')?.textContent) || 0;
+  document.title = n ? `(${n}) ${tituloBase}` : tituloBase;
+}
 function refrescarCampana() {
   const b = $('#btn-campana'); if (!b) return;
   const nuevo = String(campanaHtml()); const tmp = document.createElement('div'); tmp.innerHTML = nuevo;
   const n = tmp.firstElementChild; if (!n) return;
-  b.title = n.title; b.innerHTML = n.innerHTML;
+  b.title = n.title; b.setAttribute('aria-label', n.title); b.innerHTML = n.innerHTML;
+  ponerTitulo();
 }
 // cambio de pantalla con un fundido corto (si el navegador lo soporta y no se pidió reducir movimiento)
 const conTransicion = (fn) => {

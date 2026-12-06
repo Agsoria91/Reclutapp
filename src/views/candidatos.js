@@ -338,9 +338,9 @@ function bind(el) {
       if (act === 'avisar') { openAvisoDrawer(e.target.closest('[data-cid]').dataset.cid); return; }
       if (act === 'plantillas') { openPlantillas(); return; }
       const tr = e.target.closest('tr[data-id]');
-      if (tr) openCandidate(tr.dataset.id);
+      if (tr) openCandidate(tr.dataset.id, { lista: listaDe(tr) });
     });
-    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('tr[data-id]')) openCandidate(e.target.dataset.id); });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('tr[data-id]')) openCandidate(e.target.dataset.id, { lista: listaDe(e.target) }); });
     el.addEventListener('change', (e) => {
       if (e.target.id === 'rep-filas') { repFilas = e.target.value; saveLocal('reclutapp.cand.repFilas', repFilas); render(el); }
       if (e.target.id === 'rep-cols') { repCols = e.target.value; saveLocal('reclutapp.cand.repCols', repCols); render(el); }
@@ -361,6 +361,12 @@ function bind(el) {
 const FECHAS_ETAPA = [['en_entrevista', 'entrevista', 'la fecha de entrevista'], ['validacion_rrll', 'validacion_rrll', 'la validación RRLL'],
   ['epo', 'examen_medico', 'el envío a examen'], ['aptitud_recibida', 'apto', 'la aptitud'], ['fecha_ingreso', 'proximo_ingreso', 'la fecha de ingreso']];
 
+// Ids de la tabla desde la que se abrió la ficha (en el orden en que se ven), para pasar al anterior / siguiente.
+export function listaDe(fila, attr = 'id') {
+  const t = fila?.closest('table, .tbl-wrap, section');
+  const ids = t ? [...t.querySelectorAll(`[data-${attr.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase())}]`)].map((r) => r.dataset[attr]) : [];
+  return [...new Set(ids.filter(Boolean))];
+}
 // Encabezado de la ficha: iniciales con el color del yacimiento, etapa, días en etapa, silla y puntaje.
 export function iniciales(nombre) {
   const t = String(nombre || '').trim();
@@ -371,7 +377,7 @@ export function iniciales(nombre) {
   return (ps[0][0] + (ps.length > 1 ? ps[ps.length - 1][0] : '')).toUpperCase();
 }
 const dmy = (iso) => iso.split('-').reverse().slice(0, 2).join('/');
-function cabeceraFicha(c) {
+function cabeceraFicha(c, nav) {
   const yac = c._silla?.yacimiento || c.area;
   const d = diasEnEtapa(c, todayISO());
   const pts = puntajeGrupo((state.evaluaciones || []).filter((e) => e.candidate_id === c.id));
@@ -383,6 +389,7 @@ function cabeceraFicha(c) {
       <div class="fh-chips"><span class="fh-chip fh-chip--etapa">${state.stageMap[c.stage]?.label || c.stage}</span>
         ${d?.agendado ? html`<span class="fh-chip">Turno ${dmy(d.agendado)}</span>` : d ? html`<span class="fh-chip fh-chip--${d.nivel}" title="Días en la etapa y plazo">${d.dias} ${d.dias === 1 ? 'día' : 'días'} · plazo ${d.plazo}</span>` : ''}
         ${silla ? html`<span class="fh-chip ${c._silla ? '' : 'fh-chip--vacia'}">${silla}</span>` : ''}</div></div>
+    ${nav ? html`<div class="fh-nav" role="group" aria-label="Pasar de candidato"><button type="button" class="icon-btn" data-nav="-1" aria-label="Candidato anterior" title="Anterior (←)" ${nav.i === 0 ? 'disabled' : ''}>‹</button><span>${nav.i + 1} de ${nav.n}</span><button type="button" class="icon-btn" data-nav="1" aria-label="Candidato siguiente" title="Siguiente (→)" ${nav.i === nav.n - 1 ? 'disabled' : ''}>›</button></div>` : ''}
     ${pts ? html`<div class="fh-pts fh-pts--${pts.tono}" title="${pts.varias ? `Promedio de ${pts.calificados} evaluaciones` : 'Puntaje de la evaluación'}"><b>${pts.pct} %</b><small>${pts.nivel}</small></div>` : ''}
   </div>`;
 }
@@ -395,11 +402,14 @@ function proximoPasoBar(c) {
 }
 
 // `volver`: si se abrió desde otra pantalla (p. ej. la silla), a dónde volver al terminar.
-export function openCandidate(id, { volver, pane } = {}) {
+export function openCandidate(id, { volver, pane, lista } = {}) {
   const c = id ? state.candidates.find((x) => x.id === id) : { stage: 'cv_recibido', cv_recibido: todayISO(), motivos_baja: [] };
   if (!c) return;
   const stageOpts = state.stages.filter((s) => s.code !== 'sin_candidato').map((s) => [s.code, s.label]);
   const u = (f) => [...new Set(state.candidates.map(f).filter(Boolean))].sort();
+  const iNav = id && lista?.length > 1 ? lista.indexOf(id) : -1;
+  const nav = iNav >= 0 ? { i: iNav, n: lista.length } : null;
+  const siguienteId = nav && iNav < lista.length - 1 ? lista[iNav + 1] : null;
 
   const root = openDrawer(html`
     ${volver ? html`<button type="button" class="btn btn--ghost btn--sm volver-silla" data-act="volver">← Volver a la silla</button>` : ''}
@@ -412,8 +422,6 @@ export function openCandidate(id, { volver, pane } = {}) {
     <form id="cand-form" class="ficha-form">
       <div class="ficha-pane" data-pane="proceso">
         ${c.id ? etapasLinea(c) : ''}
-        ${(() => { const d = c.id && diasEnEtapa(c, todayISO()); return d?.agendado ? html`<p class="etapa-dias">${state.stageMap[c.stage]?.label || c.stage} <span>· turno agendado para el ${d.agendado.split('-').reverse().join('/')}</span></p>`
-          : d ? html`<p class="etapa-dias etapa-dias--${d.nivel}">${d.dias} días en ${state.stageMap[c.stage]?.label || c.stage} <span>· desde ${d.desde.split('-').reverse().join('/')} · plazo ${d.plazo} días</span></p>` : ''; })()}
         ${c.id ? lineaTiempoHtml(c) : ''}
         ${c.id ? html`<div class="seat-box">
           <div><span class="muted">Silla</span>
@@ -465,10 +473,11 @@ export function openCandidate(id, { volver, pane } = {}) {
         ${c.id ? html`<button type="button" class="btn btn--danger-ghost" data-act="delete">Eliminar</button>` : ''}
         <span class="spacer"></span>
         <button type="button" class="btn btn--ghost" data-close>Cancelar</button>
+        ${siguienteId ? html`<button type="submit" class="btn btn--ghost" data-siguiente="${siguienteId}">Guardar y siguiente</button>` : ''}
         <button type="submit" class="btn btn--primary">Guardar</button>
       </div>
     </form>
-  `, { title: c.id ? c.nombre : 'Nuevo candidato', cabecera: c.id ? cabeceraFicha(c) : null, wide: true, modificado: c.id ? c : null });
+  `, { title: c.id ? c.nombre : 'Nuevo candidato', cabecera: c.id ? cabeceraFicha(c, nav) : null, wide: true, modificado: c.id ? c : null });
 
   const form = root.querySelector('#cand-form');
   const verPane = (k) => {
@@ -476,6 +485,22 @@ export function openCandidate(id, { volver, pane } = {}) {
     root.querySelectorAll('[data-pane-tab]').forEach((b) => { const on = b.dataset.paneTab === k; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); });
   };
   root.querySelector('.ficha-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-pane-tab]'); if (b) verPane(b.dataset.paneTab); });
+  // anterior / siguiente: botones del encabezado y flechas del teclado (fuera de los campos)
+  const paneActual = () => root.querySelector('.ficha-tab.is-on')?.dataset.paneTab;
+  const irA = async (paso) => {
+    const otro = nav && lista[iNav + paso];
+    if (!otro || !state.candidates.some((x) => x.id === otro)) return;
+    if (root.dataset.sucio && !(await confirmDialog('Hay cambios sin guardar. ¿Pasar a otro candidato igual?', { ok: 'Descartar cambios', cancel: 'Seguir editando', danger: true }))) return;
+    closeDrawer(); openCandidate(otro, { lista, pane: paneActual(), volver });
+  };
+  if (nav) {
+    root.querySelector('.fh-nav').addEventListener('click', (e) => { const b = e.target.closest('[data-nav]'); if (b) irA(Number(b.dataset.nav)); });
+    root.addEventListener('keydown', (e) => {
+      if (!['ArrowLeft', 'ArrowRight'].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey || document.querySelector('dialog[open]')) return;
+      if (e.target.closest('input, select, textarea, [contenteditable="true"], [role="tablist"]')) return;
+      e.preventDefault(); irA(e.key === 'ArrowRight' ? 1 : -1);
+    });
+  }
   root.querySelector('[data-ir-pane]')?.addEventListener('click', (e) => { verPane(e.currentTarget.dataset.irPane); root.querySelector('.ficha-tabs').scrollIntoView({ block: 'nearest' }); });
   bindEvaluacion(root, form);
   if (pane) verPane(pane);
@@ -581,6 +606,8 @@ export function openCandidate(id, { volver, pane } = {}) {
         await loadAll({ silent: true });
       });
     } else toast(ingreso && c._silla ? '¡Ingreso confirmado! Se creó el legajo.' : 'Candidato guardado', 'ok');
+    const siguiente = e.submitter?.dataset.siguiente;
+    const paneSig = paneActual();
     closeDrawer();
     await loadAll({ silent: true });
     if (ingreso) celebrate();
@@ -590,6 +617,7 @@ export function openCandidate(id, { volver, pane } = {}) {
     const cAct = state.candidates.find((x) => x.id === c.id);
     if (turnoNuevo && cAct && tipoTurno(cAct)) openAvisoDrawer(c.id, { tipo: tipoTurno(cAct), motivo: `Turno cargado para el ${String(data.epo).split('-').reverse().join('/')}${data.turno_hora ? ` a las ${data.turno_hora} h` : ''}. ¿Le avisás?` });
     else if (c.id && data.stage !== c.stage) avisarCambioDeEtapa(c.id, c.stage);
+    else if (siguiente && state.candidates.some((x) => x.id === siguiente)) openCandidate(siguiente, { lista, pane: paneSig, volver });
     else if (volver) volver();
   });
 

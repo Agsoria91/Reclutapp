@@ -1,8 +1,10 @@
 import { createClient } from '@supabase/supabase-js';
 import { SUPABASE_URL, SUPABASE_KEY } from '../config.js';
+import { fetchContado } from './ocupado.js';
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+  global: { fetch: fetchContado },
 });
 
 // Trae todas las filas paginando de a 1000 (límite por defecto de PostgREST).

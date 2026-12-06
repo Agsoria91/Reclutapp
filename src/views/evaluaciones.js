@@ -71,7 +71,7 @@ export function renderEvaluaciones(el, tab, tabs) {
 
   if (!el._evBound) {
     el._evBound = true;
-    const abrir = async (id) => (await import('./candidatos.js')).openCandidate(id, { pane: 'evaluacion' });
+    const abrir = async (id, fila) => { const m = await import('./candidatos.js'); m.openCandidate(id, { pane: 'evaluacion', lista: m.listaDe(fila, 'evCand') }); };
     el.addEventListener('click', (e) => {
       if (!el.querySelector('.tbl--ev, .ev-head')) return;
       const v = e.target.closest('[data-evvista]');
@@ -83,9 +83,9 @@ export function renderEvaluaciones(el, tab, tabs) {
       if (e.target.closest('.ev-sel')) return;
       if (e.target.closest('[data-ev-comparar]')) { import('../components/comparador.js').then((x) => x.abrirComparador([...seleccion])); return; }
       const r = e.target.closest('[data-ev-cand]');
-      if (r) abrir(r.dataset.evCand);
+      if (r) abrir(r.dataset.evCand, r);
     });
-    el.addEventListener('keydown', (e) => { const r = e.target.closest?.('[data-ev-cand]'); if (e.key === 'Enter' && r) abrir(r.dataset.evCand); });
+    el.addEventListener('keydown', (e) => { const r = e.target.closest?.('[data-ev-cand]'); if (e.key === 'Enter' && r) abrir(r.dataset.evCand, r); });
     el.addEventListener('input', (e) => {
       if (!e.target.matches('.ev-buscar')) return;
       buscar = e.target.value; const pos = e.target.selectionStart;

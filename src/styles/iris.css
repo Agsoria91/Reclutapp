@@ -1212,9 +1212,6 @@ fieldset.sensitive { border: 1px dotted var(--st-orange); }
 .dias--aviso { background: var(--ir-aviso-bg); color: #B45F00; }
 .dias--alerta { background: var(--ir-alerta-bg); color: var(--ir-bad); }
 [data-theme="dark"] .dias--aviso { color: #E8B45F; }
-.etapa-dias { margin: -4px 0 0; font: 600 13px var(--font-sans); color: var(--text); }
-.etapa-dias span { font-weight: 400; color: var(--text-2); }
-.etapa-dias--aviso { color: #B45F00; } .etapa-dias--alerta { color: var(--ir-bad); }
 /* línea de tiempo del proceso (ficha del candidato) */
 .lt { border: 1px solid var(--ir-line); border-radius: var(--r); background: var(--ir-card); padding: 14px 16px 10px; }
 .lt-pasos { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
@@ -1242,7 +1239,6 @@ fieldset.sensitive { border: 1px dotted var(--st-orange); }
   .lt-paso small { justify-self: end; }
   .lt-dias { position: static; transform: none; order: 4; }
 }
-[data-theme="dark"] .etapa-dias--aviso { color: #E8B45F; }
 
 /* para hoy */
 .para-hoy { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; background: var(--ir-card); border: 1px solid var(--ir-line); border-radius: var(--r); }

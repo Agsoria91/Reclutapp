@@ -102,7 +102,8 @@ export function campanaHtml() {
   if (!state.isStaff && !esSupervisor()) return '';
   const sup = esSupervisor() ? supervisor() : null;
   const n = sup ? sup.items.length + (sup.cumpleHoy.length + sup.cumpleManana.length ? 1 : 0) : items().length + (hayCumples() ? 1 : 0);
-  return html`<button type="button" class="icon-btn btn-campana" id="btn-campana" aria-haspopup="true" aria-expanded="false" title="${n ? `Para hoy: ${n} ${n === 1 ? 'aviso' : 'avisos'}` : 'Para hoy: nada pendiente'}">${icono('campana')}${n ? html`<b class="campana-n">${n}</b>` : ''}</button>`;
+  const tit = n ? `Para hoy: ${n} ${n === 1 ? 'aviso' : 'avisos'}` : 'Para hoy: nada pendiente';
+  return html`<button type="button" class="icon-btn btn-campana" id="btn-campana" aria-haspopup="true" aria-expanded="false" title="${tit}" aria-label="${tit}">${icono('campana')}${n ? html`<b class="campana-n">${n}</b>` : ''}</button>`;
 }
 export function campanaLista() {
   if (esSupervisor()) return campanaSupervisor();
