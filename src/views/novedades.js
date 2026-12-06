@@ -180,7 +180,7 @@ function vistaLiquidacion(el, pers) {
 }
 function detalleLiq(l) {
   const tabla = (items, tit, total, totTxt) => html`<table class="tbl tbl--compact"><thead><tr><th>Cód.</th><th>${tit}</th><th class="num">Cant.</th><th class="num">Importe</th></tr></thead><tbody>
-    ${items.map((x) => html`<tr><td>${x.cod}</td><td>${x.txt}</td><td class="num">${x.cant === '' ? '' : String(x.cant).replace('.', ',')}</td><td class="num">${$$(x.importe)}</td></tr>`)}<tr class="nv-tot"><td></td><td>${totTxt}</td><td></td><td class="num">${$$(total)}</td></tr></tbody></table>`;
+    ${items.map((x) => html`<tr><td>${x.cod}</td><td>${x.txt}</td><td class="num">${x.cant === '' ? '' : String(x.cant).replace('.', ',')}</td><td class="num">${$$(x.importe)}</td></tr>`)}<tr class="nv-tot" data-ord-fijo><td></td><td>${totTxt}</td><td></td><td class="num">${$$(total)}</td></tr></tbody></table>`;
   return html`<div class="nv-det-g">${tabla(l.items.filter((x) => !x.nr), 'Remunerativo', l.rem, 'Total remunerativo')}
     <div>${tabla(l.items.filter((x) => x.nr), 'No remunerativo', l.nr, 'Total no remunerativo')}
     <table class="tbl tbl--compact"><tbody><tr class="nv-tot"><td>Bruto</td><td class="num">${$$(l.bruto)}</td></tr><tr><td>Neto estimado</td><td class="num">${$$(l.neto)}</td></tr></tbody></table>

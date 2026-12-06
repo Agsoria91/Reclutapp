@@ -165,10 +165,10 @@ function bind(el) {
     if (act === 'ex-clear') { DIMS.forEach((d) => filters[d].clear()); grupo = 'todos'; saveLocal('reclutapp.ex.grupo', grupo); persist(); render(el); return; }
     if (act === 'ex-excel') { excel(); return; }
     const tr = e.target.closest('tr[data-id]');
-    if (tr) { const { openCandidate } = await import('./candidatos.js'); openCandidate(tr.dataset.id); }
+    if (tr) { const { openCandidate, listaDe } = await import('./candidatos.js'); openCandidate(tr.dataset.id, { lista: listaDe(tr) }); }
   });
   el.addEventListener('keydown', async (e) => {
-    if (e.key === 'Enter' && e.target.matches('tr[data-id]')) { const { openCandidate } = await import('./candidatos.js'); openCandidate(e.target.dataset.id); }
+    if (e.key === 'Enter' && e.target.matches('tr[data-id]')) { const { openCandidate, listaDe } = await import('./candidatos.js'); openCandidate(e.target.dataset.id, { lista: listaDe(e.target) }); }
   });
 }
 

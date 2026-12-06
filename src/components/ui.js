@@ -188,7 +188,7 @@ export function openDrawer(content, { title = '', sub = '', cabecera = null, wid
   const prevFocus = document.activeElement;
   // cambios sin guardar: se pregunta antes de cerrar a mano (X, Cancelar, Esc, fondo, deslizar)
   let sucio = false; let preguntando = false;
-  const marcar = (e) => { if (e.target.closest?.('form') && !e.target.closest('[data-no-sucio]') && e.target.type !== 'search') sucio = true; };
+  const marcar = (e) => { if (e.target.closest?.('form') && !e.target.closest('[data-no-sucio]') && e.target.type !== 'search') { sucio = true; root.dataset.sucio = '1'; } };
   root.addEventListener('input', marcar);
   root.addEventListener('change', marcar);
   const cerrarAMano = async () => {
@@ -207,7 +207,7 @@ export function openDrawer(content, { title = '', sub = '', cabecera = null, wid
   document.addEventListener('keydown', onKey);
   requestAnimationFrame(() => {
     root.classList.add('is-open');
-    (root.querySelector('input,select,textarea,button:not([data-close]):not([data-ir-pane])') || root.querySelector('button'))?.focus();
+    (root.querySelector('input,select,textarea,button:not([data-close]):not([data-ir-pane]):not([data-nav])') || root.querySelector('button'))?.focus();
   });
   // celular: se cierra deslizándolo hacia la derecha
   const panel = root.querySelector('.drawer');
@@ -452,7 +452,7 @@ export function pivotTable(p, { rowLabel = '', limit = 30 } = {}) {
     <tbody>${rows.map((r) => html`<tr><td><strong>${r}</strong></td>
       ${p.colKeys.map((c) => { const v = p.cell(r, c); return html`<td class="num ${v ? '' : 'muted'}" style="${raw(v ? `background:color-mix(in srgb, var(--st-blue) ${Math.round(8 + (v / p.max) * 30)}%, transparent)` : '')}">${v || '·'}</td>`; })}
       <td class="num"><b>${p.rowTotal(r)}</b></td><td class="num muted">${Math.round((p.rowTotal(r) / p.total) * 100)}%</td></tr>`)}
-      ${resto.length ? html`<tr><td class="muted">Otros (${resto.length})</td>${p.colKeys.map((c) => html`<td class="num muted">${resto.reduce((s, r) => s + p.cell(r, c), 0) || '·'}</td>`)}<td class="num">${resto.reduce((s, r) => s + p.rowTotal(r), 0)}</td><td></td></tr>` : ''}
+      ${resto.length ? html`<tr data-ord-fijo><td class="muted">Otros (${resto.length})</td>${p.colKeys.map((c) => html`<td class="num muted">${resto.reduce((s, r) => s + p.cell(r, c), 0) || '·'}</td>`)}<td class="num">${resto.reduce((s, r) => s + p.rowTotal(r), 0)}</td><td></td></tr>` : ''}
     </tbody>
     <tfoot><tr><td>Total</td>${p.colKeys.map((c) => html`<td class="num">${p.colTotal(c)}</td>`)}<td class="num">${p.total}</td><td class="num">100%</td></tr></tfoot>
   </table></div>`;
