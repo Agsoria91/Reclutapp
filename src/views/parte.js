@@ -50,10 +50,10 @@ export function render(el) {
     acciones: html`<label class="nv-sel"><span>Mes</span><select id="pt-mes">${meses.map((m) => html`<option value="${m}" ${m === periodo ? 'selected' : ''}>${nombreMesMay(m)}</option>`)}</select></label>
       ${cerrado ? '' : html`<button class="btn btn--primary" id="pt-enviar">Enviar ${q}.ª quincena a RRHH</button>`}` })}
     ${datos.estado == null ? html`<div class="nv-aviso">RRHH todavía no abrió ${nombreMesMay(periodo)}.</div>` : ''}
-    ${mKpis([{ icono: 'personas', label: 'Mi personal', valor: datos.personal.length, sub: `${cuads.length} ${cuads.length === 1 ? 'cuadrilla' : 'cuadrillas'}` },
+    <div class="mk-fila">${mKpis([{ icono: 'personas', label: 'Mi personal', valor: datos.personal.length, sub: `${cuads.length} ${cuads.length === 1 ? 'cuadrilla' : 'cuadrillas'}` },
       enMes ? { icono: 'reloj', label: 'Hoy cargado', valor: `${hoyCargados}/${datos.personal.length}`, barra: datos.personal.length ? hoyCargados / datos.personal.length * 100 : 0 } : null,
       { icono: 'revisar', label: 'Alertas', valor: alertas.length, sub: 'código y horario', tono: alertas.length ? 'alerta' : '' },
-    ].filter(Boolean))}
+    ].filter(Boolean))}</div>
     ${ingresantes.map((n) => html`<div class="nv-aviso"><span><b>${n.nombre}</b> · ${[n.puesto, n.yacimiento].filter(Boolean).join(' · ')} · ingresa el ${n.fecha_ingreso ? n.fecha_ingreso.split('-').reverse().slice(0, 2).join('/') : '—'}</span>
       ${cerrado ? '' : html`<button class="btn btn--sm btn--primary" data-asignar="${n.nomina_id}">Asignar cuadrilla y diagrama</button>`}</div>`)}
     ${mTabs('parte', [['hoy', 'Hoy'], ['mes', 'Mes']], tab)}

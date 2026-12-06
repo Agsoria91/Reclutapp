@@ -208,6 +208,14 @@ async function servidor() {
   p = await page({ staff: false, fac: true, mobile: true });
   await go(p, 'parte', 1500); await snap(p, '91-movil-facilitador-hoy');
   await p.context().close();
+  p = await page({ nov: true, theme: 'dark' });
+  await go(p, 'novedades', 1500); await snap(p, '92-oscuro-novedades');
+  await tab(p, 'grilla'); await p.click('[data-nv-dia]'); await p.waitForTimeout(600); await snap(p, '93-oscuro-novedades-dia'); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+  await go(p, 'candidatos'); await p.evaluate(async () => { const m = await import('/src/views/candidatos.js'); m.openCandidate('c-dup'); }); await p.waitForTimeout(700); await snap(p, '94-oscuro-ficha');
+  await p.context().close();
+  p = await page({ staff: false, fac: true, theme: 'dark' });
+  await go(p, 'parte', 1500); await snap(p, '95-oscuro-facilitador');
+  await p.context().close();
 
   p = await page({ mobile: true });
   await go(p, 'mapa', 5000); await snap(p, '23-movil-mapa');

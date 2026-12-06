@@ -142,6 +142,7 @@ export function render(el) {
     </div>`)}
   ${mKpis([
     { icono: 'posiciones', label: 'Sillas cubiertas', valor: k.cubiertas, id: 'pos-cub', barra: pct(k.cubiertas, k.total),
+      delta: { n: base.filter((p) => isCovered(p) && p.fecha_ingreso && p.fecha_ingreso >= today.slice(0, 8) + '01' && p.fecha_ingreso <= today).length, txt: 'este mes', titulo: 'Sillas cubiertas con ingreso en el mes en curso' },
       sub: html`<b>${pct(k.cubiertas, k.total)}%</b> de ${k.total} · ${cubInternos} por mov. interno` },
     { icono: 'reloj', label: 'Faltan cubrir', valor: k.pendientes, id: 'pos-pend', attrs: 'data-vista="pend"', sel: vista === 'pend', sub: html`<b>${k.enProceso}</b> en proceso · <b>${k.sinCandidato}</b> sin candidato` },
     { icono: 'candidatos', label: 'Sin candidato', valor: k.sinCandidato, id: 'pos-sin', attrs: 'data-vista="sin"', sel: vista === 'sin', tono: k.sinCandidato ? 'aviso' : '', sub: 'sillas a buscar' },
@@ -152,7 +153,7 @@ export function render(el) {
   ${tab === 'etapas' ? resumenEtapas(base) : ''}
   ${tab === 'meses' ? html`<section class="card">
     <h2 class="card-title">Faltan cubrir, por mes objetivo</h2>
-    ${pend.length ? pendingTable(pend, k.pendientes) : html`<p class="muted">No quedan posiciones pendientes con estos filtros.</p>`}
+    ${pend.length ? pendingTable(pend, k.pendientes) : html`<p class="muted vacio">No quedan posiciones pendientes con estos filtros.</p>`}
   </section>` : tab === 'etapas' ? '' : html`<section class="card groups-card">
     <header class="list-head">
       <h2 class="card-title">Sillas por área y sector <small class="muted">${rows.length}</small></h2>
@@ -586,7 +587,7 @@ function ternaBox(p) {
           ${!main && !out ? html`<button type="button" class="btn btn--ghost btn--sm" data-act="terna-main" data-cid="${c.id}">Hacer principal</button>` : ''}
           ${!main ? html`<button type="button" class="btn btn--danger-ghost btn--sm" data-act="terna-del" data-cid="${c.id}" aria-label="Quitar de la terna">Quitar</button>` : ''}
         </span></li>`;
-    })}</ul>` : html`<p class="muted small">Sin candidatos en la terna.</p>`}
+    })}</ul>` : html`<p class="muted small vacio">Sin candidatos en la terna.</p>`}
   </section>`;
 }
 

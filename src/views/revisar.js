@@ -27,7 +27,7 @@ const btnFicha = (id, t = 'Ficha') => html`<button type="button" class="btn btn-
 function seccion(k, titulo, n, cuerpo) {
   if (vista && vista !== k) return '';
   return html`<section class="card rv-sec"><h2 class="card-title">${titulo} <small class="muted">${n}</small></h2>
-    ${n ? cuerpo : html`<p class="muted">Sin observaciones.</p>`}</section>`;
+    ${n ? cuerpo : html`<p class="muted vacio">Sin observaciones.</p>`}</section>`;
 }
 
 export function render(el) {

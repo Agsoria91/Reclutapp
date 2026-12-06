@@ -226,7 +226,7 @@ function resumen(todos, hoy) {
         <span class="col-bar"><span class="col-fill" style="height:${prevSize('me|' + m)}%" data-h="${(n / maxM) * 100}" data-k="me|${m}"></span></span>
         <span class="col-lbl">${MESES[Number(m.slice(5, 7)) - 1].slice(0, 3)}</span></div>`)}</div>
 `
-      : html`<p class="muted">Todavía no hay entrevistas con fecha.</p>`}
+      : html`<p class="muted vacio">Todavía no hay entrevistas con fecha.</p>`}
     </article>
     <article class="card"><h2 class="card-title">Dónde están hoy</h2>
       ${torta([['En entrevista', cuenta('ent'), 'var(--ir-sky)'], ['Avanzan en el proceso', cuenta('avanza'), 'var(--ir-lime)'], ['Ingresaron', cuenta('ing'), 'var(--ir-pri)'], ['Fuera del proceso', cuenta('fuera'), 'var(--ir-gray)']], todos.length)}
@@ -236,19 +236,19 @@ function resumen(todos, hoy) {
     </article>
     <article class="card"><h2 class="card-title">Motivos de baja</h2>
       ${(() => { const bajas = todos.filter((x) => x.c.stage === 'cancelado'); const ms = contarMotivos(bajas);
-        return bajas.length ? bars(ms, { color: 'red', total: bajas.length, chart: 'me-mot' }) : html`<p class="muted">No hay candidatos dados de baja.</p>`; })()}
+        return bajas.length ? bars(ms, { color: 'red', total: bajas.length, chart: 'me-mot' }) : html`<p class="muted vacio">No hay candidatos dados de baja.</p>`; })()}
     </article>
     <article class="card"><h2 class="card-title">Resultado de mis evaluaciones</h2>
-      ${evs.length ? torta(NIVELES.map(([, l, t]) => [l, nivel(l), t === 'ok' ? 'var(--ir-pri)' : t === 'medio' ? '#D9A21B' : '#C9653A']), evs.length) : html`<p class="muted">Todavía no cargaste evaluaciones.</p>`}
+      ${evs.length ? torta(NIVELES.map(([, l, t]) => [l, nivel(l), t === 'ok' ? 'var(--ir-pri)' : t === 'medio' ? '#D9A21B' : '#C9653A']), evs.length) : html`<p class="muted vacio">Todavía no cargaste evaluaciones.</p>`}
     </article>
     <article class="card"><h2 class="card-title">Promedio por habilidad</h2>
-      ${evaluados.length ? bars(CRITERIOS.map(([k, l]) => [l, Math.round(promK(k) * 10) / 10]), { max: 5, color: 'green', fmt: (n) => `${String(n).replace('.', ',')} / 5`, chart: 'me-hab' }) : html`<p class="muted">Sin calificaciones todavía.</p>`}
+      ${evaluados.length ? bars(CRITERIOS.map(([k, l]) => [l, Math.round(promK(k) * 10) / 10]), { max: 5, color: 'green', fmt: (n) => `${String(n).replace('.', ',')} / 5`, chart: 'me-hab' }) : html`<p class="muted vacio">Sin calificaciones todavía.</p>`}
       <h2 class="card-title mt">Semáforo de mis entrevistas</h2>
       ${evs.some((x) => x.ev?.decision) ? bars([
         ['Avanza', rec((e) => e.decision === 'aprobado'), 'green'], ['En espera', rec((e) => e.decision === 'espera'), 'yellow'], ['No continúa', rec((e) => e.decision === 'rechazado'), 'red'],
         ['Pendientes de RRHH', rec((e) => e.revision === 'pendiente'), 'orange'], ['Confirmadas por RRHH', rec((e) => e.revision === 'confirmada'), 'navy'],
         ['No confirmadas', rec((e) => e.revision === 'desestimada'), 'sky'],
-      ], { chart: 'me-rec' }) : html`<p class="muted">Todavía no hiciste recomendaciones.</p>`}
+      ], { chart: 'me-rec' }) : html`<p class="muted vacio">Todavía no hiciste recomendaciones.</p>`}
     </article>
   </section>`;
 }

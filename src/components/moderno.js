@@ -53,7 +53,8 @@ function chispa(serie) {
   return raw(`<svg class="mk-chispa" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,${H} ${pts} ${W},${H}" class="mk-chispa-a"/><polyline points="${pts}" class="mk-chispa-l"/></svg>`);
 }
 
-// kpis: [{ icono, label, valor, sufijo, sub, tono: 'alerta'|'ok'|'aviso', serie, barra, act, attrs, sel, id }]
+// kpis: [{ icono, label, valor, sufijo, sub, tono: 'alerta'|'ok'|'aviso', serie, barra, act, attrs, sel, id,
+//          delta: { n, txt, inv (true si subir es malo), sufijo, titulo } }]
 export function mKpis(kpis) {
   return html`<section class="mk-grid mk-grid--${kpis.length}">${kpis.filter(Boolean).map((k, i) => {
     const click = k.act || k.attrs;
@@ -65,7 +66,7 @@ export function mKpis(kpis) {
       <div class="mk-top"><span class="mk-ico">${icono(k.icono || 'cobertura')}</span><span class="mk-lbl">${k.label}</span></div>
       <div class="mk-row">${num}${k.serie ? chispa(k.serie) : ''}</div>
       ${k.barra != null ? html`<span class="mk-barra"><span style="width:${Math.max(0, Math.min(100, k.barra))}%"></span></span>` : ''}
-      <span class="mk-sub">${k.sub || ''}${click ? html`<b class="mk-go">${k.sub ? ' · ' : ''}${k.sel ? 'mostrando ✓' : 'ver'}</b>` : ''}</span>
+      <span class="mk-sub">${k.delta?.n ? html`<b class="mk-delta ${(k.delta.n > 0) !== !!k.delta.inv ? 'is-up' : 'is-down'}" title="${k.delta.titulo || ''}">${k.delta.n > 0 ? '▲' : '▼'} ${fmt(Math.abs(k.delta.n))}${k.delta.sufijo || ''}</b> ${k.delta.txt || ''}${k.sub ? ' · ' : ''}` : ''}${k.sub || ''}${click ? html`<b class="mk-go">${k.sub ? ' · ' : ''}${k.sel ? 'mostrando ✓' : 'ver'}</b>` : ''}</span>
     </${raw(click ? 'button' : 'div')}>`;
   })}</section>`;
 }

@@ -170,7 +170,7 @@ export function render(el) {
       <h2 class="card-title">Origen de candidatos</h2>
       ${bars(counts(rOrigen, 'procedencia'), { color: 'green', total: rOrigen.length, dim: 'procedencia', selected: filters.procedencia, chart: 'c-orig' })}
       <h2 class="card-title mt">Motivos de baja</h2>
-      ${motivos.length ? bars(motivos, { color: 'red', total: rMotivo.length, dim: 'motivo', selected: filters.motivo, chart: 'c-mot' }) : html`<p class="muted">Sin bajas con motivo en esta selección.</p>`}
+      ${motivos.length ? bars(motivos, { color: 'red', total: rMotivo.length, dim: 'motivo', selected: filters.motivo, chart: 'c-mot' }) : html`<p class="muted vacio">Sin bajas con motivo en esta selección.</p>`}
     </article>
     <article class="card">
       <h2 class="card-title">Localidades</h2>
@@ -433,7 +433,7 @@ export function openCandidate(id, { volver, pane } = {}) {
         <button type="submit" class="btn btn--primary">Guardar</button>
       </div>
     </form>
-  `, { title: c.id ? c.nombre : 'Nuevo candidato', wide: true, modificado: c.id ? c : null });
+  `, { title: c.id ? c.nombre : 'Nuevo candidato', sub: c.id ? [c.posicion, c.servicio, c.area].filter(Boolean).join(' · ') : '', wide: true, modificado: c.id ? c : null });
 
   const form = root.querySelector('#cand-form');
   const verPane = (k) => {

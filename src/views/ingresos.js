@@ -40,7 +40,7 @@ export function render(el) {
     { icono: 'posiciones', label: 'Sin silla asignada', valor: sinSilla.length, id: 'pi-sin', attrs: 'data-ivista="sin"', sel: vista === 'sin', tono: sinSilla.length ? 'alerta' : '', sub: 'en próximo ingreso' },
   ])}
   ${vista === 'sin' ? '' : visibles.length ? html`<section class="ing-grid">${visibles.map(({ p, c, prog }) => card(p, c, prog))}</section>`
-    : vista ? html`<p class="muted">No hay personas en esta vista.</p>` : mascot('empty', { title: 'Nadie en Próximo ingreso', text: 'Cuando una silla pase a "Próximo ingreso" va a aparecer acá.' })}
+    : vista ? html`<p class="muted vacio">No hay personas en esta vista.</p>` : mascot('empty', { title: 'Nadie en Próximo ingreso', text: 'Cuando una silla pase a "Próximo ingreso" va a aparecer acá.' })}
   ${sinSilla.length ? html`<section class="card"><h2 class="card-title">En Próximo ingreso sin silla</h2>
     <ul class="user-list">${sinSilla.map((c) => html`<li><span><strong>${c.nombre}</strong> <small class="muted">${[c.area, c.servicio, c.posicion].filter(Boolean).join(' · ')}</small></span>
       <button class="btn btn--sm btn--primary" data-act="seat" data-cid="${c.id}">Sentar en una silla</button></li>`)}</ul></section>` : ''}

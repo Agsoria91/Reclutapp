@@ -206,7 +206,7 @@ function openPersona(id) {
         <button type="submit" class="btn btn--primary">Guardar</button>
       </div>
     </form>
-    ${n.id ? html`<section class="nv-nom" id="nom-nov"><h3 class="nv-sub">Historial de novedades</h3><div class="muted small">Cargando…</div></section>` : ''}`, { title: n.id ? n.nombre : 'Alta en nómina', wide: true, modificado: n.id ? n : null });
+    ${n.id ? html`<section class="nv-nom" id="nom-nov"><h3 class="nv-sub">Historial de novedades</h3><div class="muted small">Cargando…</div></section>` : ''}`, { title: n.id ? n.nombre : 'Alta en nómina', sub: n.id ? [n.puesto || n.funcion, n.sector, n.yacimiento].filter(Boolean).join(' · ') : '', wide: true, modificado: n.id ? n : null });
   if (n.id) {
     Promise.all([import('../lib/novedadesDatos.js'), import('../components/historialNov.js')]).then(async ([d, h]) => {
       const box = root.querySelector('#nom-nov div'); if (!box) return;
@@ -514,7 +514,7 @@ function vistaModerna({ base, rows, shown, recientes, pfProx }) {
     <div class="mk mk--main">
       <div class="mk-top"><span class="mk-ico">${icono('personas')}</span><span class="mk-lbl">${titulo}</span></div>
       <div class="mk-row">${num(base.length, 'tot')}${chispa(serie)}</div>
-      <span class="mk-sub">${delta != null ? html`<b class="${delta >= 0 ? 'is-up' : 'is-down'}">${delta >= 0 ? '▲' : '▼'} ${Math.abs(delta)}</b> vs mes anterior` : ''}</span>
+      <span class="mk-sub">${delta != null ? (delta ? html`<b class="mk-delta ${delta > 0 ? 'is-up' : 'is-down'}">${delta > 0 ? '▲' : '▼'} ${Math.abs(delta)}</b> vs mes anterior` : 'igual que el mes anterior') : ''}</span>
     </div>
     <div class="mk">
       <div class="mk-top"><span class="mk-ico">${icono('cobertura')}</span><span class="mk-lbl">Cobertura de la dotación</span></div>
