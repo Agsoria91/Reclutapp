@@ -14,6 +14,7 @@ import { mascot } from '../components/mascot.js';
 import { mHead, mBarra, mChips, mPanel, mKpis, mTabs, subTab } from '../components/moderno.js';
 import { openAssignFromPosition } from './asignar.js';
 import { paraHoy, irA } from '../components/paraHoy.js';
+import { resumenDiaRRHH } from '../components/resumenDia.js';
 import { convenioFields, bindConvenio, convenioLabel } from '../components/ingreso.js';
 
 const DIMS = ['area', 'sector', 'stage', 'cobertura', 'procedencia', 'mes'];
@@ -123,6 +124,7 @@ export function render(el) {
     ${desdeMapa ? html`<button class="btn btn--ghost" data-act="volver-mapa">← Volver al mapa</button>` : ''}
     ${staff ? html`<button class="btn btn--ghost" data-act="new">+ Nueva silla</button>` : ''}
     <a class="btn btn--primary" href="#/reunion${linkReunion()}">Modo reunión</a>` })}
+  ${desdeMapa ? '' : resumenDiaRRHH()}
   ${paraHoy()}
   ${staff ? avisoPosSap() : ''}
   ${mBarra({ seccion: 'posiciones', buscar: { id: 'pos-search', placeholder: 'Buscar puesto, persona o POS SAP', valor: search },

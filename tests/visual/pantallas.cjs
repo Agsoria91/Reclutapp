@@ -216,6 +216,10 @@ async function servidor() {
   p = await page({ staff: false, fac: true, theme: 'dark' });
   await go(p, 'parte', 1500); await snap(p, '95-oscuro-facilitador');
   await p.context().close();
+  p = await page({ mobile: true });
+  await go(p, 'posiciones', 1200); await snap(p, '96-movil-resumen-dia');
+  await p.evaluate(async () => { const m = await import('/src/views/candidatos.js'); m.openCandidate('c-dup'); }); await p.waitForTimeout(700); await snap(p, '97-movil-ficha');
+  await p.context().close();
 
   p = await page({ mobile: true });
   await go(p, 'mapa', 5000); await snap(p, '23-movil-mapa');

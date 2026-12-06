@@ -8,6 +8,7 @@ import { sb } from '../lib/supabase.js';
 import { fmtDate, norm, todayISO } from '../lib/format.js';
 import { openDrawer, closeDrawer, toast, confirmDialog, stagePill, animateIn, saveLocal, bars, prevSize, opcionesDe } from '../components/ui.js';
 import { mHead, mKpis, mTabs, subTab } from '../components/moderno.js';
+import { resumenDiaSupervisor } from '../components/resumenDia.js';
 import { mascot } from '../components/mascot.js';
 import { puntaje, armarEvaluacion, tieneEvaluacion, avanceProceso, CRITERIOS, NIVELES, diasEnEspera, esperaVencida, ESPERA_DIAS } from '../lib/evaluacion.js';
 import { feriado } from '../data/feriados.js';
@@ -66,6 +67,7 @@ export function render(el) {
 
   el.innerHTML = String(html`
   ${mHead({ titulo: 'Mis entrevistas', sub: sub || ' ', acciones: html`<button type="button" class="btn btn--sm btn--excel" data-me-reporte>Descargar reporte</button>` })}
+  ${resumenDiaSupervisor()}
   ${mKpis([
     { icono: 'entrevistas', label: 'Por entrevistar', valor: pend.length, id: 'me-pend', attrs: 'data-mevista="pend"', sel: tab === 'listado' && vista === 'pend', sub: 'sin evaluación' },
     { icono: 'candidatos', label: 'Historial', valor: hist.length, id: 'me-hist', attrs: 'data-mevista="hist"', sel: tab === 'listado' && vista === 'hist', sub: `${hist.filter((x) => x.hecha).length} con mi devolución` },

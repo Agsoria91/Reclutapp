@@ -1,7 +1,8 @@
 import { MOTIVOS } from '../lib/motivos.js';
 import { lineaDeTiempo } from '../lib/lineaTiempo.js';
 import { evaluacionPane, leerEvaluacion, bindEvaluacion, guardarEvaluacion } from '../components/evaluacion.js';
-import { armarEvaluacion, SUBSECTORES } from '../lib/evaluacion.js';
+import { armarEvaluacion, SUBSECTORES, puntajeGrupo } from '../lib/evaluacion.js';
+import { colorYac } from '../lib/coloresYac.js';
 import { html, raw, $ } from '../lib/html.js';
 import { state, loadAll, stageOrder, set } from '../lib/store.js';
 import { sb } from '../lib/supabase.js';
@@ -360,6 +361,39 @@ function bind(el) {
 const FECHAS_ETAPA = [['en_entrevista', 'entrevista', 'la fecha de entrevista'], ['validacion_rrll', 'validacion_rrll', 'la validación RRLL'],
   ['epo', 'examen_medico', 'el envío a examen'], ['aptitud_recibida', 'apto', 'la aptitud'], ['fecha_ingreso', 'proximo_ingreso', 'la fecha de ingreso']];
 
+// Encabezado de la ficha: iniciales con el color del yacimiento, etapa, días en etapa, silla y puntaje.
+export function iniciales(nombre) {
+  const t = String(nombre || '').trim();
+  if (!t) return '?';
+  const [ap, no] = t.split(',').map((x) => x.trim());
+  if (no) return (ap[0] + no[0]).toUpperCase();
+  const ps = t.split(/\s+/);
+  return (ps[0][0] + (ps.length > 1 ? ps[ps.length - 1][0] : '')).toUpperCase();
+}
+const dmy = (iso) => iso.split('-').reverse().slice(0, 2).join('/');
+function cabeceraFicha(c) {
+  const yac = c._silla?.yacimiento || c.area;
+  const d = diasEnEtapa(c, todayISO());
+  const pts = puntajeGrupo((state.evaluaciones || []).filter((e) => e.candidate_id === c.id));
+  const sub = [c.posicion, c.servicio, c.area].filter(Boolean).join(' · ');
+  const silla = c._silla ? (c._silla.pos_sap ? `Silla · POS ${c._silla.pos_sap}` : 'Con silla') : c.stage !== 'cancelado' ? 'Sin silla' : '';
+  return html`<div class="fh">
+    <span class="fh-ava" style="background:${colorYac(yac) || 'var(--ir-pri)'}" aria-hidden="true">${iniciales(c.nombre)}</span>
+    <div class="fh-txt"><h2>${c.nombre}</h2>${sub ? html`<p class="drawer-sub">${sub}</p>` : ''}
+      <div class="fh-chips"><span class="fh-chip fh-chip--etapa">${state.stageMap[c.stage]?.label || c.stage}</span>
+        ${d?.agendado ? html`<span class="fh-chip">Turno ${dmy(d.agendado)}</span>` : d ? html`<span class="fh-chip fh-chip--${d.nivel}" title="Días en la etapa y plazo">${d.dias} ${d.dias === 1 ? 'día' : 'días'} · plazo ${d.plazo}</span>` : ''}
+        ${silla ? html`<span class="fh-chip ${c._silla ? '' : 'fh-chip--vacia'}">${silla}</span>` : ''}</div></div>
+    ${pts ? html`<div class="fh-pts fh-pts--${pts.tono}" title="${pts.varias ? `Promedio de ${pts.calificados} evaluaciones` : 'Puntaje de la evaluación'}"><b>${pts.pct} %</b><small>${pts.nivel}</small></div>` : ''}
+  </div>`;
+}
+const PASO_PANE = { entrevista: ['evaluacion', 'Evaluación'], examen_medico: ['medico', 'Examen médico'] };
+function proximoPasoBar(c) {
+  const paso = proximoPaso(c);
+  if (!paso) return '';
+  const ir = PASO_PANE[c.stage];
+  return html`<div class="fh-prox"><span class="fh-prox-l">Próximo paso</span><span class="fh-prox-t">${paso}</span>${ir ? html`<button type="button" class="btn btn--sm btn--primary" data-ir-pane="${ir[0]}">Ir a ${ir[1]}</button>` : ''}</div>`;
+}
+
 // `volver`: si se abrió desde otra pantalla (p. ej. la silla), a dónde volver al terminar.
 export function openCandidate(id, { volver, pane } = {}) {
   const c = id ? state.candidates.find((x) => x.id === id) : { stage: 'cv_recibido', cv_recibido: todayISO(), motivos_baja: [] };
@@ -369,6 +403,7 @@ export function openCandidate(id, { volver, pane } = {}) {
 
   const root = openDrawer(html`
     ${volver ? html`<button type="button" class="btn btn--ghost btn--sm volver-silla" data-act="volver">← Volver a la silla</button>` : ''}
+    ${c.id ? proximoPasoBar(c) : ''}
     ${c.id ? avisoBar(c) : ''}
     <nav class="ficha-tabs" role="tablist" aria-label="Secciones de la ficha">
       ${[['proceso', 'Proceso y silla'], ['evaluacion', 'Evaluación'], ['medico', 'Examen médico'], ['datos', 'Datos y CV']].map(([k, t], i) => html`<button type="button" role="tab" class="ficha-tab ${i === 0 ? 'is-on' : ''}" data-pane-tab="${k}" aria-selected="${i === 0}">${t}</button>`)}
@@ -433,7 +468,7 @@ export function openCandidate(id, { volver, pane } = {}) {
         <button type="submit" class="btn btn--primary">Guardar</button>
       </div>
     </form>
-  `, { title: c.id ? c.nombre : 'Nuevo candidato', sub: c.id ? [c.posicion, c.servicio, c.area].filter(Boolean).join(' · ') : '', wide: true, modificado: c.id ? c : null });
+  `, { title: c.id ? c.nombre : 'Nuevo candidato', cabecera: c.id ? cabeceraFicha(c) : null, wide: true, modificado: c.id ? c : null });
 
   const form = root.querySelector('#cand-form');
   const verPane = (k) => {
@@ -441,6 +476,7 @@ export function openCandidate(id, { volver, pane } = {}) {
     root.querySelectorAll('[data-pane-tab]').forEach((b) => { const on = b.dataset.paneTab === k; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); });
   };
   root.querySelector('.ficha-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-pane-tab]'); if (b) verPane(b.dataset.paneTab); });
+  root.querySelector('[data-ir-pane]')?.addEventListener('click', (e) => { verPane(e.currentTarget.dataset.irPane); root.querySelector('.ficha-tabs').scrollIntoView({ block: 'nearest' }); });
   bindEvaluacion(root, form);
   if (pane) verPane(pane);
   // un dato inválido en otra pestaña: mostrar esa pestaña para poder corregirlo
