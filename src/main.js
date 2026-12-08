@@ -27,6 +27,8 @@ import * as dashboardpj from './views/dashboardpj.js';
 import * as examenes from './views/examenes.js';
 import * as reunion from './views/reunion.js';
 import * as novedades from './views/novedades.js';
+import * as postular from './views/postular.js';
+import * as postulaciones from './views/postulaciones.js';
 import * as parte from './views/parte.js';
 import { descargarRespaldo, diasDesdeRespaldo } from './lib/respaldo.js';
 import { descargarExcel } from './lib/reporteExcel.js';
@@ -51,6 +53,8 @@ const ROUTES = {
   mapa: { view: mapa, label: 'Mapa', full: true },
   posiciones: { view: posiciones, label: 'Posiciones' },
   candidatos: { view: candidatos, label: 'Candidatos' },
+  postulaciones: { view: postulaciones, label: 'Postulaciones', staff: true },
+  postular: { view: postular, bare: true, publico: true },
   misentrevistas: { view: misEntrevistas, label: 'Mis entrevistas', entrev: true },
   missillas: { view: misSillas, label: 'Mis sillas', entrev: true },
   miagenda: { view: miAgenda, label: 'Mi agenda', entrev: true },
@@ -115,7 +119,7 @@ const ICON = {
 const app = $('#app');
 // Secciones agrupadas en la barra lateral
 const GRUPOS = [
-  ['Cobertura', ['posiciones', 'mapa', 'candidatos']],
+  ['Cobertura', ['posiciones', 'mapa', 'candidatos', 'postulaciones']],
   ['Proceso', ['misentrevistas', 'missillas', 'miagenda', 'agenda', 'entrevistas', 'examenes', 'ingresos']],
   ['Dotación', ['nomina', 'legajos', 'dashboardpj']],
   ['Novedades', ['parte', 'novedades']],
@@ -123,7 +127,7 @@ const GRUPOS = [
 ];
 const lateralCorto = () => loadLocal('reclutapp.lateral.corto', false) === true;
 // Iniciales de cada sección (navegación lateral del estilo IRIS)
-const INICIALES = { parte: 'PD', novedades: 'NV', mapa: 'MA', posiciones: 'PO', candidatos: 'CA', misentrevistas: 'ME', missillas: 'MS', miagenda: 'AG', entrevistas: 'EN', dashboardpj: 'PJ', examenes: 'EX', ingresos: 'IN', legajos: 'LE', nomina: 'NO', importar: 'IM', revisar: 'RD', usuarios: 'US' };
+const INICIALES = { postulaciones: 'PW', parte: 'PD', novedades: 'NV', mapa: 'MA', posiciones: 'PO', candidatos: 'CA', misentrevistas: 'ME', missillas: 'MS', miagenda: 'AG', entrevistas: 'EN', dashboardpj: 'PJ', examenes: 'EX', ingresos: 'IN', legajos: 'LE', nomina: 'NO', importar: 'IM', revisar: 'RD', usuarios: 'US' };
 let current = { name: null, container: null };
 initFolds(app, () => current.name);
 initModerno(() => draw());
@@ -149,7 +153,7 @@ new MutationObserver(() => { if (!rotPend) { rotPend = true; queueMicrotask(() =
 const INFERIOR = ['posiciones', 'candidatos', 'entrevistas', 'nomina', 'mapa'];
 
 // Quién puede entrar a cada sección
-const permitida = (r) => (r.fac ? state.isFacilitador : r.entrev ? state.isEntrevistador : state.canRead && (!r.staff || state.isStaff));
+const permitida = (r) => (r.publico ? true : r.fac ? state.isFacilitador : r.entrev ? state.isEntrevistador : state.canRead && (!r.staff || state.isStaff));
 const rolTxt = () => (state.isStaff ? (state.isLiquidador ? 'RRHH · Liquidador' : 'RRHH') : state.canRead ? 'Lectura' : state.isEntrevistador ? 'Entrevistador' : state.isFacilitador ? 'Facilitador' : 'Sin permisos');
 const inicio = () => (state.canRead ? '#/posiciones' : state.isEntrevistador ? '#/misentrevistas' : state.isFacilitador ? '#/parte' : '#/login');
 const habilitado = () => state.canRead || state.isEntrevistador || state.isFacilitador;
@@ -240,7 +244,7 @@ function route() {
   const container = $('#view');
   current = { name, container, params };
   registrarUso(name);
-  tituloBase = `${r.label || ({ presentar: 'Mapa de posiciones', historial: 'Historial de silla', reunion: 'Modo reunión' }[name] || 'Ingreso')} · Reclutamiento EFiS`;
+  tituloBase = `${r.label || ({ presentar: 'Mapa de posiciones', historial: 'Historial de silla', reunion: 'Modo reunión', postular: 'Postulate' }[name] || 'Ingreso')} · Reclutamiento EFiS`;
   ponerTitulo(); requestAnimationFrame(ponerTitulo);
   draw();
   document.documentElement.classList.remove('menu-abierto');

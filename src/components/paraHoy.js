@@ -13,6 +13,7 @@ import { esperaVencida, ESPERA_DIAS } from '../lib/evaluacion.js';
 import { avisosSupervisor } from '../lib/avisosSupervisor.js';
 import { sinTitular } from './ternaCaida.js';
 import { loadLocal, saveLocal } from './ui.js';
+import { ESPACIO_TOTAL, ESPACIO_AVISO } from '../lib/postulacion.js';
 
 // Supervisor (rol entrevistador): avisos propios. "Nuevas" y "revisadas" se dan por vistas al abrir la campanita.
 const esSupervisor = () => state.isEntrevistador && !state.canRead;
@@ -38,6 +39,8 @@ export function items() {
     .filter((p) => { const c = byId.get(p.candidate_id); return !c || preingresoProgress(c).missing.length; });
   const mes = monthKey(hoy);
   return [
+    ['espacio', (state.resumenPost?.bytes || 0) >= ESPACIO_TOTAL * ESPACIO_AVISO ? Math.round((state.resumenPost.bytes / ESPACIO_TOTAL) * 100) : 0, (n) => `Archivos: ${n} % del espacio usado`, 'alerta'],
+    ['postulaciones', state.resumenPost?.nuevas || 0, (n) => `${n} ${n === 1 ? 'postulación web nueva' : 'postulaciones web nuevas'}`, 'aviso'],
     ['sintitular', sinTitular().length, (n) => `${n} ${n === 1 ? 'silla quedó' : 'sillas quedaron'} sin titular por baja`, 'alerta'],
     ['entrevistas', (state.evaluaciones || []).filter((ev) => ev.revision === 'pendiente').length, (n) => `${n} ${n === 1 ? 'resultado de entrevista' : 'resultados de entrevista'} para revisar`, 'alerta'],
     ['espera', (state.evaluaciones || []).filter((ev) => ev.rol === 'entrevistador' && esperaVencida(ev, hoy) && ['cv_recibido', 'entrevista'].includes(byId.get(ev.candidate_id)?.stage)).length, (n) => `${n} ${n === 1 ? 'candidato' : 'candidatos'} en espera hace más de ${ESPERA_DIAS} días`, 'alerta'],
@@ -70,6 +73,7 @@ export async function irA(k) {
     if (location.hash.startsWith('#/' + destino[0])) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#/' + destino[0];
     return;
   }
+  if (k === 'postulaciones' || k === 'espacio') { location.hash = '#/postulaciones'; return; }
   if (k === 'entrevistas' || k === 'referidos' || k === 'espera') {
     (await import('./ui.js')).saveLocal('reclutapp.tab.entrevistas', 'control');
     if (location.hash.startsWith('#/entrevistas')) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#/entrevistas';

@@ -24,6 +24,23 @@ async function servidor() {
   srv.kill(); throw new Error('No levantó el servidor de desarrollo');
 }
 
+// Postulaciones web (datos ficticios)
+const hace = (d) => new Date(Date.now() - d * 864e5).toISOString();
+const BUSQ = [
+  { id: 'b1', puesto: 'Operador de producción', yacimiento: 'FDP', diagrama: '7x7', area: 'Operaciones y producción', especialidad: null, exp_min: '2a5', licencia: 'particular', publicada: true, creada: hace(20) },
+  { id: 'b2', puesto: 'Mecánico de mantenimiento', yacimiento: 'LT2E', diagrama: '2x1', area: 'Mantenimiento', especialidad: 'Mecánico', exp_min: 'lt2', licencia: 'no', publicada: true, creada: hace(12) },
+  { id: 'b3', puesto: 'Pañolero', yacimiento: 'CDA', diagrama: 'LaV', area: 'Almacén y logística', especialidad: null, exp_min: 'sin', licencia: 'no', publicada: false, creada: hace(40) },
+];
+const pst = (id, nro, b, nombre, dni, extra) => ({ id, nro, busqueda_id: b, area_interes: null, nombre, dni, nacimiento: '1994-05-10', telefono: '2990000000', mail: 'demo@ejemplo.com', localidad: 'Añelo', residencia: 'mas2', estudios: 'sec_completo', experiencia: '2a5', ultima_empresa: 'Empresa Demo', licencia: 'particular', diagramas: ['7x7'], cv_path: id + '.pdf', estado: 'nueva', candidate_id: null, creada: hace(1), actualizada: hace(1), revisada: null, ...extra });
+const POST = [
+  pst('w1', 'P-2612-0001', 'b1', 'Demo Ejemplo Uno', '30111222', {}),
+  pst('w2', 'P-2612-0002', 'b1', 'Demo Ejemplo Dos', '30222333', { residencia: 'menos1', licencia: 'no', creada: hace(2) }),
+  pst('w3', 'P-2612-0003', 'b2', 'Demo Ejemplo Tres', '30333444', { experiencia: 'sin', diagramas: ['LaV'], residencia: 'no_vive', localidad: 'Cipolletti', cv_path: null, creada: hace(3) }),
+  pst('w4', 'P-2612-0004', 'b2', 'Demo Ejemplo Cuatro', '30444555', { experiencia: 'gt5', diagramas: ['2x1', '7x7'], creada: hace(4) }),
+  pst('w5', 'P-2612-0005', null, 'Demo Ejemplo Cinco', '30555666', { area_interes: 'Mantenimiento', estado: 'banco', creada: hace(9) }),
+  pst('w6', 'P-2612-0006', 'b1', 'Demo Ejemplo Seis', '30666777', { estado: 'candidato', revisada: hace(5), creada: hace(15) }),
+];
+
 (async () => {
   fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
   const srv = await servidor();
@@ -35,7 +52,7 @@ async function servidor() {
       const u = r.request().url();
       const nv = nov || fac ? [[/rest\/v1\/nov_periodos/, NOV.periodos], [/rest\/v1\/nov_personal/, NOV.personal], [/rest\/v1\/nov_dias/, NOV.dias], [/rest\/v1\/nov_historial/, NOV.historial],
         [/rest\/v1\/nov_resumen/, NOV.resumen], [/rest\/v1\/nov_envios/, NOV.envios], [/rest\/v1\/liq_parametros/, NOV.params], [/rest\/v1\/facilitadores/, NOV.facilitadores], [/rpc\/mi_parte/, NOV.miParte], [/rpc\/mis_ingresantes/, NOV.ingresantes]].find(([re]) => re.test(u)) : null;
-      const body = nv ? JSON.stringify(nv[1]) : /nombre_de_usuario/.test(u) ? '"RRHH Demo"' : /vacantes_pj\?/.test(u) ? JSON.stringify(VAC) : /vacantes_pj_importaciones/.test(u) ? JSON.stringify([{ importado_at: '2026-11-24T10:00:00Z', archivo: 'Status_Vacantes_demo.csv', filas: VAC.length }]) : '[]';
+      const body = nv ? JSON.stringify(nv[1]) : /rpc\/busquedas_publicadas/.test(u) ? JSON.stringify(BUSQ.filter((x) => x.publicada)) : /rest\/v1\/postulaciones/.test(u) ? JSON.stringify(POST) : /rest\/v1\/busquedas/.test(u) ? JSON.stringify(BUSQ) : /rpc\/resumen_postulaciones/.test(u) ? JSON.stringify({ nuevas: 4, bytes: 3.2e8 }) : /nombre_de_usuario/.test(u) ? '"RRHH Demo"' : /vacantes_pj\?/.test(u) ? JSON.stringify(VAC) : /vacantes_pj_importaciones/.test(u) ? JSON.stringify([{ importado_at: '2026-11-24T10:00:00Z', archivo: 'Status_Vacantes_demo.csv', filas: VAC.length }]) : '[]';
       r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '0-999/*' }, body });
     });
     const p = await ctx.newPage();
@@ -236,6 +253,18 @@ async function servidor() {
   p = await page({ mobile: true });
   await go(p, 'posiciones', 1200); await snap(p, '96-movil-resumen-dia');
   await p.evaluate(async () => { const m = await import('/src/views/candidatos.js'); m.openCandidate('c-dup'); }); await p.waitForTimeout(700); await snap(p, '97-movil-ficha');
+  await p.context().close();
+
+  // formulario de postulación (público, celular) y bandeja de RRHH
+  p = await page({ mobile: true, staff: false });
+  await go(p, 'postular', 1500); await snap(p, '101-movil-postular-paso1');
+  await p.click('input[name="busqueda_id"] >> nth=0', { force: true }); await p.waitForTimeout(300);
+  await p.click('input[name="estudios"][value="sec_incompleto"]', { force: true }); await p.waitForTimeout(400);
+  await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await p.waitForTimeout(200); await snap(p, '102-movil-postular-bloqueo');
+  await p.context().close();
+  p = await page();
+  await go(p, 'postulaciones', 1500); await snap(p, '103-postulaciones-bandeja');
+  await p.click('tr[data-post] td:first-child >> nth=0'); await p.waitForTimeout(700); await snap(p, '104-postulaciones-detalle');
   await p.context().close();
 
   p = await page({ mobile: true });
