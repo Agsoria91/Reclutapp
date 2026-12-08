@@ -4,7 +4,7 @@ import './postular.css';
 import { html, raw } from '../lib/html.js';
 import { sb } from '../lib/supabase.js';
 import {
-  AREAS, ESPECIALIDADES, RESIDENCIA, ESTUDIOS, EXPERIENCIA, LICENCIA, DIAGRAMAS_WEB,
+  AREAS, ESPECIALIDADES, RESIDENCIA_NQN, PROVINCIAS, esNeuquen, ESTUDIOS, EXPERIENCIA, LICENCIA, DIAGRAMAS_WEB,
   validarPostulacion, estudiosDescarta, requisitosTexto, diagramaWeb, diagramaWebLabel,
 } from '../lib/postulacion.js';
 import { YACIMIENTOS } from '../data/yacimientos.js';
@@ -17,6 +17,13 @@ const ERRORES = {
   LIMITE: 'Recibimos muchas postulaciones en este momento. Probá de nuevo en un rato.',
   BUSQUEDA: 'Esa búsqueda ya no está disponible. Elegí otra.',
 };
+// Quien no cumple el secundario queda cortado en este dispositivo por 90 días
+const CORTE = 'reclutapp.pw.corte';
+const CORTE_DIAS = 90;
+function cortado() {
+  try { const t = +localStorage.getItem(CORTE) || 0; return t && Date.now() - t < CORTE_DIAS * 864e5; } catch { return false; }
+}
+function cortar() { try { localStorage.setItem(CORTE, String(Date.now())); } catch { /* sin almacenamiento: igual se corta en esta visita */ } }
 const nombreYac = (c) => YACIMIENTOS.find((y) => y.codigo === c)?.nombre || c || '';
 
 let F = {};
@@ -30,7 +37,7 @@ let archivo = null;
 export function render(el) {
   if (!el._init) {
     el._init = true;
-    F = { diagramas: [] }; paso = 1; errores = {}; resultado = null; archivo = null;
+    F = { diagramas: [] }; paso = cortado() ? 'corte' : 1; errores = {}; resultado = null; archivo = null;
     el.addEventListener('click', (e) => clic(el, e));
     el.addEventListener('input', (e) => leer(e.target));
     el.addEventListener('change', (e) => cambio(el, e));
@@ -60,7 +67,8 @@ function cambio(el, e) {
     dibujar(el);
     return;
   }
-  if (['busqueda_id', 'area_interes', 'estudios', 'residencia', 'experiencia', 'licencia', 'diagramas', 'acepta', 'especialidad'].includes(t.name)) {
+  if (t.name === 'provincia' && !esNeuquen(t.value)) F.residencia = '';
+  if (['busqueda_id', 'area_interes', 'estudios', 'provincia', 'residencia', 'experiencia', 'licencia', 'diagramas', 'acepta', 'especialidad'].includes(t.name)) {
     if (t.name === 'busqueda_id') { F.area_interes = ''; F.especialidad = ''; }
     if (t.name === 'area_interes') F.busqueda_id = '';
     delete errores[t.name === 'busqueda_id' || t.name === 'area_interes' ? 'busqueda' : t.name];
@@ -75,6 +83,7 @@ async function clic(el, e) {
   if (act === 'banco') { F.busqueda_id = ''; F.banco = true; dibujar(el); }
   if (act === 'ver-busquedas') { F.banco = false; F.area_interes = ''; dibujar(el); }
   if (act === 'seguir') {
+    if (estudiosDescarta(F.estudios)) { cortar(); paso = 'corte'; dibujar(el); window.scrollTo(0, 0); return; }
     errores = validarPostulacion(F, 1);
     if (!Object.keys(errores).length) { paso = 2; window.scrollTo(0, 0); }
     dibujar(el);
@@ -95,7 +104,7 @@ async function enviar(el) {
   const area = F.busqueda_id ? null : [F.area_interes, F.area_interes === 'Mantenimiento' && F.especialidad ? F.especialidad : ''].filter(Boolean).join(' · ');
   const { data, error } = await sb.rpc('postular', { p: {
     busqueda_id: F.busqueda_id || null, area_interes: area, nombre: F.nombre, dni: F.dni, nacimiento: F.nacimiento || '',
-    telefono: F.telefono, mail: F.mail || '', localidad: F.localidad, residencia: F.residencia, estudios: F.estudios,
+    telefono: F.telefono, mail: F.mail || '', localidad: F.localidad, provincia: F.provincia, residencia: esNeuquen(F.provincia) ? F.residencia : 'no_vive', estudios: F.estudios,
     experiencia: F.experiencia, ultima_empresa: F.ultima_empresa || '', licencia: F.licencia, diagramas: F.diagramas || [],
     acepta: !!F.acepta, web: F.web || '',
   } });
@@ -140,7 +149,6 @@ function cabecera() {
 function paso1() {
   const lista = busquedas || [];
   const banco = F.banco || (!lista.length && busquedas);
-  const bloqueado = estudiosDescarta(F.estudios);
   return html`
     <section class="pw-bloque">
       <h2><i>1</i> ${banco ? '¿En qué área te gustaría trabajar?' : '¿A qué búsqueda te postulás?'}</h2>
@@ -161,10 +169,11 @@ function paso1() {
     <section class="pw-bloque">
       <h2><i>2</i> Sobre vos</h2>
       <div class="pw-campo"><span class="pw-lbl">Máximo nivel de estudios alcanzado <b>*</b></span>${opciones('estudios', ESTUDIOS, { cols: 2 })}${err('estudios')}</div>
-      ${bloqueado ? html`<div class="pw-aviso" role="status"><b>Gracias por tu interés.</b> Para nuestras búsquedas es requisito tener el secundario completo. Cuando lo termines, vas a poder postularte.</div>` : html`
-      <div class="pw-campo"><span class="pw-lbl">¿Hace cuánto vivís en la provincia de Neuquén? <b>*</b></span>${opciones('residencia', RESIDENCIA)}${err('residencia')}</div>`}
+      <label class="pw-campo"><span class="pw-lbl">Provincia donde vivís <b>*</b></span>
+        <select class="pw-inp ${errores.provincia ? 'is-err' : ''}" name="provincia"><option value="">Elegí la provincia</option>${PROVINCIAS.map((v) => html`<option ${F.provincia === v ? raw('selected') : ''}>${v}</option>`)}</select>${err('provincia')}</label>
+      ${esNeuquen(F.provincia) ? html`<div class="pw-campo"><span class="pw-lbl">¿Hace cuánto vivís en Neuquén? <b>*</b></span>${opciones('residencia', RESIDENCIA_NQN)}${err('residencia')}</div>` : ''}
     </section>
-    ${bloqueado ? '' : html`<div class="pw-pie"><button type="button" class="pw-btn" data-pw="seguir">Continuar</button></div>`}`;
+    <div class="pw-pie"><button type="button" class="pw-btn" data-pw="seguir">Continuar</button></div>`;
 }
 
 function paso2() {
@@ -178,7 +187,7 @@ function paso2() {
       <div class="pw-dos">${inp('dni', 'DNI', { req: true, mode: 'numeric' })}${inp('nacimiento', 'Fecha de nacimiento', { type: 'date' })}</div>
       ${inp('telefono', 'Celular (WhatsApp)', { req: true, type: 'tel', mode: 'tel', ph: '299 512-3456', auto: 'tel' })}
       ${inp('mail', 'Mail', { type: 'email', ph: 'nombre@mail.com', auto: 'email' })}
-      ${inp('localidad', 'Localidad donde vivís', { req: true, auto: 'address-level2' })}
+      ${inp('localidad', 'Localidad', { req: true, auto: 'address-level2' })}
     </section>
     <section class="pw-bloque">
       <h2><i>4</i> Experiencia</h2>
@@ -222,7 +231,15 @@ function paso3() {
   </section>`;
 }
 
+function corte() {
+  return html`<section class="pw-fin pw-fin--corte">
+    <img src="./brand/efis-isologo.svg" alt="EFiS Energy Field Services" class="pw-logo-fin">
+    <h1>Gracias por tu interés</h1>
+    <p>Para nuestras búsquedas es requisito tener el secundario completo. Cuando lo termines, vas a poder postularte.</p>
+  </section>`;
+}
+
 function dibujar(el) {
   document.title = 'Postulate · EFiS';
-  el.innerHTML = String(html`<div class="pw">${paso === 3 ? '' : cabecera()}<div class="pw-cuerpo">${paso === 1 ? paso1() : paso === 2 ? paso2() : paso3()}</div></div>`);
+  el.innerHTML = String(html`<div class="pw">${paso === 3 || paso === 'corte' ? '' : cabecera()}<div class="pw-cuerpo">${paso === 'corte' ? corte() : paso === 1 ? paso1() : paso === 2 ? paso2() : paso3()}</div></div>`);
 }

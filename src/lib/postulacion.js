@@ -11,6 +11,21 @@ export const RESIDENCIA = [
   ['menos1', 'Menos de 1 año'],
   ['no_vive', 'No vivo en Neuquén'],
 ];
+// Las 24 jurisdicciones; Neuquén primero porque es la mayoría de los postulantes
+export const PROVINCIAS = ['Neuquén', 'Río Negro', 'Buenos Aires', 'Ciudad de Buenos Aires', 'Catamarca', 'Chaco', 'Chubut', 'Córdoba',
+  'Corrientes', 'Entre Ríos', 'Formosa', 'Jujuy', 'La Pampa', 'La Rioja', 'Mendoza', 'Misiones', 'Salta', 'San Juan', 'San Luis',
+  'Santa Cruz', 'Santa Fe', 'Santiago del Estero', 'Tierra del Fuego', 'Tucumán'];
+export const esNeuquen = (prov) => prov === 'Neuquén';
+// En el formulario la pregunta de antigüedad solo aparece para quien vive en Neuquén
+export const RESIDENCIA_NQN = RESIDENCIA.filter(([k]) => k !== 'no_vive');
+// Lo que se muestra a RRHH: provincia y, si es Neuquén, hace cuánto
+export function residenciaTexto(p) {
+  if (p?.provincia && !esNeuquen(p.provincia)) return p.provincia;
+  if (p?.residencia === 'no_vive') return 'No vive en Neuquén';
+  const t = residenciaLabel(p?.residencia);
+  return p?.residencia === 'nyc' ? 'Neuquén · nacido y criado' : t ? `Neuquén · ${t.toLowerCase()}` : '';
+}
+
 export const ESTUDIOS = [
   ['sec_incompleto', 'Secundario incompleto'],
   ['sec_completo', 'Secundario completo'],
@@ -61,7 +76,8 @@ export function validarPostulacion(d, paso = 0) {
     if (!d.busqueda_id && !d.area_interes) e.busqueda = 'Elegí una búsqueda o un área de interés';
     if (!d.estudios) e.estudios = 'Indicá tu nivel de estudios';
     else if (estudiosDescarta(d.estudios)) e.estudios = 'ESTUDIOS';
-    if (!d.residencia) e.residencia = 'Indicá hace cuánto vivís en Neuquén';
+    if (!d.provincia) e.provincia = 'Elegí la provincia donde vivís';
+    else if (esNeuquen(d.provincia) && !RESIDENCIA_NQN.some(([k]) => k === d.residencia)) e.residencia = 'Indicá hace cuánto vivís en Neuquén';
   }
   if (paso === 0 || paso === 2) {
     if (String(d.nombre || '').trim().length < 5) e.nombre = 'Completá tu nombre y apellido';

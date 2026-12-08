@@ -31,11 +31,11 @@ const BUSQ = [
   { id: 'b2', puesto: 'Mecánico de mantenimiento', yacimiento: 'LT2E', diagrama: '2x1', area: 'Mantenimiento', especialidad: 'Mecánico', exp_min: 'lt2', licencia: 'no', publicada: true, creada: hace(12) },
   { id: 'b3', puesto: 'Pañolero', yacimiento: 'CDA', diagrama: 'LaV', area: 'Almacén y logística', especialidad: null, exp_min: 'sin', licencia: 'no', publicada: false, creada: hace(40) },
 ];
-const pst = (id, nro, b, nombre, dni, extra) => ({ id, nro, busqueda_id: b, area_interes: null, nombre, dni, nacimiento: '1994-05-10', telefono: '2990000000', mail: 'demo@ejemplo.com', localidad: 'Añelo', residencia: 'mas2', estudios: 'sec_completo', experiencia: '2a5', ultima_empresa: 'Empresa Demo', licencia: 'particular', diagramas: ['7x7'], cv_path: id + '.pdf', estado: 'nueva', candidate_id: null, creada: hace(1), actualizada: hace(1), revisada: null, ...extra });
+const pst = (id, nro, b, nombre, dni, extra) => ({ id, nro, busqueda_id: b, area_interes: null, nombre, dni, nacimiento: '1994-05-10', telefono: '2990000000', mail: 'demo@ejemplo.com', localidad: 'Añelo', provincia: 'Neuquén', residencia: 'mas2', estudios: 'sec_completo', experiencia: '2a5', ultima_empresa: 'Empresa Demo', licencia: 'particular', diagramas: ['7x7'], cv_path: id + '.pdf', estado: 'nueva', candidate_id: null, creada: hace(1), actualizada: hace(1), revisada: null, ...extra });
 const POST = [
   pst('w1', 'P-2612-0001', 'b1', 'Demo Ejemplo Uno', '30111222', {}),
   pst('w2', 'P-2612-0002', 'b1', 'Demo Ejemplo Dos', '30222333', { residencia: 'menos1', licencia: 'no', creada: hace(2) }),
-  pst('w3', 'P-2612-0003', 'b2', 'Demo Ejemplo Tres', '30333444', { experiencia: 'sin', diagramas: ['LaV'], residencia: 'no_vive', localidad: 'Cipolletti', cv_path: null, creada: hace(3) }),
+  pst('w3', 'P-2612-0003', 'b2', 'Demo Ejemplo Tres', '30333444', { experiencia: 'sin', diagramas: ['LaV'], residencia: 'no_vive', provincia: 'Río Negro', localidad: 'Cipolletti', cv_path: null, creada: hace(3) }),
   pst('w4', 'P-2612-0004', 'b2', 'Demo Ejemplo Cuatro', '30444555', { experiencia: 'gt5', diagramas: ['2x1', '7x7'], creada: hace(4) }),
   pst('w5', 'P-2612-0005', null, 'Demo Ejemplo Cinco', '30555666', { area_interes: 'Mantenimiento', estado: 'banco', creada: hace(9) }),
   pst('w6', 'P-2612-0006', 'b1', 'Demo Ejemplo Seis', '30666777', { estado: 'candidato', revisada: hace(5), creada: hace(15) }),
@@ -259,8 +259,11 @@ const POST = [
   p = await page({ mobile: true, staff: false });
   await go(p, 'postular', 1500); await snap(p, '101-movil-postular-paso1');
   await p.click('input[name="busqueda_id"] >> nth=0', { force: true }); await p.waitForTimeout(300);
-  await p.click('input[name="estudios"][value="sec_incompleto"]', { force: true }); await p.waitForTimeout(400);
-  await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await p.waitForTimeout(200); await snap(p, '102-movil-postular-bloqueo');
+  await p.click('input[name="estudios"][value="sec_completo"]', { force: true }); await p.waitForTimeout(300);
+  await p.selectOption('select[name="provincia"]', 'Neuquén'); await p.waitForTimeout(400);
+  await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await p.waitForTimeout(200); await snap(p, '101b-movil-postular-provincia');
+  await p.click('input[name="estudios"][value="sec_incompleto"]', { force: true }); await p.waitForTimeout(300);
+  await p.click('[data-pw="seguir"]'); await p.waitForTimeout(400); await snap(p, '102-movil-postular-bloqueo');
   await p.context().close();
   p = await page();
   await go(p, 'postulaciones', 1500); await snap(p, '103-postulaciones-bandeja');
