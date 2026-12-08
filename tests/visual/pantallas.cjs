@@ -129,6 +129,11 @@ async function servidor() {
   await go(p, 'legajos', 1000); await tab(p, 'listado'); await p.click('[data-lfalta="dni"]'); await p.waitForTimeout(500); await snap(p, '44b-legajos-sin-dni'); await p.click('[data-lfalta-off]'); await p.waitForTimeout(300);
   await go(p, 'usuarios', 1200); await snap(p, '45-usuarios');
   await p.check('input[name="rol"][value="entrevistador"]'); await p.waitForTimeout(400); await snap(p, '45b-usuarios-entrevistador'); await p.click('.u-sillas summary'); await p.fill('.u-sillas-buscar', 'chofer'); await p.waitForTimeout(300); await p.evaluate(() => document.querySelector('.u-sillas')?.scrollIntoView({ block: 'center' })); await p.waitForTimeout(200); await snap(p, '45c-usuarios-sillas');
+  { // Uso de la app (datos ficticios)
+    const USO = [['2026-12-01','Dirección O&M','lectura','posiciones',4],['2026-12-02','Dirección O&M','lectura','ingresos',2],['2026-12-03','Jefe de Mantenimiento','supervisor','missillas',3],['2026-12-04','Jefe de Mantenimiento','supervisor','misentrevistas',2],['2026-12-04','Gerencia Operaciones','lectura','posiciones',1],['2026-12-05','Analista RRHH','rrhh','candidatos',12]].map(([dia, usuario, rol, pantalla, visitas]) => ({ dia, usuario, rol, pantalla, visitas }));
+    await p.context().route(/rpc\/uso_resumen/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(USO) }));
+    await go(p, 'posiciones', 400); await go(p, 'usuarios', 1200); await p.evaluate(() => { const c = document.querySelector('#uso-box')?.closest('section'); if (c) window.scrollTo(0, c.getBoundingClientRect().top + window.scrollY - 80); }); await p.waitForTimeout(300); await snap(p, '100-usuarios-uso');
+  }
   await go(p, 'presentar', 1200); await snap(p, '46-presentar');
   await go(p, 'historial?id=p1', 1200); await snap(p, '47-historial');
   await go(p, 'login', 900); await snap(p, '48-login');

@@ -8,6 +8,8 @@ import { sb } from '../lib/supabase.js';
 import { toast, confirmDialog, openDrawer, closeDrawer, opcionesDe } from '../components/ui.js';
 import { mascot } from '../components/mascot.js';
 import { SUBSECTORES } from '../lib/evaluacion.js';
+import { mKpis } from '../components/moderno.js';
+import { resumirUso, ROL_USO, nombrePantalla } from '../lib/uso.js';
 
 // Contraseña temporal legible (sin caracteres ambiguos), generada en el navegador.
 export function tempPassword(len = 14) {
@@ -37,6 +39,7 @@ export function render(el) {
         <div class="form-actions field--wide"><span class="spacer"></span><button class="btn btn--primary" type="submit">Dar acceso</button></div>
       </form>
     </section>
+    <section class="card"><h2 class="card-title">Uso de la app · últimos 30 días</h2><div id="uso-box">${mascot('loading', { compact: true, size: 90 })}</div></section>
     <section class="card"><h2 class="card-title">Facilitadores</h2><div id="f-list">${mascot('loading', { compact: true, size: 90 })}</div></section>
     <section class="card"><h2 class="card-title">Entrevistadores</h2><div id="e-list">${mascot('loading', { compact: true, size: 90 })}</div></section>
     <section class="card"><h2 class="card-title">Lectura (supervisión y dirección)</h2><div id="l-list">${mascot('loading', { compact: true, size: 90 })}</div></section>
@@ -134,6 +137,7 @@ function showPassword(title, email, pass) {
 }
 
 async function load(el) {
+  loadUso(el);
   loadLectores(el);
   loadFacilitadores(el);
   loadEntrevistadores(el);
@@ -333,4 +337,24 @@ async function editarFac(el, email) {
     if (error) { toast(error.message, 'error'); return; }
     toast('Cuadrillas actualizadas', 'ok'); closeDrawer(); loadFacilitadores(el);
   });
+}
+
+const fechaCorta = (iso) => (iso ? iso.slice(8, 10) + '/' + iso.slice(5, 7) : '');
+
+async function loadUso(el) {
+  const box = el.querySelector('#uso-box');
+  const { data, error } = await sb.rpc('uso_resumen', { p_dias: 30 });
+  if (!box) return;
+  if (error) { box.innerHTML = String(mascot('error', { compact: true, size: 90, text: error.message })); return; }
+  const r = resumirUso(data || []);
+  box.innerHTML = String(html`
+    ${mKpis([
+      { id: 'uso-consultas', label: 'Consultas fuera de RRHH', valor: r.consultas, icono: 'buscar', sub: r.porDia ? `${String(r.porDia).replace('.', ',')} por día con uso` : 'sin registros todavía' },
+      { id: 'uso-activos', label: 'Personas que entraron', valor: r.activos, icono: 'personas', sub: `Visitas: Lectura ${r.porRol.lectura || 0} · Supervisores ${r.porRol.supervisor || 0} · Facilitadores ${r.porRol.facilitador || 0}` },
+      { id: 'uso-top', label: 'Pantalla más consultada', valor: r.pantallaTop ? nombrePantalla(r.pantallaTop) : '—', icono: 'cobertura' },
+    ])}
+    ${r.personas.length ? html`<div class="table-wrap"><table class="tbl">
+      <thead><tr><th>Usuario</th><th>Rol</th><th>Visitas</th><th>Días con uso</th><th>Última vez</th><th>Pantalla más vista</th></tr></thead>
+      <tbody>${r.personas.map((p) => html`<tr><td>${p.usuario}</td><td>${ROL_USO[p.rol] || p.rol}</td><td>${p.visitas}</td><td>${p.dias}</td><td>${fechaCorta(p.ultima)}</td><td>${nombrePantalla(p.pantalla)}</td></tr>`)}</tbody>
+    </table></div>` : html`<p class="vacio">Todavía no hay visitas registradas.</p>`}`);
 }
