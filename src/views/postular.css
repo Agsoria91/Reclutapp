@@ -85,3 +85,6 @@
 .pw-etapas i { font-style: normal; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--pw-pri); color: var(--pw-pri); font-size: 12px; font-weight: 800; display: grid; place-items: center; flex: none; }
 .pw-etapas li.on i { background: var(--pw-pri); color: #fff; }
 @media (min-width: 600px) { .pw { min-height: auto; margin: 32px auto; border-radius: 20px; overflow: hidden; box-shadow: 0 30px 60px -30px rgba(0,0,0,.35); } }
+select.pw-inp { appearance: none; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%235d6b64' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center; padding-right: 36px; }
+.pw-logo-fin { width: 120px; margin-bottom: 28px; }
+.pw-fin--corte p { max-width: 340px; }

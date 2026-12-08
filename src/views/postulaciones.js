@@ -13,13 +13,16 @@ import { YACIMIENTOS } from '../data/yacimientos.js';
 import {
   AREAS, ESPECIALIDADES, EXPERIENCIA, LICENCIA, coincidencia, NIVEL_TXT, ORDEN_NIVEL, postulaATodo, aLimpiar,
   residenciaLabel, estudiosLabel, experienciaLabel, licenciaLabel, diagramaWebLabel, diagramaWeb, requisitosTexto,
-  dniLimpio, ESPACIO_TOTAL, ESPACIO_AVISO,
+  dniLimpio, ESPACIO_TOTAL, ESPACIO_AVISO, PROVINCIAS, residenciaTexto,
 } from '../lib/postulacion.js';
 
 let datos = null; // { post: [], busq: [] }
 let cargando = false;
+let vista = null; // elemento donde se dibuja ahora (la app puede volver a llamar a render mientras carga)
 let limpio = false;
 let areaBanco = '';
+let provincia = '';
+const deProv = (p) => !provincia || (p.provincia || (p.residencia === 'no_vive' ? '' : 'Neuquén')) === provincia;
 
 const nombreYac = (c) => YACIMIENTOS.find((y) => y.codigo === c)?.nombre || c || '';
 const fecha = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '');
@@ -34,6 +37,7 @@ async function cargar(el) {
     sb.from('busquedas').select('*').order('creada', { ascending: false }),
   ]);
   cargando = false;
+  el = vista || el;
   if (p.error || b.error) { el.innerHTML = String(mascot('error', { text: (p.error || b.error).message })); return; }
   datos = { post: p.data || [], busq: b.data || [] };
   if (!limpio) { limpio = true; limpiar(); }
@@ -51,7 +55,8 @@ async function limpiar() {
 
 export function render(el) {
   if (!state.isStaff) { el.innerHTML = String(mascot('empty', { title: 'Solo RRHH', text: 'Ingresá con un usuario de RRHH.' })); return; }
-  if (!el._init) { el._init = true; datos = null; bind(el); }
+  if (!el._init) { el._init = true; if (!cargando) datos = null; bind(el); }
+  vista = el;
   if (!datos) { el.innerHTML = String(mascot('loading')); cargar(el); return; }
   dibujar(el);
 }
@@ -72,12 +77,12 @@ function nivelTag(p) {
 function tabla(lista, { banco = false } = {}) {
   if (!lista.length) return html`<p class="vacio">${banco ? 'No hay candidatos en el banco.' : 'No hay postulaciones nuevas.'}</p>`;
   return html`<div class="table-wrap"><table class="tbl tbl--compact is-clickable">
-    <thead><tr><th>Postulante</th><th>${banco ? 'Área de interés' : 'Búsqueda'}</th><th>Experiencia</th><th>Residencia en Neuquén</th><th>Estudios</th>${banco ? '' : raw('<th>Coincidencia</th>')}<th>Fecha</th><th></th></tr></thead>
+    <thead><tr><th>Postulante</th><th>${banco ? 'Área de interés' : 'Búsqueda'}</th><th>Experiencia</th><th>Residencia</th><th>Estudios</th>${banco ? '' : raw('<th>Coincidencia</th>')}<th>Fecha</th><th></th></tr></thead>
     <tbody>${lista.map((p) => { const b = busqDe(p); return html`<tr data-post="${p.id}">
       <td><b>${p.nombre}</b><small class="muted pw-sub">${p.localidad}</small>${etiquetas(p)}</td>
       <td>${b ? html`${b.puesto}<small class="muted pw-sub">${nombreYac(b.yacimiento)}</small>` : p.area_interes || '—'}</td>
       <td>${experienciaLabel(p.experiencia)}</td>
-      <td>${residenciaLabel(p.residencia)}</td>
+      <td>${residenciaTexto(p)}</td>
       <td>${estudiosLabel(p.estudios)}</td>
       ${banco ? '' : html`<td>${nivelTag(p)}</td>`}
       <td>${fecha(p.actualizada)}</td>
@@ -110,11 +115,34 @@ function tablaRevisadas(lista) {
     : html`<p class="vacio">Todavía no hay postulaciones revisadas.</p>`;
 }
 
+function selProv() {
+  const usadas = new Set(datos.post.map((p) => p.provincia || (p.residencia === 'no_vive' ? '' : 'Neuquén')).filter(Boolean));
+  return html`<label class="fselect"><span class="sr-only">Provincia</span><select id="pw-prov"><option value="">Todas las provincias</option>${PROVINCIAS.filter((v) => usadas.has(v) || v === provincia).map((v) => html`<option ${v === provincia ? raw('selected') : ''}>${v}</option>`)}</select></label>`;
+}
+
+// Excel con todas las postulaciones (los CV no viajan: solo se indica si lo adjuntó)
+async function descargar() {
+  const EST = { nueva: 'Nueva', banco: 'Banco', candidato: 'Pasó a candidato', descartada: 'Descartada', vencida: 'Vencida' };
+  const { downloadXlsx } = await import('../lib/xlsx.js');
+  const cols = [['N.º', 13], ['Fecha', 11], ['Estado', 16], ['Búsqueda', 26], ['Yacimiento', 18], ['Área de interés', 24], ['Coincidencia', 12],
+    ['Nombre y apellido', 26], ['DNI', 11], ['Nacimiento', 11], ['Celular', 14], ['Mail', 26], ['Provincia', 16], ['Localidad', 18],
+    ['Antigüedad en Neuquén', 22], ['Estudios', 20], ['Experiencia', 16], ['Última empresa', 26], ['Licencia', 12], ['Diagramas', 14], ['CV adjunto', 10]];
+  const dmy = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
+  const rows = datos.post.map((p) => { const b = busqDe(p); const prov = p.provincia || (p.residencia === 'no_vive' ? '' : 'Neuquén'); return [
+    p.nro, dmy(p.creada), EST[p.estado] || p.estado, b?.puesto || '', b ? nombreYac(b.yacimiento) : '', p.area_interes || '',
+    b ? NIVEL_TXT[coincidencia(p, b).nivel] : '', p.nombre, p.dni, dmy(p.nacimiento), p.telefono, p.mail || '', prov, p.localidad,
+    prov === 'Neuquén' ? residenciaLabel(p.residencia) : '', estudiosLabel(p.estudios), experienciaLabel(p.experiencia), p.ultima_empresa || '',
+    licenciaLabel(p.licencia), (p.diagramas || []).map(diagramaWebLabel).join(', '), p.cv_path ? 'Sí' : 'No']; });
+  downloadXlsx(`Postulaciones_web_${todayISO()}.xlsx`, [{ name: 'Postulaciones', title: 'Postulaciones web', note: `${rows.length} postulaciones`,
+    columns: cols.map(([header, width]) => ({ header, width })), rows }]);
+  toast(`Excel descargado: ${rows.length} postulaciones`, 'ok');
+}
+
 function dibujar(el) {
   const post = datos.post;
-  const nuevas = post.filter((p) => p.estado === 'nueva')
+  const nuevas = post.filter((p) => p.estado === 'nueva' && deProv(p))
     .sort((a, b) => ORDEN_NIVEL[coincidencia(a, busqDe(a)).nivel] - ORDEN_NIVEL[coincidencia(b, busqDe(b)).nivel] || b.creada.localeCompare(a.creada));
-  const banco = post.filter((p) => p.estado === 'banco' && (!areaBanco || String(p.area_interes || '').startsWith(areaBanco)));
+  const banco = post.filter((p) => p.estado === 'banco' && deProv(p) && (!areaBanco || String(p.area_interes || '').startsWith(areaBanco)));
   const revisadas = post.filter((p) => ['candidato', 'descartada', 'vencida'].includes(p.estado));
   const hace30 = new Date(Date.now() - 30 * 864e5).toISOString();
   const pasadas = post.filter((p) => p.estado === 'candidato' && (p.revisada || '') >= hace30).length;
@@ -123,6 +151,7 @@ function dibujar(el) {
   const tab = subTab('postulaciones', ['bandeja', 'banco', 'busquedas', 'revisadas'], 'bandeja');
   el.innerHTML = String(html`
     ${mHead({ titulo: 'Postulaciones web', sub: `${datos.busq.filter((b) => b.publicada).length} búsquedas publicadas`, acciones: html`
+      <button type="button" class="btn btn--sm btn--excel" data-pact="excel">Descargar Excel</button>
       <button type="button" class="btn btn--sm" data-pact="copiar">Copiar link del formulario</button>
       <a class="btn btn--ghost btn--sm" href="#/postular" target="_blank" rel="noopener">Ver formulario</a>` })}
     ${mKpis([
@@ -132,20 +161,24 @@ function dibujar(el) {
       { id: 'pw-espacio', label: 'Espacio de archivos', valor: `${String(pct).replace('.', ',')} %`, icono: 'documento', tono: bytes >= ESPACIO_TOTAL * ESPACIO_AVISO ? 'alerta' : '', sub: `${Math.round(bytes / 1048576)} MB de 1 GB`, barra: pct },
     ])}
     ${mTabs('postulaciones', [['bandeja', `Bandeja (${nuevas.length})`], ['banco', 'Banco'], ['busquedas', 'Búsquedas'], ['revisadas', 'Revisadas']], tab)}
-    ${tab === 'bandeja' ? html`<section class="card">${tabla(nuevas)}</section>` : ''}
+    ${tab === 'bandeja' ? html`<section class="card"><div class="pw-cab"><h2 class="card-title">Postulaciones nuevas</h2>${selProv()}</div>${tabla(nuevas)}</section>` : ''}
     ${tab === 'banco' ? html`<section class="card"><div class="pw-cab"><h2 class="card-title">Banco de candidatos</h2>
-        <select id="pw-area" aria-label="Área de interés"><option value="">Todas las áreas</option>${AREAS.map((a) => html`<option ${a === areaBanco ? raw('selected') : ''}>${a}</option>`)}</select></div>${tabla(banco, { banco: true })}</section>` : ''}
+        <label class="fselect"><span class="sr-only">Área de interés</span><select id="pw-area"><option value="">Todas las áreas</option>${AREAS.map((a) => html`<option ${a === areaBanco ? raw('selected') : ''}>${a}</option>`)}</select></label>${selProv()}</div>${tabla(banco, { banco: true })}</section>` : ''}
     ${tab === 'busquedas' ? tablaBusquedas() : ''}
     ${tab === 'revisadas' ? html`<section class="card">${tablaRevisadas(revisadas)}</section>` : ''}`);
 }
 
 function bind(el) {
-  el.addEventListener('change', (e) => { if (e.target.id === 'pw-area') { areaBanco = e.target.value; dibujar(el); } });
+  el.addEventListener('change', (e) => {
+    if (e.target.id === 'pw-area') { areaBanco = e.target.value; dibujar(el); }
+    if (e.target.id === 'pw-prov') { provincia = e.target.value; dibujar(el); }
+  });
   el.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-pact]');
     if (b) {
       e.stopPropagation();
       const p = datos?.post.find((x) => x.id === b.dataset.id);
+      if (b.dataset.pact === 'excel') descargar().catch((err) => toast('No se pudo armar el Excel: ' + err.message, 'error'));
       if (b.dataset.pact === 'copiar') { await navigator.clipboard?.writeText(link()).catch(() => {}); toast('Link copiado', 'ok'); }
       if (b.dataset.pact === 'cv' && p) verCv(p);
       if (b.dataset.pact === 'candidato' && p) pasarACandidato(el, p);
@@ -194,7 +227,7 @@ function detalle(el, p) {
       <div class="pw-etqs">${etiquetas(p)}</div>
       <dl class="pw-kv">
         ${fila('N.º', p.nro)}${fila('DNI', p.dni)}${fila('Celular', p.telefono)}${fila('Mail', p.mail)}${fila('Nacimiento', p.nacimiento ? p.nacimiento.split('-').reverse().join('/') : '')}
-        ${fila('Localidad', p.localidad)}${fila('Residencia en Neuquén', residenciaLabel(p.residencia))}${fila('Estudios', estudiosLabel(p.estudios))}
+        ${fila('Localidad', p.localidad)}${fila('Residencia', residenciaTexto(p))}${fila('Estudios', estudiosLabel(p.estudios))}
         ${fila('Experiencia en oil & gas', experienciaLabel(p.experiencia))}${fila('Última empresa', p.ultima_empresa)}${fila('Licencia', licenciaLabel(p.licencia))}
         ${fila('Diagramas', (p.diagramas || []).map(diagramaWebLabel).join(' · '))}
         ${fila('Recibida', fecha(p.creada))}${p.actualizada !== p.creada ? fila('Actualizada', fecha(p.actualizada)) : ''}
@@ -232,10 +265,10 @@ async function pasarACandidato(el, p) {
   const existente = state.candidates.find((c) => dniLimpio(c.dni) === p.dni);
   if (existente && !(await confirmDialog(`${existente.nombre} ya está cargado como candidato. ¿Completar sus datos vacíos con esta postulación?`, { ok: 'Completar' }))) return;
   const resumen = [`Postulación web ${p.nro}`, b ? `${b.puesto} · ${nombreYac(b.yacimiento)}` : `Banco · ${p.area_interes}`,
-    `Experiencia: ${experienciaLabel(p.experiencia)}`, `Licencia: ${licenciaLabel(p.licencia)}`, `Residencia: ${residenciaLabel(p.residencia)}`,
+    `Experiencia: ${experienciaLabel(p.experiencia)}`, `Licencia: ${licenciaLabel(p.licencia)}`, `Residencia: ${residenciaTexto(p)}`,
     `Estudios: ${estudiosLabel(p.estudios)}`, p.ultima_empresa ? `Última empresa: ${p.ultima_empresa}` : ''].filter(Boolean).join(' · ');
   const datosCand = {
-    nombre: p.nombre, dni: p.dni, telefono: p.telefono, mail: p.mail, localidad: p.localidad, fecha_nacimiento: p.nacimiento,
+    nombre: p.nombre, dni: p.dni, telefono: p.telefono, mail: p.mail, localidad: p.provincia && p.provincia !== 'Neuquén' ? `${p.localidad} (${p.provincia})` : p.localidad, fecha_nacimiento: p.nacimiento,
     area: b?.yacimiento || null, servicio: b?.area || (p.area_interes || '').split(' · ')[0] || null, posicion: b?.puesto || null,
     subsector: b?.especialidad || (p.area_interes || '').split(' · ')[1] || null,
   };

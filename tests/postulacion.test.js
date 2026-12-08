@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validarPostulacion, coincidencia, diagramaWeb, postulaATodo, aLimpiar, requisitosTexto, estudiosDescarta } from '../src/lib/postulacion.js';
+import { validarPostulacion, coincidencia, diagramaWeb, postulaATodo, aLimpiar, requisitosTexto, estudiosDescarta, residenciaTexto } from '../src/lib/postulacion.js';
 
-const ok = { busqueda_id: 'b1', estudios: 'sec_completo', residencia: 'nyc', nombre: 'Persona Ficticia', dni: '30.123.456', telefono: '299 512-3456', localidad: 'Añelo', experiencia: '2a5', licencia: 'profesional', acepta: true };
+const ok = { busqueda_id: 'b1', estudios: 'sec_completo', provincia: 'Neuquén', residencia: 'nyc', nombre: 'Persona Ficticia', dni: '30.123.456', telefono: '299 512-3456', localidad: 'Añelo', experiencia: '2a5', licencia: 'profesional', acepta: true };
 
 test('validación por paso y secundario incompleto', () => {
   assert.deepEqual(validarPostulacion(ok), {});
@@ -13,6 +13,16 @@ test('validación por paso y secundario incompleto', () => {
   const e = validarPostulacion({ ...ok, dni: '123', mail: 'x@', acepta: false }, 2);
   assert.ok(e.dni && e.mail && e.acepta);
   assert.equal(validarPostulacion({ ...ok, dni: '123' }, 1).dni, undefined);
+});
+
+test('provincia y residencia', () => {
+  assert.ok(validarPostulacion({ ...ok, provincia: '' }, 1).provincia);
+  assert.ok(validarPostulacion({ ...ok, residencia: '' }, 1).residencia);
+  assert.ok(validarPostulacion({ ...ok, residencia: 'no_vive' }, 1).residencia);
+  assert.deepEqual(validarPostulacion({ ...ok, provincia: 'Río Negro', residencia: '' }, 1), {});
+  assert.equal(residenciaTexto({ provincia: 'Río Negro', residencia: 'no_vive' }), 'Río Negro');
+  assert.equal(residenciaTexto({ provincia: 'Neuquén', residencia: 'mas2' }), 'Neuquén · más de 2 años');
+  assert.equal(residenciaTexto({ residencia: 'nyc' }), 'Neuquén · nacido y criado');
 });
 
 test('diagrama de la silla a opción web', () => {
