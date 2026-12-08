@@ -215,6 +215,15 @@ function shell(name) {
   <footer class="foot"><span>EFiS · Energy Field Services — Recursos Humanos</span><span>Cuenca Neuquina · 38°57′S 68°04′O</span></footer>`;
 }
 
+// Registro de uso (medición de consultas): una vez por pantalla seguida, sin esperar respuesta.
+let ultimaUso = '';
+function registrarUso(name) {
+  if (!state.session || name === 'login' || name === ultimaUso) return;
+  if (!state.canRead && !state.isEntrevistador && !state.isFacilitador) return;
+  ultimaUso = name;
+  sb.rpc('registrar_uso', { p_pantalla: name.toLowerCase() }).then(() => {}, () => {});
+}
+
 function route() {
   const { name, params } = parseHash();
   const r = ROUTES[name];
@@ -230,6 +239,7 @@ function route() {
   document.documentElement.classList.toggle('lateral-corto', conLateral && lateralCorto());
   const container = $('#view');
   current = { name, container, params };
+  registrarUso(name);
   tituloBase = `${r.label || ({ presentar: 'Mapa de posiciones', historial: 'Historial de silla', reunion: 'Modo reunión' }[name] || 'Ingreso')} · Reclutamiento EFiS`;
   ponerTitulo(); requestAnimationFrame(ponerTitulo);
   draw();
@@ -361,6 +371,7 @@ async function boot() {
     const uid = session?.user?.id || null;
     if (uid === lastUser && event !== 'SIGNED_OUT') return;
     lastUser = uid;
+    ultimaUso = '';
     await refreshAuth();
     set({ positions: [], candidates: [], hires: [], nomina: [], loading: true }); // nunca mezclar datos de sesiones distintas
     if (event === 'SIGNED_IN') {
