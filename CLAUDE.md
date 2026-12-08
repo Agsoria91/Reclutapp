@@ -14,6 +14,19 @@ ingreso → legajo/nómina. La usa RRHH a diario y jefaturas/gerencias como lect
 - Repositorio: `Agsoria91/reclutapp` · rama de trabajo `claude/beautiful-curie-rtk40j`
 - Base de datos: **Supabase**, proyecto `hganqfffgmicpmstqytm` (plan gratuito: 500 MB base, 1 GB archivos; hoy ~15 MB)
 
+## Objetivo y criterio (definido por el usuario, 08/12/2026)
+
+- **Objetivo**: que la app deje de ser una herramienta personal y pase a ser el **sistema oficial de reclutamiento** de EFiS. Cada cambio se evalúa con una pregunta: ¿suma a eso o lo dispersa?
+- **Bien hecho**: complejo por dentro y simple de usar ("difícil de tocar, fácil de cantar"). Un solo lugar para todo el circuito. Diseño moderno y propio, nada genérico. Si una función necesita capacitación, está mal resuelta.
+- **Restricciones**: solo herramientas gratuitas; poco tiempo, así que proponer siempre el cambio más chico que mueva la aguja; español rioplatense.
+- **Prioridades, en orden**:
+  1. Permisos por rol: el supervisor ve solo sus posiciones, Dirección consulta todo, Reclutamiento edita.
+  2. Unificar lo que hoy está suelto: tablero de vacantes (HTML), Matriz de Seguimiento de Ingresos (Excel), reportes de candidatos y formulario de postulación.
+  3. Medir el impacto: días hasta cubrir una vacante, consultas evitadas y horas de reporte ahorradas. Registrar la situación de partida antes de cambiar.
+- **Cómo trabajar**: actuar como socio y no como ejecutor. Proponer opciones; avisar antes si un pedido va contra las prioridades, es riesgoso o no es el momento. Feedback directo.
+- **Vocabulario**: PP (Petroleros Privados), PJ (Personal Jerárquico), FC (Fuera de Convenio). Proceso: búsqueda externa, movimiento interno, insourcing, transferencia EFiS. Sitios: LT2E, LT1N, FDP/Fortín, CDA, TLM, LBAS, ASAL, NQN. Regímenes: 10x5, 21x7, 24x6. Varias filas por posición son normales (varios candidatos para una vacante).
+- **Situación de partida** (08/12/2026, desde la base): 144 sillas; 41 sin fecha de inicio; 49 cubiertas con fechas medibles, que tardaron una mediana de **77 días** (promedio 84) desde el inicio hasta el ingreso; 8 vencidas; 5 lectores y 6 entrevistadores dados de alta.
+
 ## Cómo trabajar (flujo de cada cambio)
 
 1. Editar en la rama de trabajo. `npx vite build` y `node --test tests/*.test.js` deben pasar.
