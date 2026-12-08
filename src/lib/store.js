@@ -88,7 +88,7 @@ export async function loadAll({ silent = false } = {}) {
   if (!silent) set({ loading: true, error: null });
   try {
     const staff = state.isStaff;
-    const [stages, positions, candidates, terna, nomina, historial, avisos, plantillas, sap, evaluaciones, misEntrevistas, entrevistadores, tablaSalarial, puestosConvenio] = await Promise.all([
+    const [stages, positions, candidates, terna, nomina, historial, avisos, plantillas, sap, evaluaciones, misEntrevistas, entrevistadores, tablaSalarial, puestosConvenio, resumenPost] = await Promise.all([
       fetchAll('stages', '*', 'orden'),
       fetchAll(staff ? 'positions' : 'positions_public'),
       fetchAll(staff ? 'candidates' : 'candidates_public'),
@@ -105,6 +105,8 @@ export async function loadAll({ silent = false } = {}) {
       staff ? fetchAll('entrevistadores', '*', 'email').catch(() => []) : Promise.resolve([]),
       staff ? fetchAll('tabla_salarial', '*', 'vigencia').catch(() => []) : Promise.resolve([]),
       staff ? fetchAll('puestos_convenio', '*', 'puesto').catch(() => []) : Promise.resolve([]),
+      // postulaciones web nuevas y espacio de archivos usado (para la campanita)
+      staff ? sb.rpc('resumen_postulaciones').then((r) => r.data || null, () => null) : Promise.resolve(null),
     ]);
     const stageMap = Object.fromEntries(stages.map((s) => [s.code, s]));
     // Legajos = la nómina filtrada a quienes ingresaron por una silla (mismo registro)
@@ -129,7 +131,7 @@ export async function loadAll({ silent = false } = {}) {
       for (const ev of evaluaciones) { if (!porCand.has(ev.candidate_id)) porCand.set(ev.candidate_id, []); porCand.get(ev.candidate_id).push(ev); }
       candidates.forEach((c) => { c._evals = porCand.get(c.id) || []; });
     }
-    set({ stages, stageMap, positions, candidates, hires, nomina, historial, avisos, plantillas, sap, evaluaciones, misEntrevistas, entrevistadores, tablaSalarial, puestosConvenio, loading: false, error: null, loadedAt: new Date() });
+    set({ stages, stageMap, positions, candidates, hires, nomina, historial, avisos, plantillas, sap, evaluaciones, misEntrevistas, entrevistadores, tablaSalarial, puestosConvenio, resumenPost, loading: false, error: null, loadedAt: new Date() });
   } catch (e) {
     console.error(e);
     set({ loading: false, error: e.message || String(e) });
