@@ -33,7 +33,7 @@ const BUSQ = [
 ];
 const pst = (id, nro, b, nombre, dni, extra) => ({ id, nro, busqueda_id: b, area_interes: null, nombre, dni, nacimiento: '1994-05-10', telefono: '2990000000', mail: 'demo@ejemplo.com', localidad: 'Añelo', provincia: 'Neuquén', residencia: 'mas2', estudios: 'sec_completo', experiencia: '2a5', ultima_empresa: 'Empresa Demo', licencia: 'particular', diagramas: ['7x7'], cv_path: id + '.pdf', estado: 'nueva', candidate_id: null, creada: hace(1), actualizada: hace(1), revisada: null, ...extra });
 const POST = [
-  pst('w1', 'P-2612-0001', 'b1', 'Demo Ejemplo Uno', '30111222', {}),
+  pst('w1', 'P-2612-0001', 'b1', 'Demo Ejemplo Uno', '30111222', { vinculo_interno: true, vinculo_nombre: 'Ramiro Ejemplo', vinculo_relacion: 'Otro familiar' }),
   pst('w2', 'P-2612-0002', 'b1', 'Demo Ejemplo Dos', '30222333', { residencia: 'menos1', licencia: 'no', creada: hace(2) }),
   pst('w3', 'P-2612-0003', 'b2', 'Demo Ejemplo Tres', '30333444', { experiencia: 'sin', diagramas: ['LaV'], residencia: 'no_vive', provincia: 'Río Negro', localidad: 'Cipolletti', cv_path: null, creada: hace(3) }),
   pst('w4', 'P-2612-0004', 'b2', 'Demo Ejemplo Cuatro', '30444555', { experiencia: 'gt5', diagramas: ['2x1', '7x7'], creada: hace(4) }),
@@ -262,6 +262,10 @@ const POST = [
   await p.click('input[name="estudios"][value="sec_completo"]', { force: true }); await p.waitForTimeout(300);
   await p.selectOption('select[name="provincia"]', 'Neuquén'); await p.waitForTimeout(400);
   await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await p.waitForTimeout(200); await snap(p, '101b-movil-postular-provincia');
+  await p.click('input[name="residencia"][value="mas2"]', { force: true }); await p.click('[data-pw="seguir"]'); await p.waitForTimeout(400);
+  await p.click('input[name="vinculo"][value="si"]', { force: true }); await p.waitForTimeout(300);
+  await p.evaluate(() => document.querySelector('[name="vinculo_nombre"]')?.scrollIntoView({ block: 'center' })); await p.waitForTimeout(200); await snap(p, '101c-movil-postular-vinculo');
+  await p.click('[data-pw="volver"]'); await p.waitForTimeout(300);
   await p.click('input[name="estudios"][value="sec_incompleto"]', { force: true }); await p.waitForTimeout(300);
   await p.click('[data-pw="seguir"]'); await p.waitForTimeout(400); await snap(p, '102-movil-postular-bloqueo');
   await p.context().close();

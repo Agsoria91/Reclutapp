@@ -26,6 +26,18 @@ export function residenciaTexto(p) {
   return p?.residencia === 'nyc' ? 'Neuquén · nacido y criado' : t ? `Neuquén · ${t.toLowerCase()}` : '';
 }
 
+// Familiar o conocido trabajando en EFiS: si avanza, requiere autorización corporativa
+export const VINCULOS = ['Familiar directo', 'Pareja o cónyuge', 'Otro familiar', 'Amigo o conocido'];
+export const vinculoTexto = (p) => (p?.vinculo_interno ? [p.vinculo_nombre, p.vinculo_relacion].filter(Boolean).join(' · ') : '');
+
+// Busca en la nómina activa a la persona que nombró el postulante (todas las palabras del nombre, sin tildes)
+const sinTildes = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export function enNomina(nombre, nomina = []) {
+  const pal = sinTildes(nombre).split(/[^a-zñ]+/).filter((w) => w.length >= 3);
+  if (pal.length < 2) return [];
+  return nomina.filter((n) => n.estado !== 'baja' && pal.every((w) => sinTildes(n.nombre).split(/[^a-zñ]+/).includes(w)));
+}
+
 export const ESTUDIOS = [
   ['sec_incompleto', 'Secundario incompleto'],
   ['sec_completo', 'Secundario completo'],
@@ -88,6 +100,11 @@ export function validarPostulacion(d, paso = 0) {
     if (String(d.localidad || '').trim().length < 2) e.localidad = 'Completá tu localidad';
     if (!d.experiencia) e.experiencia = 'Indicá tu experiencia';
     if (!d.licencia) e.licencia = 'Indicá si tenés licencia';
+    if (d.vinculo !== 'si' && d.vinculo !== 'no') e.vinculo = 'Indicá si tenés un familiar o conocido en EFiS';
+    else if (d.vinculo === 'si') {
+      if (String(d.vinculo_nombre || '').trim().length < 3) e.vinculo_nombre = 'Completá el nombre y apellido';
+      if (!d.vinculo_relacion) e.vinculo_relacion = 'Indicá la relación';
+    }
     if (!d.acepta) e.acepta = 'Necesitamos tu autorización para guardar tus datos';
   }
   return e;

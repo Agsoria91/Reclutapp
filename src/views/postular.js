@@ -4,7 +4,7 @@ import './postular.css';
 import { html, raw } from '../lib/html.js';
 import { sb } from '../lib/supabase.js';
 import {
-  AREAS, ESPECIALIDADES, RESIDENCIA_NQN, PROVINCIAS, esNeuquen, ESTUDIOS, EXPERIENCIA, LICENCIA, DIAGRAMAS_WEB,
+  AREAS, ESPECIALIDADES, RESIDENCIA_NQN, PROVINCIAS, esNeuquen, VINCULOS, ESTUDIOS, EXPERIENCIA, LICENCIA, DIAGRAMAS_WEB,
   validarPostulacion, estudiosDescarta, requisitosTexto, diagramaWeb, diagramaWebLabel,
 } from '../lib/postulacion.js';
 import { YACIMIENTOS } from '../data/yacimientos.js';
@@ -68,7 +68,7 @@ function cambio(el, e) {
     return;
   }
   if (t.name === 'provincia' && !esNeuquen(t.value)) F.residencia = '';
-  if (['busqueda_id', 'area_interes', 'estudios', 'provincia', 'residencia', 'experiencia', 'licencia', 'diagramas', 'acepta', 'especialidad'].includes(t.name)) {
+  if (['busqueda_id', 'area_interes', 'estudios', 'provincia', 'residencia', 'vinculo', 'vinculo_relacion', 'experiencia', 'licencia', 'diagramas', 'acepta', 'especialidad'].includes(t.name)) {
     if (t.name === 'busqueda_id') { F.area_interes = ''; F.especialidad = ''; }
     if (t.name === 'area_interes') F.busqueda_id = '';
     delete errores[t.name === 'busqueda_id' || t.name === 'area_interes' ? 'busqueda' : t.name];
@@ -107,6 +107,7 @@ async function enviar(el) {
     telefono: F.telefono, mail: F.mail || '', localidad: F.localidad, provincia: F.provincia, residencia: esNeuquen(F.provincia) ? F.residencia : 'no_vive', estudios: F.estudios,
     experiencia: F.experiencia, ultima_empresa: F.ultima_empresa || '', licencia: F.licencia, diagramas: F.diagramas || [],
     acepta: !!F.acepta, web: F.web || '',
+    vinculo: F.vinculo, vinculo_nombre: F.vinculo === 'si' ? F.vinculo_nombre || '' : '', vinculo_relacion: F.vinculo === 'si' ? F.vinculo_relacion || '' : '',
   } });
   if (error) {
     enviando = false;
@@ -188,6 +189,10 @@ function paso2() {
       ${inp('telefono', 'Celular (WhatsApp)', { req: true, type: 'tel', mode: 'tel', ph: '299 512-3456', auto: 'tel' })}
       ${inp('mail', 'Mail', { type: 'email', ph: 'nombre@mail.com', auto: 'email' })}
       ${inp('localidad', 'Localidad', { req: true, auto: 'address-level2' })}
+      <div class="pw-campo"><span class="pw-lbl">¿Tenés algún familiar o conocido trabajando en EFiS? <b>*</b></span>${opciones('vinculo', [['no', 'No'], ['si', 'Sí']], { cols: 2 })}${err('vinculo')}</div>
+      ${F.vinculo === 'si' ? html`
+        ${inp('vinculo_nombre', 'Nombre y apellido de esa persona', { req: true })}
+        <div class="pw-campo"><span class="pw-lbl">Relación <b>*</b></span>${opciones('vinculo_relacion', VINCULOS.map((v) => [v, v]), { cols: 2 })}${err('vinculo_relacion')}</div>` : ''}
     </section>
     <section class="pw-bloque">
       <h2><i>4</i> Experiencia</h2>
