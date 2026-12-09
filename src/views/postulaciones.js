@@ -13,7 +13,7 @@ import { YACIMIENTOS } from '../data/yacimientos.js';
 import {
   AREAS, ESPECIALIDADES, EXPERIENCIA, LICENCIA, coincidencia, NIVEL_TXT, ORDEN_NIVEL, postulaATodo, aLimpiar,
   residenciaLabel, estudiosLabel, experienciaLabel, licenciaLabel, diagramaWebLabel, diagramaWeb, requisitosTexto,
-  dniLimpio, ESPACIO_TOTAL, ESPACIO_AVISO, PROVINCIAS, residenciaTexto,
+  dniLimpio, ESPACIO_TOTAL, ESPACIO_AVISO, PROVINCIAS, residenciaTexto, vinculoTexto, enNomina,
 } from '../lib/postulacion.js';
 
 let datos = null; // { post: [], busq: [] }
@@ -65,7 +65,8 @@ function etiquetas(p) {
   const dni = p.dni;
   const otras = datos.post.filter((x) => x.dni === dni && x.id !== p.id).length;
   const esCand = state.candidates.some((c) => dniLimpio(c.dni) === dni);
-  return html`${esCand && p.estado !== 'candidato' ? html`<span class="pw-tag pw-tag--cand">Ya es candidato</span>` : ''}
+  return html`${p.vinculo_interno ? html`<span class="pw-tag pw-tag--vinc" title="${vinculoTexto(p)}">Vínculo interno</span>` : ''}
+    ${esCand && p.estado !== 'candidato' ? html`<span class="pw-tag pw-tag--cand">Ya es candidato</span>` : ''}
     ${postulaATodo(datos.post, dni, todayISO()) ? html`<span class="pw-tag pw-tag--todo">Postula a todo</span>` : otras ? html`<span class="pw-tag">Ya postuló</span>` : ''}`;
 }
 const busqDe = (p) => datos.busq.find((b) => b.id === p.busqueda_id) || null;
@@ -126,13 +127,14 @@ async function descargar() {
   const { downloadXlsx } = await import('../lib/xlsx.js');
   const cols = [['N.º', 13], ['Fecha', 11], ['Estado', 16], ['Búsqueda', 26], ['Yacimiento', 18], ['Área de interés', 24], ['Coincidencia', 12],
     ['Nombre y apellido', 26], ['DNI', 11], ['Nacimiento', 11], ['Celular', 14], ['Mail', 26], ['Provincia', 16], ['Localidad', 18],
-    ['Antigüedad en Neuquén', 22], ['Estudios', 20], ['Experiencia', 16], ['Última empresa', 26], ['Licencia', 12], ['Diagramas', 14], ['CV adjunto', 10]];
+    ['Antigüedad en Neuquén', 22], ['Estudios', 20], ['Experiencia', 16], ['Última empresa', 26], ['Licencia', 12], ['Diagramas', 14], ['Familiar o conocido en EFiS', 14], ['Nombre del vínculo', 24], ['Relación', 18], ['CV adjunto', 10]];
   const dmy = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
   const rows = datos.post.map((p) => { const b = busqDe(p); const prov = p.provincia || (p.residencia === 'no_vive' ? '' : 'Neuquén'); return [
     p.nro, dmy(p.creada), EST[p.estado] || p.estado, b?.puesto || '', b ? nombreYac(b.yacimiento) : '', p.area_interes || '',
     b ? NIVEL_TXT[coincidencia(p, b).nivel] : '', p.nombre, p.dni, dmy(p.nacimiento), p.telefono, p.mail || '', prov, p.localidad,
     prov === 'Neuquén' ? residenciaLabel(p.residencia) : '', estudiosLabel(p.estudios), experienciaLabel(p.experiencia), p.ultima_empresa || '',
-    licenciaLabel(p.licencia), (p.diagramas || []).map(diagramaWebLabel).join(', '), p.cv_path ? 'Sí' : 'No']; });
+    licenciaLabel(p.licencia), (p.diagramas || []).map(diagramaWebLabel).join(', '),
+    p.vinculo_interno == null ? '' : p.vinculo_interno ? 'Sí' : 'No', p.vinculo_nombre || '', p.vinculo_relacion || '', p.cv_path ? 'Sí' : 'No']; });
   downloadXlsx(`Postulaciones_web_${todayISO()}.xlsx`, [{ name: 'Postulaciones', title: 'Postulaciones web', note: `${rows.length} postulaciones`,
     columns: cols.map(([header, width]) => ({ header, width })), rows }]);
   toast(`Excel descargado: ${rows.length} postulaciones`, 'ok');
@@ -214,6 +216,15 @@ async function refrescarResumen() {
   if (data) set({ resumenPost: data });
 }
 
+// Familiar o conocido en EFiS: quién es (cruce con la nómina activa) y la autorización que requiere
+function vinculoBox(p) {
+  const hay = enNomina(p.vinculo_nombre, state.nomina);
+  return html`<div class="pw-coinc pw-coinc--media"><b>Familiar o conocido en EFiS · requiere autorización corporativa</b>
+    <span>${vinculoTexto(p)}</span>
+    ${hay.length ? html`<ul>${hay.slice(0, 3).map((n) => html`<li>En nómina: ${n.nombre} · ${[n.puesto || n.funcion, n.sector, n.yacimiento].filter(Boolean).join(' · ')}</li>`)}</ul>`
+      : html`<small class="pw-sub">No figura en la nómina activa con ese nombre.</small>`}</div>`;
+}
+
 function detalle(el, p) {
   if (!p) return;
   const b = busqDe(p);
@@ -224,6 +235,7 @@ function detalle(el, p) {
     <div class="pw-det">
       ${b ? html`<div class="pw-coinc pw-coinc--${c.nivel}"><b>Coincidencia ${NIVEL_TXT[c.nivel].toLowerCase()}</b>
         ${c.faltas.length ? html`<ul>${c.faltas.map((f) => html`<li>${f}</li>`)}</ul>` : html`<span>Cumple los requisitos de la búsqueda</span>`}</div>` : ''}
+      ${p.vinculo_interno ? vinculoBox(p) : ''}
       <div class="pw-etqs">${etiquetas(p)}</div>
       <dl class="pw-kv">
         ${fila('N.º', p.nro)}${fila('DNI', p.dni)}${fila('Celular', p.telefono)}${fila('Mail', p.mail)}${fila('Nacimiento', p.nacimiento ? p.nacimiento.split('-').reverse().join('/') : '')}
@@ -266,11 +278,13 @@ async function pasarACandidato(el, p) {
   if (existente && !(await confirmDialog(`${existente.nombre} ya está cargado como candidato. ¿Completar sus datos vacíos con esta postulación?`, { ok: 'Completar' }))) return;
   const resumen = [`Postulación web ${p.nro}`, b ? `${b.puesto} · ${nombreYac(b.yacimiento)}` : `Banco · ${p.area_interes}`,
     `Experiencia: ${experienciaLabel(p.experiencia)}`, `Licencia: ${licenciaLabel(p.licencia)}`, `Residencia: ${residenciaTexto(p)}`,
-    `Estudios: ${estudiosLabel(p.estudios)}`, p.ultima_empresa ? `Última empresa: ${p.ultima_empresa}` : ''].filter(Boolean).join(' · ');
+    `Estudios: ${estudiosLabel(p.estudios)}`, p.ultima_empresa ? `Última empresa: ${p.ultima_empresa}` : '',
+    p.vinculo_interno ? `Familiar o conocido en EFiS: ${vinculoTexto(p)}` : ''].filter(Boolean).join(' · ');
   const datosCand = {
     nombre: p.nombre, dni: p.dni, telefono: p.telefono, mail: p.mail, localidad: p.provincia && p.provincia !== 'Neuquén' ? `${p.localidad} (${p.provincia})` : p.localidad, fecha_nacimiento: p.nacimiento,
     area: b?.yacimiento || null, servicio: b?.area || (p.area_interes || '').split(' · ')[0] || null, posicion: b?.puesto || null,
     subsector: b?.especialidad || (p.area_interes || '').split(' · ')[1] || null,
+    vinculo_interno: vinculoTexto(p) || null,
   };
   let candId;
   if (existente) {

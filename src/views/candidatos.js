@@ -388,7 +388,8 @@ function cabeceraFicha(c, nav) {
     <div class="fh-txt"><h2>${c.nombre}</h2>${sub ? html`<p class="drawer-sub">${sub}</p>` : ''}
       <div class="fh-chips"><span class="fh-chip fh-chip--etapa">${state.stageMap[c.stage]?.label || c.stage}</span>
         ${d?.agendado ? html`<span class="fh-chip">Turno ${dmy(d.agendado)}</span>` : d ? html`<span class="fh-chip fh-chip--${d.nivel}" title="Días en la etapa y plazo">${d.dias} ${d.dias === 1 ? 'día' : 'días'} · plazo ${d.plazo}</span>` : ''}
-        ${silla ? html`<span class="fh-chip ${c._silla ? '' : 'fh-chip--vacia'}">${silla}</span>` : ''}</div></div>
+        ${silla ? html`<span class="fh-chip ${c._silla ? '' : 'fh-chip--vacia'}">${silla}</span>` : ''}
+        ${c.vinculo_interno ? html`<span class="fh-chip fh-chip--aviso" title="${c.vinculo_interno} · requiere autorización corporativa">Vínculo interno</span>` : ''}</div></div>
     ${nav ? html`<div class="fh-nav" role="group" aria-label="Pasar de candidato"><button type="button" class="icon-btn" data-nav="-1" aria-label="Candidato anterior" title="Anterior (←)" ${nav.i === 0 ? 'disabled' : ''}>‹</button><span>${nav.i + 1} de ${nav.n}</span><button type="button" class="icon-btn" data-nav="1" aria-label="Candidato siguiente" title="Siguiente (→)" ${nav.i === nav.n - 1 ? 'disabled' : ''}>›</button></div>` : ''}
     ${pts ? html`<div class="fh-pts fh-pts--${pts.tono}" title="${pts.varias ? `Promedio de ${pts.calificados} evaluaciones` : 'Puntaje de la evaluación'}"><b>${pts.pct} %</b><small>${pts.nivel}</small></div>` : ''}
   </div>`;
@@ -443,6 +444,7 @@ export function openCandidate(id, { volver, pane, lista } = {}) {
           ${pickField('Especialidad', 'subsector', c.subsector, [SUBSECTORES, state.candidates.map((x) => x.subsector)])}
           ${pickField('Posición', 'posicion', c.posicion, state.candidates.map((x) => x.posicion))}
           ${pickField('Procedencia', 'procedencia', c.procedencia, [state.candidates.map((x) => x.procedencia), state.positions.map((x) => x.procedencia)])}
+          ${field('Familiar o conocido en EFiS', 'vinculo_interno', c.vinculo_interno, { span: 2 })}
           ${field('CV recibido', 'cv_recibido', c.cv_recibido, { type: 'date' })}
           ${field('En entrevista', 'en_entrevista', c.en_entrevista, { type: 'date' })}
           ${field('Validación RRLL', 'validacion_rrll', c.validacion_rrll, { type: 'date' })}

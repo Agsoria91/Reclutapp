@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validarPostulacion, coincidencia, diagramaWeb, postulaATodo, aLimpiar, requisitosTexto, estudiosDescarta, residenciaTexto } from '../src/lib/postulacion.js';
+import { validarPostulacion, coincidencia, diagramaWeb, postulaATodo, aLimpiar, requisitosTexto, estudiosDescarta, residenciaTexto, enNomina, vinculoTexto } from '../src/lib/postulacion.js';
 
-const ok = { busqueda_id: 'b1', estudios: 'sec_completo', provincia: 'Neuquén', residencia: 'nyc', nombre: 'Persona Ficticia', dni: '30.123.456', telefono: '299 512-3456', localidad: 'Añelo', experiencia: '2a5', licencia: 'profesional', acepta: true };
+const ok = { busqueda_id: 'b1', estudios: 'sec_completo', provincia: 'Neuquén', residencia: 'nyc', nombre: 'Persona Ficticia', dni: '30.123.456', telefono: '299 512-3456', localidad: 'Añelo', experiencia: '2a5', licencia: 'profesional', vinculo: 'no', acepta: true };
 
 test('validación por paso y secundario incompleto', () => {
   assert.deepEqual(validarPostulacion(ok), {});
@@ -23,6 +23,19 @@ test('provincia y residencia', () => {
   assert.equal(residenciaTexto({ provincia: 'Río Negro', residencia: 'no_vive' }), 'Río Negro');
   assert.equal(residenciaTexto({ provincia: 'Neuquén', residencia: 'mas2' }), 'Neuquén · más de 2 años');
   assert.equal(residenciaTexto({ residencia: 'nyc' }), 'Neuquén · nacido y criado');
+});
+
+test('familiar o conocido en EFiS', () => {
+  assert.ok(validarPostulacion({ ...ok, vinculo: '' }, 2).vinculo);
+  const e = validarPostulacion({ ...ok, vinculo: 'si' }, 2);
+  assert.ok(e.vinculo_nombre && e.vinculo_relacion);
+  assert.deepEqual(validarPostulacion({ ...ok, vinculo: 'si', vinculo_nombre: 'Ana Gómez', vinculo_relacion: 'Otro familiar' }, 2), {});
+  assert.equal(vinculoTexto({ vinculo_interno: true, vinculo_nombre: 'Ana Gómez', vinculo_relacion: 'Otro familiar' }), 'Ana Gómez · Otro familiar');
+  assert.equal(vinculoTexto({ vinculo_interno: false }), '');
+  const nom = [{ nombre: 'GOMEZ, Ana María', estado: 'activo' }, { nombre: 'Gómez Ana', estado: 'baja' }, { nombre: 'Pérez Juan', estado: 'activo' }];
+  assert.equal(enNomina('ana gomez', nom).length, 1);
+  assert.equal(enNomina('Ana', nom).length, 0);
+  assert.equal(enNomina('Juan Perez', nom)[0].nombre, 'Pérez Juan');
 });
 
 test('diagrama de la silla a opción web', () => {

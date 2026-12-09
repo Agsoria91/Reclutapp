@@ -30,3 +30,6 @@
 [data-theme="dark"] .pw-nivel--baja, [data-theme="dark"] .pw-coinc--baja, [data-theme="dark"] .pw-tag--todo { background: #3d1a17; color: #f2b8b2; }
 [data-theme="dark"] .pw-tag--cand { background: #17304a; color: #a9cdee; }
 @media (max-width: 640px) { .pw-kv { grid-template-columns: 1fr; } }
+.pw-tag--vinc { background: #fff4d6; color: #8a6100; }
+[data-theme="dark"] .pw-tag--vinc { background: #3d3214; color: #f3d98a; }
+.pw-coinc small.pw-sub { margin-top: 4px; opacity: .85; }

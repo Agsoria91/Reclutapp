@@ -18,7 +18,7 @@ export const sigueEnOtroProceso = (c) => otrasEntrevistas(c).some((x) => x.stage
 // actualizar en todas sus entrevistas a la vez.
 export const CAMPOS_PERSONA = ['nombre', 'dni', 'cuil', 'fecha_nacimiento', 'telefono', 'mail', 'domicilio', 'localidad',
   'codigo_postal', 'provincia', 'procedencia', 'talle_mameluco', 'talle_botas', 'talle_campera',
-  'emergencia_nombre', 'emergencia_parentesco', 'emergencia_telefono', 'emergencia_mail'];
+  'emergencia_nombre', 'emergencia_parentesco', 'emergencia_telefono', 'emergencia_mail', 'vinculo_interno'];
 
 // El archivo del CV puede estar compartido entre entrevistas de la misma persona.
 export const cvCompartido = (path, exceptId) => !!path && state.candidates.some((x) => x.id !== exceptId && x.cv_path === path);
