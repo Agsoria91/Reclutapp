@@ -26,7 +26,7 @@ const deProv = (p) => !provincia || (p.provincia || (p.residencia === 'no_vive' 
 
 const nombreYac = (c) => YACIMIENTOS.find((y) => y.codigo === c)?.nombre || c || '';
 const fecha = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '');
-const link = () => `${location.origin}${location.pathname}#/postular`;
+const link = () => `${location.origin}${location.pathname.replace(/[^/]*$/, "")}postulate/`;
 const DIAG_SILLA = [['7x7', '7x7'], ['2x1', '10x5'], ['LaV', 'Lun a Vie']];
 
 async function cargar(el) {
