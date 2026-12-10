@@ -26,13 +26,15 @@ test('autorización corporativa', () => {
   assert.equal(tieneVinculo({ vinculo_interno: '  ' }), false);
   assert.equal(faltaAutorizacion(v), true);
   assert.equal(faltaAutorizacion({ ...v, autorizacion_corporativa: '2026-12-09' }), false);
-  assert.equal(proximoPaso({ ...v, stage: 'propuesta' }, HOY), 'Pedir autorización corporativa');
-  assert.equal(proximoPaso({ ...v, stage: 'entrevista' }, HOY), 'Definir resultado de la entrevista');
-  assert.equal(bloqueaPorAutorizacion({ ...v, stage: 'propuesta' }, orden), false);
-  assert.equal(bloqueaPorAutorizacion({ ...v, stage: 'examen_medico' }, orden), true);
+  assert.equal(proximoPaso({ ...v, stage: 'propuesta' }, HOY), 'Enviar a examen médico', 'no frena el avance');
+  assert.equal(proximoPaso({ ...v, stage: 'apto', _silla: {} }, HOY), 'Pedir autorización corporativa');
+  assert.equal(proximoPaso({ ...v, stage: 'apto' }, HOY), 'Asignar silla');
+  assert.equal(bloqueaPorAutorizacion({ ...v, stage: 'examen_medico' }, orden), false);
+  assert.equal(bloqueaPorAutorizacion({ ...v, stage: 'apto' }, orden), false);
+  assert.equal(bloqueaPorAutorizacion({ ...v, stage: 'proximo_ingreso' }, orden), true);
   assert.equal(bloqueaPorAutorizacion({ ...v, stage: 'ingresado' }, orden), true);
   assert.equal(bloqueaPorAutorizacion({ ...v, stage: 'cancelado' }, orden), false);
-  assert.equal(bloqueaPorAutorizacion({ ...v, stage: 'apto', autorizacion_corporativa: '2026-12-09' }, orden), false);
+  assert.equal(bloqueaPorAutorizacion({ ...v, stage: 'proximo_ingreso', autorizacion_corporativa: '2026-12-09' }, orden), false);
   assert.equal(bloqueaPorAutorizacion({ stage: 'apto' }, orden), false);
 });
 

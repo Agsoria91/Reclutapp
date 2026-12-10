@@ -17,7 +17,7 @@ import { celebrate } from '../posiciones.js';
 const HITO_CAMPOS = ['en_entrevista', 'validacion_rrll', 'epo', 'aptitud_recibida', 'aptitud', 'fecha_ingreso', 'interconsulta', 'interconsulta_cierre'];
 
 // Campo "Autorización corporativa": visible con vínculo cargado y obligatorio si la etapa lo pide.
-// Quien ya estaba en examen médico o después no se frena (la base aplica la misma regla).
+// Quien ya estaba en Próximo ingreso o después no se frena (la base aplica la misma regla).
 function bindAutorizacion(form, c) {
   const vinc = form.elements.vinculo_interno;
   const aut = form.elements.autorizacion_corporativa;
@@ -84,7 +84,7 @@ export function bindGuardar({ root, form, c, lista, volver, paneActual, abrir })
     if (!yaEstaba && bloqueaPorAutorizacion(data, stageOrder)) {
       revisarAutorizacion();
       form.elements.autorizacion_corporativa?.reportValidity();
-      return toast('Tiene un familiar o conocido en EFiS: cargá la fecha de autorización corporativa para pasar a examen médico.', 'error');
+      return toast('Tiene un familiar o conocido en EFiS: cargá la fecha de autorización corporativa para pasar a próximo ingreso.', 'error');
     }
     // volver a una etapa anterior: ofrecer borrar las fechas de las etapas posteriores
     if (c.id && data.stage !== 'cancelado' && stageOrder(data.stage) < stageOrder(c.stage)) {
