@@ -9,7 +9,7 @@ import { positionKpis } from '../lib/kpis.js';
 import { mascot } from '../components/mascot.js';
 import { mHead, mKpis } from '../components/moderno.js';
 import { loadLocal, saveLocal } from '../components/ui.js';
-import { PARTIDA, PERIODOS, HORAS_REPORTE_SEMANA, desdeDe, diasParaCubrir, porMes, confiabilidad, etapas, horasAhorradas } from '../lib/impacto.js';
+import { PARTIDA, PERIODOS, HORAS_REPORTE_SEMANA, desdeDe, diasParaCubrir, porMes, confiabilidad, etapas, horasAhorradas, procesoCandidato } from '../lib/impacto.js';
 
 const CLAVE = 'reclutapp.impacto.periodo';
 let periodo = loadLocal(CLAVE, '90');
@@ -68,6 +68,7 @@ export function render(el) {
   const venc = positionKpis(state.positions, hoy).vencidas;
   const conf = confiabilidad(state.positions);
   const tramos = etapas(state.candidates, desde, hoy);
+  const proc = procesoCandidato(state.candidates, state.historial, desde, hoy);
   const horas = horasAhorradas(hoy, desde);
   const consultas = u ? Object.values(u.consultas || {}).reduce((s, n) => s + n, 0) : null;
   const dif = cob.mediana != null ? cob.mediana - PARTIDA.dias : 0;
@@ -97,7 +98,8 @@ export function render(el) {
         <div class="im-ley"><span><i class="im-c1"></i>Antes de la medición</span><span><i class="im-c2"></i>Desde la medición</span><span><i class="im-c3"></i>Partida</span></div>
       </section>
       <section class="card"><h2 class="card-title">Dónde se tarda más</h2>
-        <p class="im-sub">Días promedio de cada tramo · ingresos del período</p>
+        <p class="im-sub">Desde la entrevista o la asignación a la silla hasta el ingreso · ingresos del período</p>
+        <div class="im-proceso"><b>${proc.mediana ?? '—'}${proc.mediana != null ? ' días' : ''}</b><span>Proceso del candidato · mediana de ${proc.n} ${proc.n === 1 ? 'ingreso' : 'ingresos'}</span></div>
         <table class="tabla im-tabla" data-no-ordenar><thead><tr><th class="im-izq">Tramo</th><th class="num">Días</th><th class="num">Plazo</th></tr></thead>
         <tbody>${tramos.map((t) => html`<tr class="${t.plazo && t.dias > t.plazo ? 'im-pasado' : ''}"><td>${t.label} <small class="muted">${t.n ? `(${t.n})` : ''}</small></td><td class="num">${t.dias ?? '—'}</td><td class="num muted">${t.plazo ?? '—'}</td></tr>`)}</tbody></table>
       </section>
