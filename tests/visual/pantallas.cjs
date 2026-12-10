@@ -151,6 +151,17 @@ const POST = [
     await p.context().route(/rpc\/uso_resumen/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(USO) }));
     await go(p, 'posiciones', 400); await go(p, 'usuarios', 1200); await p.evaluate(() => { const c = document.querySelector('#uso-box')?.closest('section'); if (c) window.scrollTo(0, c.getBoundingClientRect().top + window.scrollY - 80); }); await p.waitForTimeout(300); await snap(p, '100-usuarios-uso');
   }
+  { // Impacto (datos ficticios: fechas de inicio inventadas sobre las sillas demo)
+    await p.context().route(/rpc\/impacto_resumen/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ consultas: { lectura: 41, supervisor: 33, facilitador: 10 }, personas: 9, postulaciones: 57, a_candidato: 12 }) }));
+    await go(p, 'impacto', 600);
+    await p.evaluate(async () => {
+      const s = await import('/src/lib/store.js');
+      const menos = (iso, n) => new Date(Date.parse(iso) - n * 864e5).toISOString().slice(0, 10);
+      s.state.positions.forEach((x, i) => { if (x.fecha_ingreso && i % 6) x.fecha_inicio = menos(x.fecha_ingreso, 45 + ((i * 23) % 60)); });
+      s.set({});
+    });
+    await p.waitForTimeout(500); await snap(p, '105-impacto');
+  }
   await go(p, 'presentar', 1200); await snap(p, '46-presentar');
   await go(p, 'historial?id=p1', 1200); await snap(p, '47-historial');
   await go(p, 'login', 900); await snap(p, '48-login');
