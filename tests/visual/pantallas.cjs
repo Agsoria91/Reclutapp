@@ -261,6 +261,15 @@ const POST = [
   await p.keyboard.press('Escape'); await go(p, 'candidatos'); await tab(p, 'listado'); await p.click('tr[data-id] >> nth=4'); await p.waitForTimeout(700); const antes = await p.textContent('.fh-nav span');
   await p.click('[data-siguiente]'); await p.waitForTimeout(1500); console.log('  guardar y siguiente:', antes, '→', await p.textContent('.fh-nav span').catch(() => 'sin ficha'));
   await p.context().close();
+  p = await page({});
+  await go(p, 'candidatos'); await p.evaluate(async () => {
+    const { state } = await import('/src/lib/store.js');
+    const c = state.candidates.find((x) => x.stage === 'propuesta');
+    Object.assign(c, { vinculo_interno: 'Ramiro Ejemplo · Otro familiar', autorizacion_corporativa: null });
+    const m = await import('/src/views/candidatos.js'); m.openCandidate(c.id);
+  }); await p.waitForTimeout(700); await snap(p, '106-ficha-vinculo');
+  await p.click('.etapas [data-etapa="examen_medico"]'); await p.click('.ficha-acciones button.btn--primary[type=submit]'); await p.waitForTimeout(700); await snap(p, '106b-ficha-falta-autorizacion');
+  await p.context().close();
   p = await page({ mobile: true });
   await go(p, 'posiciones', 1200); await snap(p, '96-movil-resumen-dia');
   await p.evaluate(async () => { const m = await import('/src/views/candidatos.js'); m.openCandidate('c-dup'); }); await p.waitForTimeout(700); await snap(p, '97-movil-ficha');

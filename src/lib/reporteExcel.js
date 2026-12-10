@@ -46,6 +46,7 @@ const FICHA_COLS = [
   // proceso
   ['CV recibido', 12], ['En entrevista', 12], ['Entrevista OK', 9], ['Validación RRLL', 12], ['EPO (examen)', 12], ['Clínica', 12],
   ['Aptitud recibida', 12], ['Aptitud', 16], ['Fecha de ingreso', 12], ['Días CV → ingreso', 9], ['Motivos de baja', 24], ['Comentarios', 30],
+  ['Familiar o conocido en EFiS', 28], ['Autorización corporativa', 12],
   ['CV cargado', 8],
   // nómina
   ['Nº personal', 10], ['CECO', 12], ['POS (nómina)', 11], ['Yacimiento (nómina)', 11], ['Función (nómina)', 20], ['DDJJ', 10], ['Regalo kit', 10],
@@ -69,6 +70,7 @@ export function fichaCompletaSheet(cands, { incluirSinFicha = true, titulo = 'Fi
     c?.emergencia_nombre || n?.emergencia_nombre, c?.emergencia_parentesco || n?.emergencia_parentesco, c?.emergencia_telefono || n?.emergencia_telefono, c?.emergencia_mail || n?.emergencia_mail,
     c?.cv_recibido, c?.en_entrevista, c ? (c.entrevista_ok ? 'Sí' : 'No') : '', c?.validacion_rrll, c?.epo, c?.clinica, c?.aptitud_recibida, c?.aptitud,
     c?.fecha_ingreso || p?.fecha_ingreso || n?.fecha_ingreso, days(c?.cv_recibido, c?.fecha_ingreso), (c?.motivos_baja || []).join(', '), c?.comentarios,
+    c?.vinculo_interno, c?.autorizacion_corporativa,
     c ? (c.cv_path ? 'Sí' : 'No') : '',
     n?.nro_pers, n?.ceco, n?.pos, n?.yacimiento, n?.funcion || n?.titling, n?.ddjj, n?.regalo_kit, n?.estado, n?.fecha_baja,
   ];
