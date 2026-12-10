@@ -115,7 +115,7 @@ export function render(el) {
 
   el.innerHTML = String(html`
   ${mHead({ titulo: 'Candidatos', sub: `${fmtInt(kg.total)} candidatos PP · ${fmtInt(kg.activos)} en proceso`,
-    acciones: staff ? html`<button class="btn btn--ghost" data-act="carga-masiva">Carga masiva</button><button class="btn btn--primary" data-act="new">+ Nuevo candidato</button>` : '' })}
+    acciones: staff ? html`<a class="btn btn--ghost" href="#/cargacv">Carga rápida de CVs</a><button class="btn btn--ghost" data-act="carga-masiva">Carga masiva</button><button class="btn btn--primary" data-act="new">+ Nuevo candidato</button>` : '' })}
   ${mBarra({ seccion: 'candidatos', buscar: staff ? { id: 'cand-search', placeholder: 'Buscar nombre, DNI, mail o teléfono', valor: search } : null,
     nFiltros: chips.length })}
   ${mChips([...(grupo && grupo !== 'todos' ? [{ attrs: 'data-kpi="todos"', texto: grupo === 'proceso' ? 'En proceso' : grupo === 'ingresados' ? 'Ingresados' : 'Cancelados' }] : []),

@@ -32,6 +32,7 @@ const ROUTES = {
   candidatos: { load: () => import('./views/candidatos.js'), label: 'Candidatos' },
   impacto: { load: () => import('./views/impacto.js'), label: 'Impacto' },
   postulaciones: { load: () => import('./views/postulaciones.js'), label: 'Postulaciones', staff: true },
+  cargacv: { load: () => import('./views/cargaRapida.js'), label: 'Carga rápida de CVs', staff: true, padre: 'candidatos' },
   postular: { load: () => import('./views/postular.js'), bare: true, publico: true },
   misentrevistas: { load: () => import('./views/misEntrevistas.js'), label: 'Mis entrevistas', entrev: true },
   missillas: { load: () => import('./views/misSillas.js'), label: 'Mis sillas', entrev: true },
@@ -139,6 +140,7 @@ const habilitado = () => state.canRead || state.isEntrevistador || state.isFacil
 function shell(name) {
   const r = ROUTES[name];
   if (r.bare) return html`<main id="view" class="view view--bare"></main>`;
+  const activo = r.padre || name; // pantallas internas marcan a su sección
   const navItems = Object.entries(ROUTES).filter(([, v]) => v.label && permitida(v));
   return html`
   <a href="#view" class="skip">Saltar al contenido</a>
@@ -158,7 +160,7 @@ function shell(name) {
         <button type="button" class="nav-plegar" id="btn-lateral" aria-label="${lateralCorto() ? 'Expandir barra lateral' : 'Contraer barra lateral'}" title="${lateralCorto() ? 'Expandir' : 'Contraer'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${lateralCorto() ? 'M9 6l6 6-6 6' : 'M15 6l-6 6 6 6'}"/></svg></button>
       </div>
       ${GRUPOS.map(([g, ks]) => { const items = ks.map((k) => navItems.find(([n]) => n === k)).filter(Boolean); return items.length ? html`<div class="nav-grupo"><span class="nav-gtit">${g}</span>
-        ${items.map(([k, v]) => html`<a href="#/${k}" class="${k === name ? 'is-active' : ''}" ${k === name ? html`aria-current="page"` : ''} title="${v.label}"><span class="nav-ini" aria-hidden="true">${INICIALES[k] || v.label.slice(0, 2).toUpperCase()}</span><span class="nav-ico">${icono(k)}</span><span class="nav-txt">${v.label}</span></a>`)}</div>` : ''; })}
+        ${items.map(([k, v]) => html`<a href="#/${k}" class="${k === activo ? 'is-active' : ''}" ${k === activo ? html`aria-current="page"` : ''} title="${v.label}"><span class="nav-ini" aria-hidden="true">${INICIALES[k] || v.label.slice(0, 2).toUpperCase()}</span><span class="nav-ico">${icono(k)}</span><span class="nav-txt">${v.label}</span></a>`)}</div>` : ''; })}
       ${state.session ? html`<div class="nav-pie">
         <span class="nav-user" title="${state.session.user.email}"><b>${state.session.user.email.split('@')[0]}</b><small>${rolTxt()}</small></span>
         <button type="button" class="nav-acc" data-act="pass" title="Mi contraseña">${icono('llave')}<span class="nav-txt">Mi contraseña</span></button>
@@ -191,7 +193,7 @@ function shell(name) {
     const inf = INFERIOR.map((k) => navItems.find(([n]) => n === k)).filter(Boolean).slice(0, 4);
     if (inf.length < 2) return '';
     const mas = navItems.length > inf.length;
-    return html`<nav class="barra-inf" aria-label="Accesos rápidos">${inf.map(([k, v]) => html`<a href="#/${k}" class="${k === name ? 'is-on' : ''}" ${k === name ? html`aria-current="page"` : ''}>${icono(k)}<span>${v.label}</span></a>`)}
+    return html`<nav class="barra-inf" aria-label="Accesos rápidos">${inf.map(([k, v]) => html`<a href="#/${k}" class="${k === activo ? 'is-on' : ''}" ${k === activo ? html`aria-current="page"` : ''}>${icono(k)}<span>${v.label}</span></a>`)}
       ${mas ? html`<button type="button" data-menu-abrir aria-controls="menu-secciones"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Más</span></button>` : ''}</nav>`;
   })()}
   <footer class="foot"><span>EFiS · Energy Field Services — Recursos Humanos</span><span>Cuenca Neuquina · 38°57′S 68°04′O</span></footer>`;
