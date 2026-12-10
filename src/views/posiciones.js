@@ -243,12 +243,12 @@ function groupBlock(key, ps, today, staff) {
       <span class="group-meta ${faltan ? '' : 'muted'}">${faltan ? html`faltan <b>${faltan}</b>` : 'completo'}</span>
       <span class="group-meta hide-sm ${late ? 'is-late-txt' : 'muted'}">${proximo ? html`objetivo ${fmtMonth(proximo, { short: true })}` : ''}</span>
     </summary>
-    <div class="table-wrap"><table class="tbl tbl--pos tbl--tarjetas ${staff ? 'is-clickable' : ''}">
+    <div class="table-wrap"><table class="tbl tbl--pos tbl--tarjetas is-clickable">
       <thead><tr>
         <th>Puesto</th><th>Persona asignada</th><th class="hide-sm">Procedencia</th><th class="hide-sm">Localidad</th>
         <th>Estado</th><th>Mes obj.</th>${staff ? html`<th class="hide-sm num">Básico</th>` : ''}
       </tr></thead>
-      <tbody>${ps.map((p) => html`<tr data-id="${p.id}" ${raw(staff ? 'tabindex="0"' : '')}>
+      <tbody>${ps.map((p) => html`<tr data-id="${p.id}" tabindex="0">
           <td data-th="Puesto"><strong>${p.puesto}</strong>
             <small class="muted block">${[p.diagrama, p.turno, convenioLabel(p)].filter(Boolean).join(' · ')}</small></td>
           <td data-th="Persona">${hasPerson(p) ? html`${p.candidato_nombre}${(p.candidate_id || p.tiene_ficha) ? '' : html` <span class="tag" title="Sin ficha en Candidatos PP">sin ficha</span>`}` : html`<span class="muted">— vacante —</span>`}
@@ -285,7 +285,7 @@ function bind(el) {
   if (!el._bound) {
     el._bound = true;
     el.addEventListener('click', onClick);
-    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('tr[data-id]')) openEditor(e.target.dataset.id); if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-et-sector]')) { e.preventDefault(); e.target.click(); } });
+    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('tr[data-id]')) abrirSilla(e.target.dataset.id); if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-et-sector]')) { e.preventDefault(); e.target.click(); } });
     el.addEventListener('change', (e) => {
       const m = e.target.closest('[data-multi-opt]');
       if (m) {
@@ -401,7 +401,13 @@ function onClick(e) {
     render(el); return;
   }
   const tr = e.target.closest('tr[data-id]');
-  if (tr && state.isStaff) openEditor(tr.dataset.id);
+  if (tr) abrirSilla(tr.dataset.id);
+}
+
+// RRHH edita la silla; el lector abre el caso en solo lectura
+function abrirSilla(id) {
+  if (state.isStaff) openEditor(id);
+  else import('../components/caso.js').then((m) => m.abrirCaso(id));
 }
 
 // ---------------------------------------------------------------------------

@@ -32,6 +32,7 @@ export const state = {
   isEntrevistador: false,
   isFacilitador: false, // carga el parte diario de sus cuadrillas (solo por funciones de la base)
   isLiquidador: false,  // RRHH con permiso para la liquidación estimada
+  isSeguimiento: false, // lector que abre el caso de cada persona (solo lectura, sin datos sensibles)
   loadedAt: null,
 };
 
@@ -47,13 +48,15 @@ export async function refreshAuth() {
   let isEntrevistador = false;
   let isFacilitador = false;
   let isLiquidador = false;
+  let isSeguimiento = false;
   if (session) {
-    const [st, rd, en, fa, li] = await Promise.all([sb.rpc('is_staff'), sb.rpc('puede_leer'), sb.rpc('es_entrevistador'), sb.rpc('es_facilitador'), sb.rpc('is_liquidador')]);
+    const [st, rd, en, fa, li, sg] = await Promise.all([sb.rpc('is_staff'), sb.rpc('puede_leer'), sb.rpc('es_entrevistador'), sb.rpc('es_facilitador'), sb.rpc('is_liquidador'), sb.rpc('es_seguimiento')]);
     isStaff = !st.error && st.data === true;
     canRead = isStaff || (!rd.error && rd.data === true);
     isEntrevistador = !isStaff && !en.error && en.data === true;
     isFacilitador = !isStaff && !fa.error && fa.data === true;
     isLiquidador = isStaff && !li.error && li.data === true;
+    isSeguimiento = !isStaff && canRead && !sg.error && sg.data === true;
   }
   state.session = session;
   state.isStaff = isStaff;
@@ -61,6 +64,7 @@ export async function refreshAuth() {
   state.isEntrevistador = isEntrevistador;
   state.isFacilitador = isFacilitador;
   state.isLiquidador = isLiquidador;
+  state.isSeguimiento = isSeguimiento;
   state.authChecked = true;
 }
 

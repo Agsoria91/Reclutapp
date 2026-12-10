@@ -133,7 +133,7 @@ const INFERIOR = ['posiciones', 'candidatos', 'entrevistas', 'nomina', 'mapa'];
 
 // Quién puede entrar a cada sección
 const permitida = (r) => (r.publico ? true : r.fac ? state.isFacilitador : r.entrev ? state.isEntrevistador : state.canRead && (!r.staff || state.isStaff));
-const rolTxt = () => (state.isStaff ? (state.isLiquidador ? 'RRHH · Liquidador' : 'RRHH') : state.canRead ? 'Lectura' : state.isEntrevistador ? 'Entrevistador' : state.isFacilitador ? 'Facilitador' : 'Sin permisos');
+const rolTxt = () => (state.isStaff ? (state.isLiquidador ? 'RRHH · Liquidador' : 'RRHH') : state.canRead ? (state.isSeguimiento ? 'Lectura · Seguimiento' : 'Lectura') : state.isEntrevistador ? 'Entrevistador' : state.isFacilitador ? 'Facilitador' : 'Sin permisos');
 const inicio = () => (state.canRead ? '#/posiciones' : state.isEntrevistador ? '#/misentrevistas' : state.isFacilitador ? '#/parte' : '#/login');
 const habilitado = () => state.canRead || state.isEntrevistador || state.isFacilitador;
 

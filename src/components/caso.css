@@ -1,0 +1,12 @@
+/* Caso de una silla en solo lectura (lectores) */
+.caso { display: grid; gap: 18px; }
+.cs-pos { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--ir-line, #dadada); border-left: 4px solid var(--accent); border-radius: var(--r, 10px); background: var(--ir-card, #fff); }
+.cs-pos-l { display: block; font-size: 12px; color: var(--muted, #6b7a72); }
+.cs-pos-n { font-size: 26px; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.cs-tit { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--muted, #6b7a72); }
+.cs-datos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; margin: 0; }
+.cs-dato dt { font-size: 12px; color: var(--muted, #6b7a72); }
+.cs-dato dd { margin: 2px 0 0; }
+.cs-falta { color: var(--warn-text, #a15c00); font-weight: 600; }
+.caso .lt { margin-bottom: 12px; }
+@media (max-width: 560px) { .cs-datos { grid-template-columns: 1fr; } .cs-pos-n { font-size: 22px; } }
