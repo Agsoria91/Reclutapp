@@ -1,5 +1,6 @@
 // Propuesta laboral (carta oferta): datos del candidato y su silla que van al PDF.
 // Cálculos puros, sin dependencias del navegador (tienen pruebas).
+import { tituloDe } from './salarial.js';
 
 export const CONVENIOS = { PP: 'CCT 644/12 - Petroleros Privados de Río Negro, Neuquén y La Pampa' };
 export const MODALIDADES = ['Plazo Fijo (3 meses)', 'Plazo Fijo (6 meses)', 'Tiempo indeterminado'];
@@ -24,7 +25,19 @@ export const numero = (v) => {
 export const fmtPesos = (n) => `$ ${Number(n).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 export const textoBasico = (n) => (numero(n) ? `${fmtPesos(numero(n))} + Adicionales de Convenio` : '');
 
-export function datosPropuesta(c = {}, p = {}, { yacimientos = [] } = {}) {
+// Título del convenio (II letras / III romanos): primero el convenio de la silla, después el puesto de convenio
+// con esa categoría; la categoría sola solo si no hay otra pista ("I" puede ser letra del II o romano del III).
+export function tituloPropuesta(p = {}, puestos = []) {
+  const cat = String(p?.categoria || '').trim().toUpperCase();
+  if (/^III\b|servicios especiales/i.test(p?.convenio || '')) return 'III';
+  if (/^II\b|mantenimiento y producci/i.test(p?.convenio || '')) return 'II';
+  const pc = String(p?.puesto_convenio || '').trim().toLowerCase();
+  const m = puestos.filter((x) => String(x.puesto || '').trim().toLowerCase() === pc && String(x.categoria || '').toUpperCase() === cat);
+  if (m.length === 1) return m[0].titulo;
+  return tituloDe(cat) || '';
+}
+
+export function datosPropuesta(c = {}, p = {}, { yacimientos = [], puestos = [] } = {}) {
   const yac = yacimientos.find((y) => y.codigo === p?.yacimiento);
   return {
     saludo: saludoDe(c.nombre || p?.candidato_nombre),
@@ -33,6 +46,7 @@ export function datosPropuesta(c = {}, p = {}, { yacimientos = [] } = {}) {
     convenio: CONVENIOS[p?.encuadre || 'PP'] || p?.convenio || '',
     funcion: p?.puesto_convenio || p?.puesto || c.posicion || '',
     categoria: p?.categoria || '',
+    titulo: tituloPropuesta(p, puestos),
     basico: numero(p?.basico),
     modalidad: MODALIDADES[0],
     lugar: yac ? `${yac.nombre} (${yac.codigo})` : (p?.yacimiento || c.area || ''),

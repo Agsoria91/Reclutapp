@@ -150,7 +150,7 @@ export async function generarPdf(d, { firma = [], contactos = [], hoy = new Date
   // tira de datos destacados
   const tk = 191 + lineasLead.length * 15 + 8, hk = 70;
   const cols = [AN * 1.5 / 3.5, AN / 3.5, AN / 3.5];
-  const tit = tituloDe(d.categoria);
+  const tit = d.titulo || tituloDe(d.categoria);
   const kpis = [
     ['billetera', 'SUELDO BÁSICO (*)', d.basico ? fmtPesos(d.basico) : '-', '+ Adicionales de Convenio'],
     ['medalla', 'CATEGORÍA', d.categoria || '-', tit ? `Título ${tit}` : ''],
@@ -307,7 +307,7 @@ export function abrirPropuesta(cid) {
   const c = state.candidates.find((x) => x.id === cid);
   if (!c) return;
   const p = silladeCand(c);
-  const d = datosPropuesta(c, p, { yacimientos: YACIMIENTOS });
+  const d = datosPropuesta(c, p, { yacimientos: YACIMIENTOS, puestos: state.puestosConvenio || [] });
   const pl = plantillas().find((x) => x.tipo === 'propuesta');
   const ya = (state.avisos || []).filter((a) => a.candidate_id === c.id && a.tipo === 'propuesta').sort((a, b) => b.enviado_at.localeCompare(a.enviado_at))[0];
   const root = openDrawer(html`<form id="prop-form" class="form-grid">
@@ -319,6 +319,7 @@ export function abrirPropuesta(cid) {
     ${field('Convenio', 'convenio', d.convenio, { required: true, span: 2 })}
     ${field('Función', 'funcion', d.funcion)}
     ${field('Categoría', 'categoria', d.categoria, { required: true })}
+    ${field('Título del convenio', 'titulo', d.titulo, { options: [['', '—'], ['II', 'Título II · Mantenimiento y Producción'], ['III', 'Título III · Servicios Especiales']] })}
     ${field('Sueldo básico', 'basico', d.basico ? String(d.basico).replace('.', ',') : '', { required: true, hint: d.basico ? textoBasico(d.basico) : '' })}
     ${field('Modalidad de contrato', 'modalidad', d.modalidad, { required: true, options: MODALIDADES })}
     ${field('Lugar de trabajo', 'lugar', d.lugar, { span: 2 })}

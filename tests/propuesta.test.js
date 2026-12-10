@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { tieneGimnasio, datosPropuesta, faltantesPropuesta, fmtDni, numero, textoBasico, saludoDe, nombreArchivo } from '../src/lib/propuesta.js';
+import { tieneGimnasio, datosPropuesta, tituloPropuesta, faltantesPropuesta, fmtDni, numero, textoBasico, saludoDe, nombreArchivo } from '../src/lib/propuesta.js';
 
 test('formatos', () => {
   assert.equal(fmtDni('31637775'), '31.637.775');
@@ -27,4 +27,15 @@ test('gimnasio solo en Fortín de Piedra y Los Toldos II Este', () => {
   assert.equal(tieneGimnasio('Los Toldos II Este (LT2E)'), true);
   assert.equal(tieneGimnasio('Los Toldos I Norte (LT1N)'), false);
   assert.equal(tieneGimnasio('Agua Salada (ASAL)'), false);
+});
+
+test('título del convenio en la propuesta: la categoría I no alcanza sola', () => {
+  const puestos = [{ puesto: 'Ingresante (sin experiencia)', titulo: 'II', categoria: 'A' }, { puesto: 'Ingresante (sin experiencia)', titulo: 'III', categoria: 'I' },
+    { puesto: 'Oficial electricista', titulo: 'II', categoria: 'I' }, { puesto: 'Oficial electricista', titulo: 'III', categoria: 'VIII' }];
+  assert.equal(tituloPropuesta({ categoria: 'I', convenio: 'III - Servicios Especiales' }, puestos), 'III');
+  assert.equal(tituloPropuesta({ categoria: 'I', puesto_convenio: 'Ingresante (sin experiencia)' }, puestos), 'III');
+  assert.equal(tituloPropuesta({ categoria: 'I', puesto_convenio: 'Oficial electricista' }, puestos), 'II');
+  assert.equal(tituloPropuesta({ categoria: 'C' }, []), 'II');
+  assert.equal(tituloPropuesta({ categoria: 'IV' }, []), 'III');
+  assert.equal(datosPropuesta({}, { categoria: 'I', convenio: 'III - Servicios Especiales' }).titulo, 'III');
 });
