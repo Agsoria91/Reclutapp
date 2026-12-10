@@ -270,6 +270,33 @@ const POST = [
   }); await p.waitForTimeout(700); await snap(p, '106-ficha-vinculo');
   await p.click('.etapas [data-etapa="proximo_ingreso"]'); await p.click('.ficha-acciones button.btn--primary[type=submit]'); await p.waitForTimeout(700); await snap(p, '106b-ficha-falta-autorizacion');
   await p.context().close();
+  // Candidatos › Carga rápida de CVs (CV ficticios armados al vuelo)
+  p = await page({});
+  await go(p, 'cargacv', 1200); await snap(p, '107-carga-rapida-vacia');
+  const libre = await p.evaluate(async () => { const { state } = await import('/src/lib/store.js'); const s = state.positions.find((x) => !x.candidato_nombre && x.stage !== 'ingresado'); const c = state.candidates.find((x) => String(x.dni || '').length >= 7); return { area: s.yacimiento, sector: s.sector, dni: c?.dni }; });
+  const { cvsDemo } = require('./cvs-demo.cjs');
+  const cvs = await cvsDemo(path.join(OUT, '_cvs'), libre.dni);
+  await p.selectOption('#f-procedencia', 'Sindicato'); await p.waitForTimeout(200);
+  await p.selectOption('#f-area', libre.area); await p.waitForTimeout(200);
+  await p.selectOption('#f-servicio', libre.sector).catch(() => {}); await p.waitForTimeout(200);
+  await p.setInputFiles('input[data-archivos]', cvs); await p.waitForFunction(() => !document.querySelector('.cr-leyendo'), null, { timeout: 20000 }); await p.waitForTimeout(400);
+  await snap(p, '107b-carga-rapida-revision');
+  console.log('  carga rápida:', await p.evaluate(() => [...document.querySelectorAll('.cr-tabla tbody tr')].map((tr) => [...tr.querySelectorAll('input')].map((i) => i.value).concat(tr.querySelector('.cr-est')?.textContent, tr.querySelector('.cr-dest')?.textContent).join(' | '))));
+  // guardado con la base simulada: se registran los pedidos que haría la app
+  const pedidos = []; let nid = 0;
+  await p.route(/supabase\.co/, (r) => {
+    const q = r.request(); const u = q.url(); const m = q.method();
+    if (m === 'GET' || m === 'HEAD') return r.fallback();
+    const corto = u.replace(/^.*?(rest\/v1|storage\/v1|rpc)\//, '$1/').split('?')[0];
+    pedidos.push(m + ' ' + corto);
+    const body = /rest\/v1\/candidates/.test(u) && m === 'POST' ? JSON.stringify({ id: 'nuevo-' + (++nid) }) : /storage/.test(u) ? JSON.stringify({ Key: 'cvs/x' }) : '[]';
+    r.fulfill({ status: 200, contentType: 'application/json', body });
+  });
+  await p.click('#cr-guardar'); await p.waitForSelector('.cr-fin', { timeout: 20000 }); await p.waitForTimeout(400);
+  await snap(p, '107c-carga-rapida-terminada');
+  console.log('  carga rápida, pedidos:', pedidos.join(' · '));
+  fs.rmSync(path.join(OUT, '_cvs'), { recursive: true, force: true });
+  await p.context().close();
   p = await page({ mobile: true });
   await go(p, 'posiciones', 1200); await snap(p, '96-movil-resumen-dia');
   await p.evaluate(async () => { const m = await import('/src/views/candidatos.js'); m.openCandidate('c-dup'); }); await p.waitForTimeout(700); await snap(p, '97-movil-ficha');
