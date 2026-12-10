@@ -71,6 +71,7 @@ Triggers relevantes: `tg_candidates_hitos` (las fechas adelantan la etapa salvo 
 ## Historial de decisiones
 
 - Diseño actual: estilo IRIS con paleta EFiS, barra lateral fija agrupada, tira de indicadores, barras graduadas, ficha por pestañas, barra inferior en celular. Inicio en Posiciones.
+- Descartado por el usuario (10/12/2026): revisar la Matriz de Seguimiento de Ingresos (Excel) para sumarla a Ingresos; según el usuario, lo que hoy se usa ya está cubierto por la app y la postulación web.
 - Descartado por el usuario: diseño bento, fotos de fondo, animaciones "SCADA/telemetría", mapa dibujado (se mantiene el satelital real), cierre de mes, gráfico de residentes en Neuquén por yacimiento.
 - Cumpleaños/aniversarios: fijos según el día (no se pueden ocultar); en Agenda, Nómina y campanita.
 - Avisos de turno por clínica: plantillas `turno_synergys` y `turno_cmit` (se ofrecen al guardar un turno; usan `{fecha_turno}` con la hora de `turno_hora`). Cualquier clínica con plantilla `turno_<clínica>` funciona igual.
@@ -116,7 +117,6 @@ Triggers relevantes: `tg_candidates_hitos` (las fechas adelantan la etapa salvo 
 
 - Completar la fecha de inicio de las 41 sillas que no la tienen (la carga el usuario) para que el tiempo de cobertura sea confiable.
 - Cargar y publicar las primeras búsquedas en Postulaciones › Búsquedas y difundir el link `/postulate/` (la medición de postulaciones arranca ahí).
-- Próximo según prioridades: revisar con el usuario la Matriz de Seguimiento de Ingresos (Excel; solo encabezados, sin datos personales) para ver qué le falta a Ingresos.
 
 - Importar desde Novedades › Importar planilla las planillas de **julio** y **septiembre 2026** (año 2026) y dar de alta a los facilitadores con sus cuadrillas.
 
