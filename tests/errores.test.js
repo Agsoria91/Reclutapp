@@ -4,7 +4,7 @@ import { mensajeError } from '../src/lib/errores.js';
 
 test('traduce errores técnicos frecuentes', () => {
   assert.equal(mensajeError('TypeError: Failed to fetch'), 'Sin conexión con el servidor. Revisá internet y probá de nuevo.');
-  assert.equal(mensajeError('AUTORIZACION'), 'Tiene un familiar o conocido en EFiS: cargá la fecha de autorización corporativa para pasar a examen médico.');
+  assert.equal(mensajeError('AUTORIZACION'), 'Tiene un familiar o conocido en EFiS: cargá la fecha de autorización corporativa para pasar a próximo ingreso.');
   assert.equal(mensajeError('JWT expired'), 'La sesión venció. Volvé a ingresar.');
   assert.equal(mensajeError('new row violates row-level security policy for table "candidates"'), 'No tenés permiso para hacer este cambio.');
   assert.equal(mensajeError('duplicate key value violates unique constraint "positions_import_key_key"'), 'Ya existe una silla igual (mismo área, sector y puesto).');

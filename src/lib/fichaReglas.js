@@ -13,20 +13,19 @@ export const FECHAS_ETAPA = [
 const fmtDia = (d) => d.slice(8, 10) + '/' + d.slice(5, 7);
 
 // ---------------------------------------------------------------------------
-// Familiar o conocido en EFiS: requiere autorización corporativa para pasar a examen médico.
+// Familiar o conocido en EFiS: queda etiquetado y avanza; para pasar a Próximo ingreso necesita la autorización corporativa.
 export const tieneVinculo = (c) => !!String(c?.vinculo_interno || '').trim();
 export const faltaAutorizacion = (c) => tieneVinculo(c) && !c.autorizacion_corporativa;
-export const ETAPA_AUTORIZACION = 'examen_medico';
+export const ETAPA_AUTORIZACION = 'proximo_ingreso';
 export function bloqueaPorAutorizacion(data, orden) {
   return faltaAutorizacion(data) && data.stage !== 'cancelado' && orden(data.stage) >= orden(ETAPA_AUTORIZACION);
 }
-export const MSJ_AUTORIZACION = 'Tiene un familiar o conocido en EFiS: cargá la fecha de autorización corporativa para pasar a examen médico.';
+export const MSJ_AUTORIZACION = 'Tiene un familiar o conocido en EFiS: cargá la fecha de autorización corporativa para pasar a próximo ingreso.';
 
 // ---------------------------------------------------------------------------
 // Lo que hay que hacer con cada candidato según su etapa y sus fechas.
 export function proximoPaso(c, today) {
   const sinSilla = !c._silla && ['apto', 'proximo_ingreso'].includes(c.stage);
-  if (faltaAutorizacion(c) && ['entrevista_aprobada', 'validacion_rrll', 'propuesta'].includes(c.stage)) return 'Pedir autorización corporativa';
   switch (c.stage) {
     case 'cv_recibido': return 'Coordinar entrevista';
     case 'entrevista': return c.en_entrevista && c.en_entrevista > today ? `Entrevista ${fmtDia(c.en_entrevista)}` : 'Definir resultado de la entrevista';
@@ -37,7 +36,7 @@ export function proximoPaso(c, today) {
       if (c.interconsulta && !c.interconsulta_cierre) return 'Cerrar interconsulta';
       if (c.epo && c.epo > today) return `Examen ${fmtDia(c.epo)}`;
       return c.epo ? 'Esperar aptitud médica' : 'Enviar a examen médico';
-    case 'apto': return sinSilla ? 'Asignar silla' : 'Definir fecha de ingreso';
+    case 'apto': return sinSilla ? 'Asignar silla' : faltaAutorizacion(c) ? 'Pedir autorización corporativa' : 'Definir fecha de ingreso';
     case 'proximo_ingreso': return sinSilla ? 'Asignar silla' : c.fecha_ingreso ? `Ingresa ${fmtDia(c.fecha_ingreso)}` : 'Definir fecha de ingreso';
     default: return '';
   }

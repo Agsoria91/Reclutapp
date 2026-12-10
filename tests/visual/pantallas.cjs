@@ -264,11 +264,11 @@ const POST = [
   p = await page({});
   await go(p, 'candidatos'); await p.evaluate(async () => {
     const { state } = await import('/src/lib/store.js');
-    const c = state.candidates.find((x) => x.stage === 'propuesta');
+    const c = state.candidates.find((x) => x.stage === 'apto' && x._silla) || state.candidates.find((x) => x.stage === 'apto');
     Object.assign(c, { vinculo_interno: 'Ramiro Ejemplo · Otro familiar', autorizacion_corporativa: null });
     const m = await import('/src/views/candidatos.js'); m.openCandidate(c.id);
   }); await p.waitForTimeout(700); await snap(p, '106-ficha-vinculo');
-  await p.click('.etapas [data-etapa="examen_medico"]'); await p.click('.ficha-acciones button.btn--primary[type=submit]'); await p.waitForTimeout(700); await snap(p, '106b-ficha-falta-autorizacion');
+  await p.click('.etapas [data-etapa="proximo_ingreso"]'); await p.click('.ficha-acciones button.btn--primary[type=submit]'); await p.waitForTimeout(700); await snap(p, '106b-ficha-falta-autorizacion');
   await p.context().close();
   p = await page({ mobile: true });
   await go(p, 'posiciones', 1200); await snap(p, '96-movil-resumen-dia');

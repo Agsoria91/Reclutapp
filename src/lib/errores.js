@@ -26,7 +26,7 @@ const REGLAS = [
   [/new password should be different/i, () => 'La contraseña nueva tiene que ser distinta de la anterior.'],
   [/unable to validate email|invalid email/i, () => 'El correo no es válido.'],
   [/rate limit|too many requests/i, () => 'Demasiados intentos seguidos. Esperá un momento y probá de nuevo.'],
-  [/\bAUTORIZACION\b/, () => 'Tiene un familiar o conocido en EFiS: cargá la fecha de autorización corporativa para pasar a examen médico.'],
+  [/\bAUTORIZACION\b/, () => 'Tiene un familiar o conocido en EFiS: cargá la fecha de autorización corporativa para pasar a próximo ingreso.'],
   [/row-level security|permission denied/i, () => 'No tenés permiso para hacer este cambio.'],
   [/duplicate key value violates unique constraint\s*"?([\w.]*)"?/i,
     (m) => (UNICOS.find(([r]) => r.test(m[1] || '')) || [, 'Ese dato ya existe y no se puede repetir.'])[1]],
