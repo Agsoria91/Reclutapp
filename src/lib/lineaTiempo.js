@@ -1,6 +1,8 @@
 // Línea de tiempo del candidato: fecha real de cada paso del proceso y días entre uno y otro.
 // Cálculo puro (tiene pruebas). Estados: hecho (con fecha o deducido por la etapa), programado
 // (fecha futura: turno o ingreso), pendiente; y la baja como cierre si el proceso se canceló.
+// El total cuenta el proceso: desde la entrevista o la primera asignación a una silla (lo que pase
+// primero; `inicio`), nunca desde el CV recibido, que es postulación o stock.
 
 export const PASOS = [
   ['cv_recibido', 'CV recibido', 'cv_recibido'],
@@ -12,7 +14,7 @@ export const PASOS = [
 ];
 const dias = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
 
-export function lineaDeTiempo(c, { hoy, stageMap = {} }) {
+export function lineaDeTiempo(c, { hoy, stageMap = {}, inicio = c.en_entrevista || null }) {
   const cancelado = c.stage === 'cancelado';
   const ordenActual = stageMap[c.stage]?.orden ?? -1;
   let pasos = PASOS.map(([campo, label, etapa]) => {
@@ -33,8 +35,7 @@ export function lineaDeTiempo(c, { hoy, stageMap = {} }) {
     p.dias = p.fecha && prev && p.fecha >= prev ? dias(prev, p.fecha) : null;
     if (p.fecha) prev = p.fecha;
   }
-  const inicio = pasos.find((p) => p.fecha)?.fecha || null;
   const fin = cancelado ? c.fecha_baja : c.stage === 'ingresado' ? c.fecha_ingreso : hoy;
   const total = inicio && fin && fin >= inicio ? dias(inicio, fin) : null;
-  return { pasos, total, cerrado: cancelado || c.stage === 'ingresado' };
+  return { pasos, total, inicio: total != null ? inicio : null, cerrado: cancelado || c.stage === 'ingresado' };
 }

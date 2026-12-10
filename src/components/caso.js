@@ -32,7 +32,7 @@ function proceso(c) {
   if (!c) return html`<p class="muted small vacio">La persona no tiene ficha de candidato cargada.</p>`;
   const turno = c.epo ? [fmtDate(c.epo), c.turno_hora, [c.clinica, c.clinica_localidad].filter(Boolean).join(', ')].filter(Boolean).join(' · ') : '';
   const falta = c.preingreso_faltan || 0;
-  return html`${lineaTiempoHtml(c)}
+  return html`${lineaTiempoHtml(c, { inicio: [c.en_entrevista, c.inicio_silla].filter(Boolean).sort()[0] || null })}
     <dl class="cs-datos">
       ${dato('Etapa del candidato', stagePill(c.stage, { small: true }))}
       ${dato('Turno médico', turno)}

@@ -4,6 +4,7 @@ import { html, raw } from '../../lib/html.js';
 import { state } from '../../lib/store.js';
 import { MOTIVOS } from '../../lib/motivos.js';
 import { lineaTiempoHtml } from '../../components/lineaTiempo.js';
+import { inicioProceso } from '../../lib/impacto.js';
 import { SUBSECTORES } from '../../lib/evaluacion.js';
 import { otrasEntrevistas } from '../../lib/entrevistasPersona.js';
 import { evaluacionPane } from '../../components/evaluacion.js';
@@ -16,7 +17,7 @@ export const PESTANAS = [['proceso', 'Proceso y silla'], ['evaluacion', 'Evaluac
 export function paneProceso(c, stageOpts) {
   return html`<div class="ficha-pane" data-pane="proceso">
     ${c.id ? etapasLinea(c) : ''}
-    ${c.id ? lineaTiempoHtml(c) : ''}
+    ${c.id ? lineaTiempoHtml(c, { inicio: inicioProceso(c, state.historial || []) }) : ''}
     ${c.id ? html`<div class="seat-box">
       <div><span class="muted">Silla</span>
         <div class="seat-name">${c._silla ? html`${c._silla.puesto} <small class="muted">· ${c._silla.yacimiento} · ${c._silla.sector || ''}</small>` : html`<span class="muted">Sin silla asignada</span>`}</div>
