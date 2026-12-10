@@ -20,6 +20,7 @@ const P = {
   importar: '<path d="M12 15V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 14v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/>',
   usuarios: '<path d="M12 3l7.5 3v5.5c0 4.4-3.1 8-7.5 9.5-4.4-1.5-7.5-5.1-7.5-9.5V6z"/><circle cx="12" cy="10.5" r="2.3"/><path d="M8.6 16c.6-1.5 1.8-2.3 3.4-2.3s2.8.8 3.4 2.3"/>',
   personas: '<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c.7-4 3.7-6.2 7.5-6.2s6.8 2.2 7.5 6.2"/>',
+  impacto: '<path d="M4 20h16"/><path d="M6.5 16.5v-4M11 16.5V9M15.5 16.5v-6"/><path d="M5 9.5l4.5-4 4 2.5L19.5 3.5M16 3.5h3.5V7"/>',
   cobertura: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8" fill="currentColor"/>',
   alta: '<circle cx="10" cy="8" r="3.6"/><path d="M3 20c.7-3.8 3.4-5.8 7-5.8 1.6 0 3 .4 4.1 1.1M18.5 14v6M15.5 17h6"/>',
   reloj: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4M12 12.5v3l2 1.5"/>',

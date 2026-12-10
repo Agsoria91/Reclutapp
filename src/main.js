@@ -7,35 +7,11 @@ import { sb } from './lib/supabase.js';
 import { state, subscribe, refreshAuth, loadAll, set } from './lib/store.js';
 import { loadLocal, saveLocal, closeDrawer, toast, animateIn } from './components/ui.js';
 import { mascot } from './components/mascot.js';
-import * as posiciones from './views/posiciones.js';
-import * as mapa from './views/mapa.js';
-import * as candidatos from './views/candidatos.js';
-import * as legajos from './views/legajos.js';
-import * as presentar from './views/presentar.js';
-import * as importar from './views/importar.js';
-import * as login from './views/login.js';
-import * as usuarios from './views/usuarios.js';
-import * as revisar from './views/revisar.js';
-import * as misEntrevistas from './views/misEntrevistas.js';
-import * as misSillas from './views/misSillas.js';
-import * as miAgenda from './views/miAgenda.js';
-import * as ingresos from './views/ingresos.js';
-import * as entrevistas from './views/entrevistas.js';
-import * as nomina from './views/nomina.js';
-import * as historial from './views/historial.js';
-import * as dashboardpj from './views/dashboardpj.js';
-import * as examenes from './views/examenes.js';
-import * as reunion from './views/reunion.js';
-import * as novedades from './views/novedades.js';
-import * as postular from './views/postular.js';
-import * as postulaciones from './views/postulaciones.js';
-import * as parte from './views/parte.js';
 import { descargarRespaldo, diasDesdeRespaldo } from './lib/respaldo.js';
 import { descargarExcel } from './lib/reporteExcel.js';
 import { initFolds } from './components/folds.js';
 import { icono } from './components/iconos.js';
 import { abrirBuscador, initBuscador } from './components/buscador.js';
-import * as agenda from './views/agenda.js';
 import { initCumples } from './components/cumples.js';
 import { initOcupado } from './components/ocupado.js';
 import { initOrdenar } from './components/ordenar.js';
@@ -47,33 +23,35 @@ import { initDetalleGrafico } from './components/detalleGrafico.js';
 import { initModerno } from './components/moderno.js';
 import { initAuditoria } from './components/auditoria.js';
 
+const abrirClave = async () => (await import('./views/usuarios.js')).openChangePassword();
 let tituloBase = document.title; // título de la pestaña sin el contador de pendientes
 
 const ROUTES = {
-  mapa: { view: mapa, label: 'Mapa', full: true },
-  posiciones: { view: posiciones, label: 'Posiciones' },
-  candidatos: { view: candidatos, label: 'Candidatos' },
-  postulaciones: { view: postulaciones, label: 'Postulaciones', staff: true },
-  postular: { view: postular, bare: true, publico: true },
-  misentrevistas: { view: misEntrevistas, label: 'Mis entrevistas', entrev: true },
-  missillas: { view: misSillas, label: 'Mis sillas', entrev: true },
-  miagenda: { view: miAgenda, label: 'Mi agenda', entrev: true },
-  entrevistas: { view: entrevistas, label: 'Entrevistas' },
-  agenda: { view: agenda, label: 'Agenda', staff: true },
-  dashboardpj: { view: dashboardpj, label: 'Dashboard PJ', staff: true },
-  examenes: { view: examenes, label: 'Exámenes', staff: true },
-  ingresos: { view: ingresos, label: 'Ingresos', staff: true },
-  legajos: { view: legajos, label: 'Legajos', staff: true },
-  nomina: { view: nomina, label: 'Nómina', staff: true },
-  importar: { view: importar, label: 'Importar', staff: true },
-  usuarios: { view: usuarios, label: 'Usuarios', staff: true },
-  revisar: { view: revisar, label: 'Revisar datos', staff: true },
-  presentar: { view: presentar, bare: true },
-  reunion: { view: reunion, bare: true },
-  historial: { view: historial, bare: true, staff: true },
-  novedades: { view: novedades, label: 'Novedades', staff: true },
-  parte: { view: parte, label: 'Parte diario', fac: true },
-  login: { view: login },
+  mapa: { load: () => import('./views/mapa.js'), label: 'Mapa', full: true },
+  posiciones: { load: () => import('./views/posiciones.js'), label: 'Posiciones' },
+  candidatos: { load: () => import('./views/candidatos.js'), label: 'Candidatos' },
+  impacto: { load: () => import('./views/impacto.js'), label: 'Impacto' },
+  postulaciones: { load: () => import('./views/postulaciones.js'), label: 'Postulaciones', staff: true },
+  postular: { load: () => import('./views/postular.js'), bare: true, publico: true },
+  misentrevistas: { load: () => import('./views/misEntrevistas.js'), label: 'Mis entrevistas', entrev: true },
+  missillas: { load: () => import('./views/misSillas.js'), label: 'Mis sillas', entrev: true },
+  miagenda: { load: () => import('./views/miAgenda.js'), label: 'Mi agenda', entrev: true },
+  entrevistas: { load: () => import('./views/entrevistas.js'), label: 'Entrevistas' },
+  agenda: { load: () => import('./views/agenda.js'), label: 'Agenda', staff: true },
+  dashboardpj: { load: () => import('./views/dashboardpj.js'), label: 'Dashboard PJ', staff: true },
+  examenes: { load: () => import('./views/examenes.js'), label: 'Exámenes', staff: true },
+  ingresos: { load: () => import('./views/ingresos.js'), label: 'Ingresos', staff: true },
+  legajos: { load: () => import('./views/legajos.js'), label: 'Legajos', staff: true },
+  nomina: { load: () => import('./views/nomina.js'), label: 'Nómina', staff: true },
+  importar: { load: () => import('./views/importar.js'), label: 'Importar', staff: true },
+  usuarios: { load: () => import('./views/usuarios.js'), label: 'Usuarios', staff: true },
+  revisar: { load: () => import('./views/revisar.js'), label: 'Revisar datos', staff: true },
+  presentar: { load: () => import('./views/presentar.js'), bare: true },
+  reunion: { load: () => import('./views/reunion.js'), bare: true },
+  historial: { load: () => import('./views/historial.js'), bare: true, staff: true },
+  novedades: { load: () => import('./views/novedades.js'), label: 'Novedades', staff: true },
+  parte: { load: () => import('./views/parte.js'), label: 'Parte diario', fac: true },
+  login: { load: () => import('./views/login.js') },
 };
 
 // ---------------------------------------------------------------------------
@@ -119,7 +97,7 @@ const ICON = {
 const app = $('#app');
 // Secciones agrupadas en la barra lateral
 const GRUPOS = [
-  ['Cobertura', ['posiciones', 'mapa', 'candidatos', 'postulaciones']],
+  ['Cobertura', ['posiciones', 'mapa', 'candidatos', 'postulaciones', 'impacto']],
   ['Proceso', ['misentrevistas', 'missillas', 'miagenda', 'agenda', 'entrevistas', 'examenes', 'ingresos']],
   ['Dotación', ['nomina', 'legajos', 'dashboardpj']],
   ['Novedades', ['parte', 'novedades']],
@@ -127,7 +105,7 @@ const GRUPOS = [
 ];
 const lateralCorto = () => loadLocal('reclutapp.lateral.corto', false) === true;
 // Iniciales de cada sección (navegación lateral del estilo IRIS)
-const INICIALES = { postulaciones: 'PW', parte: 'PD', novedades: 'NV', mapa: 'MA', posiciones: 'PO', candidatos: 'CA', misentrevistas: 'ME', missillas: 'MS', miagenda: 'AG', entrevistas: 'EN', dashboardpj: 'PJ', examenes: 'EX', ingresos: 'IN', legajos: 'LE', nomina: 'NO', importar: 'IM', revisar: 'RD', usuarios: 'US' };
+const INICIALES = { impacto: 'IP', postulaciones: 'PW', parte: 'PD', novedades: 'NV', mapa: 'MA', posiciones: 'PO', candidatos: 'CA', misentrevistas: 'ME', missillas: 'MS', miagenda: 'AG', entrevistas: 'EN', dashboardpj: 'PJ', examenes: 'EX', ingresos: 'IN', legajos: 'LE', nomina: 'NO', importar: 'IM', revisar: 'RD', usuarios: 'US' };
 let current = { name: null, container: null };
 initFolds(app, () => current.name);
 initModerno(() => draw());
@@ -279,8 +257,8 @@ function route() {
     window.dispatchEvent(new Event('resize'));
   });
   document.querySelector('.nav-pie [data-act="salir"]')?.addEventListener('click', async () => { await sb.auth.signOut(); });
-  document.querySelector('.nav-pie [data-act="pass"]')?.addEventListener('click', () => usuarios.openChangePassword());
-  $('#btn-pass')?.addEventListener('click', () => usuarios.openChangePassword());
+  document.querySelector('.nav-pie [data-act="pass"]')?.addEventListener('click', () => abrirClave());
+  $('#btn-pass')?.addEventListener('click', () => abrirClave());
   $('#btn-excel')?.addEventListener('click', async (e) => {
     const b = e.currentTarget; b.disabled = true; b.textContent = 'Armando…';
     try { const n = await descargarExcel(); toast(`Excel descargado: ${n} hojas`, 'ok'); }
@@ -297,12 +275,24 @@ function route() {
   }));
 }
 
+// Cada pantalla se descarga recién la primera vez que se abre (el formulario
+// público y el ingreso no cargan el código de RRHH).
 function draw() {
   if (!current.container) return;
+  const r = ROUTES[current.name];
+  if (!r.view) {
+    const pedido = current;
+    (r.cargando ||= r.load()).then((m) => { r.view = m; if (current === pedido) draw(); }, (e) => {
+      r.cargando = null;
+      console.error(e);
+      if (current === pedido) pedido.container.innerHTML = String(mascot('error', { text: 'No se pudo cargar la pantalla. Revisá la conexión y actualizá la página.' }));
+    });
+    return;
+  }
   const scroll = window.scrollY;
   const active = document.activeElement?.id;
   try {
-    ROUTES[current.name].view.render(current.container, current.params);
+    r.view.render(current.container, current.params);
     animateIn(current.container);
   } catch (e) {
     console.error(e);

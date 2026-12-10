@@ -5,7 +5,7 @@
 export const ROL_USO = { rrhh: 'RRHH', lectura: 'Lectura', supervisor: 'Supervisor', facilitador: 'Facilitador' };
 
 export const PANTALLA_USO = {
-  mapa: 'Mapa', posiciones: 'Posiciones', candidatos: 'Candidatos', misentrevistas: 'Mis entrevistas', missillas: 'Mis sillas',
+  mapa: 'Mapa', impacto: 'Impacto', posiciones: 'Posiciones', candidatos: 'Candidatos', misentrevistas: 'Mis entrevistas', missillas: 'Mis sillas',
   miagenda: 'Mi agenda', entrevistas: 'Entrevistas', agenda: 'Agenda', dashboardpj: 'Dashboard PJ', examenes: 'Exámenes',
   ingresos: 'Ingresos', legajos: 'Legajos', nomina: 'Nómina', importar: 'Importar', usuarios: 'Usuarios', revisar: 'Revisar datos',
   novedades: 'Novedades', parte: 'Parte diario', reunion: 'Modo reunión', presentar: 'Presentar', historial: 'Historial de silla',
