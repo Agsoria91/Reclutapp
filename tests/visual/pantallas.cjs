@@ -32,6 +32,9 @@ const BUSQ = [
   { id: 'b3', puesto: 'Pañolero', yacimiento: 'CDA', diagrama: 'LaV', area: 'Almacén y logística', especialidad: null, exp_min: 'sin', licencia: 'no', publicada: false, creada: hace(40) },
 ];
 const pst = (id, nro, b, nombre, dni, extra) => ({ id, nro, busqueda_id: b, area_interes: null, nombre, dni, nacimiento: '1994-05-10', telefono: '2990000000', mail: 'demo@ejemplo.com', localidad: 'Añelo', provincia: 'Neuquén', residencia: 'mas2', estudios: 'sec_completo', experiencia: '2a5', ultima_empresa: 'Empresa Demo', licencia: 'particular', diagramas: ['7x7'], cv_path: id + '.pdf', estado: 'nueva', candidate_id: null, creada: hace(1), actualizada: hace(1), revisada: null, ...extra });
+// caso de Seguimiento (lector): proceso sin datos personales
+const dia = (d) => hace(d).slice(0, 10);
+const CASO = { stage: 'proximo_ingreso', cv_recibido: dia(40), en_entrevista: dia(30), validacion_rrll: dia(24), epo: dia(14), clinica: 'Clínica Demo', clinica_localidad: 'Neuquén', turno_hora: '08:30', aptitud_recibida: dia(6), fecha_ingreso: null, fecha_baja: null, cancelado: false, preingreso_total: 12, preingreso_faltan: 3 };
 const POST = [
   pst('w1', 'P-2612-0001', 'b1', 'Demo Ejemplo Uno', '30111222', { vinculo_interno: true, vinculo_nombre: 'Ramiro Ejemplo', vinculo_relacion: 'Otro familiar' }),
   pst('w2', 'P-2612-0002', 'b1', 'Demo Ejemplo Dos', '30222333', { residencia: 'menos1', licencia: 'no', creada: hace(2) }),
@@ -50,6 +53,7 @@ const POST = [
     // nada sale hacia la base real
     await ctx.route(/supabase\.co/, (r) => {
       const u = r.request().url();
+      if (/rpc\/caso_seguimiento/.test(u)) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(CASO) });
       const nv = nov || fac ? [[/rest\/v1\/nov_periodos/, NOV.periodos], [/rest\/v1\/nov_personal/, NOV.personal], [/rest\/v1\/nov_dias/, NOV.dias], [/rest\/v1\/nov_historial/, NOV.historial],
         [/rest\/v1\/nov_resumen/, NOV.resumen], [/rest\/v1\/nov_envios/, NOV.envios], [/rest\/v1\/liq_parametros/, NOV.params], [/rest\/v1\/facilitadores/, NOV.facilitadores], [/rpc\/mi_parte/, NOV.miParte], [/rpc\/mis_ingresantes/, NOV.ingresantes]].find(([re]) => re.test(u)) : null;
       const body = nv ? JSON.stringify(nv[1]) : /rpc\/busquedas_publicadas/.test(u) ? JSON.stringify(BUSQ.filter((x) => x.publicada)) : /rest\/v1\/postulaciones/.test(u) ? JSON.stringify(POST) : /rest\/v1\/busquedas/.test(u) ? JSON.stringify(BUSQ) : /rpc\/resumen_postulaciones/.test(u) ? JSON.stringify({ nuevas: 4, bytes: 3.2e8 }) : /nombre_de_usuario/.test(u) ? '"RRHH Demo"' : /vacantes_pj\?/.test(u) ? JSON.stringify(VAC) : /vacantes_pj_importaciones/.test(u) ? JSON.stringify([{ importado_at: '2026-11-24T10:00:00Z', archivo: 'Status_Vacantes_demo.csv', filas: VAC.length }]) : '[]';
@@ -206,6 +210,10 @@ const POST = [
   p = await page({ staff: false });
   await go(p, 'posiciones'); await snap(p, '22-lector-posiciones');
   await tab(p, 'etapas'); await snap(p, '22b-lector-etapas'); await tab(p, 'mapa');
+  // lector con Seguimiento: busca a la persona por nombre y abre el caso (POS SAP + proceso)
+  { const nom = await p.evaluate(async () => { const st = await import('/src/lib/store.js'); st.state.isSeguimiento = true; const x = st.state.positions.find((q) => q.candidato_nombre && q.pos_sap && q.stage === 'proximo_ingreso') || st.state.positions.find((q) => q.candidato_nombre && q.pos_sap); return x.candidato_nombre.split(' ')[0]; });
+    await go(p, 'posiciones'); await p.evaluate(async () => (await import('/src/components/buscador.js')).abrirBuscador()); await p.fill('#bus-q', nom); await p.waitForTimeout(500); await snap(p, '108-lector-buscar-persona');
+    await p.keyboard.press('Enter'); await p.waitForTimeout(1000); await snap(p, '108b-lector-caso'); }
   await p.context().close();
 
   // ingreso sin sesión: pantalla limpia y aviso con correo no corporativo

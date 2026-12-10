@@ -2,9 +2,8 @@
 // y piezas del proceso: entrevistas de la persona, línea de etapas y línea de tiempo.
 import { html, raw } from '../../lib/html.js';
 import { state } from '../../lib/store.js';
-import { todayISO } from '../../lib/format.js';
 import { MOTIVOS } from '../../lib/motivos.js';
-import { lineaDeTiempo } from '../../lib/lineaTiempo.js';
+import { lineaTiempoHtml } from '../../components/lineaTiempo.js';
 import { SUBSECTORES } from '../../lib/evaluacion.js';
 import { otrasEntrevistas } from '../../lib/entrevistasPersona.js';
 import { evaluacionPane } from '../../components/evaluacion.js';
@@ -95,20 +94,6 @@ function entrevistasBox(c) {
 
 // Línea de etapas de la ficha: clic en una etapa la elige (se guarda con "Guardar")
 const ETAPAS_LINEA = () => state.stages.filter((x) => !['sin_candidato', 'cancelado'].includes(x.code));
-// Línea de tiempo: fecha real de cada paso y días entre uno y otro
-function lineaTiempoHtml(c) {
-  const { pasos, total, cerrado } = lineaDeTiempo(c, { hoy: todayISO(), stageMap: state.stageMap });
-  if (!pasos.some((p) => p.fecha)) return '';
-  const f = (iso) => iso.split('-').reverse().join('/');
-  const txt = (p) => (p.fecha ? f(p.fecha) : p.estado === 'hecho' ? 'Sin fecha' : p.estado === 'baja' ? 'Sin fecha' : 'Pendiente');
-  return html`<section class="lt" aria-label="Línea de tiempo del proceso">
-    <ol class="lt-pasos">${pasos.map((p) => html`<li class="lt-paso is-${p.estado}">
-      ${p.dias != null ? html`<span class="lt-dias" title="Días desde el paso anterior">${p.dias} d</span>` : ''}
-      <i aria-hidden="true"></i><b>${p.label}</b><small>${p.estado === 'programado' ? `Programado · ${f(p.fecha)}` : txt(p)}</small></li>`)}</ol>
-    ${total != null ? html`<p class="lt-total"><b>${total} días</b> ${c.stage === 'cancelado' ? 'desde el CV hasta la baja' : cerrado ? 'desde el CV hasta el ingreso' : 'desde el CV a hoy'}</p>` : ''}
-  </section>`;
-}
-
 function etapasLinea(c) {
   return html`<ol class="etapas" aria-label="Etapas">${ETAPAS_LINEA().map((x) => html`<li><button type="button" data-etapa="${x.code}" title="Pasar a ${x.label}">
     <i aria-hidden="true"></i><span>${x.label}</span></button></li>`)}

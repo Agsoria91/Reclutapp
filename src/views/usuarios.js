@@ -174,9 +174,20 @@ async function loadLectores(el) {
     box.innerHTML = String(html`<p class="note">Falta aplicar en la base el cambio de acceso corporativo (archivo 20261115001200_acceso_corporativo.sql).</p>`);
     return;
   }
+  if (!box._seg) {
+    box._seg = true;
+    box.addEventListener('change', async (e) => {
+      const i = e.target.closest('[data-seg-email]'); if (!i) return;
+      const em = i.dataset.segEmail;
+      const { error: er } = await sb.rpc('set_seguimiento', { p_email: em, p_valor: i.checked });
+      if (er) { toast(er, 'error'); i.checked = !i.checked; return; }
+      toast(i.checked ? `${em} ahora tiene Seguimiento` : `${em} ya no tiene Seguimiento`, 'ok');
+    });
+  }
   box.innerHTML = String(data.length ? html`<ul class="user-list">${data.map((u) => html`<li>
     <span><strong>${u.nombre || u.email}</strong> <small class="muted">${u.email}</small></span>
     <span class="user-actions">
+      <label class="nv-sw" title="Abre el caso de cada persona: proceso, turno médico e ingreso, sin datos personales"><input type="checkbox" data-seg-email="${u.email}" ${u.seguimiento ? html`checked` : ''}><span></span>Seguimiento</label>
       <button class="btn btn--ghost btn--sm" data-act="reset" data-rol="lector" data-email="${u.email}" data-nombre="${u.nombre || ''}">Nueva contraseña</button>
       <button class="btn btn--danger-ghost btn--sm" data-act="remove-lector" data-email="${u.email}">Quitar acceso</button>
     </span></li>`)}</ul>` : html`<p class="muted small vacio">Todavía no diste acceso de lectura a nadie.</p>`);

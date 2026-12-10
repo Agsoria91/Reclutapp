@@ -1,5 +1,5 @@
 // Búsqueda global: candidatos, nómina y sillas desde cualquier pantalla (lupa o Ctrl+K).
-// El lector solo busca sillas (no recibe nombres ni datos personales de candidatos).
+// El lector solo busca sillas (por puesto, POS SAP o quien la ocupa) y abre el caso en solo lectura.
 import { html } from '../lib/html.js';
 import { state } from '../lib/store.js';
 import { norm } from '../lib/format.js';
@@ -28,7 +28,7 @@ async function abrir(r) {
   if (r.tipo === 'cand') (await import('../views/candidatos.js')).openCandidate(r.id);
   else if (r.tipo === 'nom') (await import('../views/nomina.js')).abrirPersona(r.id);
   else if (state.isStaff) (await import('../views/posiciones.js')).openEditor(r.id);
-  else { (await import('../views/posiciones.js')).buscarEnPosiciones(r.titulo.split(' · ')[0]); location.hash = '#/posiciones'; }
+  else (await import('./caso.js')).abrirCaso(r.id);
 }
 
 export function abrirBuscador() {
@@ -37,7 +37,7 @@ export function abrirBuscador() {
   d.className = 'buscador';
   d.setAttribute('aria-label', 'Buscar');
   d.innerHTML = String(html`<div class="bus-caja">
-    <input type="text" id="bus-q" placeholder="${state.isStaff ? 'Buscar persona, DNI, puesto o POS SAP' : 'Buscar puesto o POS SAP'}" autocomplete="off" aria-label="Buscar">
+    <input type="text" id="bus-q" placeholder="${state.isStaff ? 'Buscar persona, DNI, puesto o POS SAP' : 'Buscar persona, puesto o POS SAP'}" autocomplete="off" aria-label="Buscar">
     <kbd>Esc</kbd></div><div class="bus-res" role="listbox"></div>`);
   document.body.appendChild(d);
   d.showModal();
