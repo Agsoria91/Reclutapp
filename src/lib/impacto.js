@@ -62,9 +62,25 @@ export function confiabilidad(positions) {
   return { con, total, pct: total ? Math.round((con / total) * 100) : 0 };
 }
 
+// El proceso del candidato empieza en la entrevista o cuando se lo sienta en una silla (lo que pase primero);
+// CV recibido es stock, no proceso (criterio del usuario, 10/12/2026). Del historial de sillas solo cuentan
+// las asignaciones hechas en la app (las de carga inicial llevan la fecha de la carga, no la real).
+export function inicioProceso(c, historial = []) {
+  const f = [c.en_entrevista, ...historial.filter((h) => h.candidate_id === c.id && (h.origen || 'app') === 'app').map((h) => String(h.desde).slice(0, 10))]
+    .filter(Boolean).sort();
+  return f[0] || null;
+}
+
+// Mediana de días del proceso del candidato (inicio → ingreso) de los que ingresaron en el período.
+export function procesoCandidato(candidatos, historial, desde, hasta) {
+  const v = candidatos.filter((c) => c.stage === 'ingresado' && c.fecha_ingreso && c.fecha_ingreso >= desde && c.fecha_ingreso <= hasta)
+    .map((c) => { const i = inicioProceso(c, historial); return i && c.fecha_ingreso >= i ? dias(i, c.fecha_ingreso) : null; })
+    .filter((d) => d != null);
+  return { mediana: mediana(v), n: v.length };
+}
+
 // Tramos del proceso, con el plazo esperado (suma de PLAZOS_ETAPA de las etapas que cubre).
 export const TRAMOS = [
-  ['CV recibido → entrevista', 'cv_recibido', 'en_entrevista', null],
   ['Entrevista → examen médico', 'en_entrevista', 'epo', 17],
   ['Examen médico → apto', 'epo', 'aptitud_recibida', 10],
   ['Apto → ingreso', 'aptitud_recibida', 'fecha_ingreso', 10],
