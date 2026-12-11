@@ -1,4 +1,4 @@
-// Mis sillas (rol Entrevistador): las sillas de su alcance con filtros por mes objetivo y etapa,
+// Mis sillas (rol Entrevistador) y Posiciones (rol Facilitador, mis_sillas_facilitador): las sillas de su alcance con filtros por mes objetivo y etapa,
 // agrupadas por yacimiento y sector. La base envía solo datos generales (sin básico, POS ni datos personales).
 import { html } from '../lib/html.js';
 import { state } from '../lib/store.js';
@@ -36,7 +36,7 @@ function opciones(ps, dim) {
 }
 
 export function render(el) {
-  if (!state.isEntrevistador) { el.innerHTML = String(mascot('empty', { title: 'Sin acceso', text: 'Esta sección es para entrevistadores.' })); return; }
+  if (!state.isEntrevistador && !state.isFacilitador) { el.innerHTML = String(mascot('empty', { title: 'Sin acceso', text: 'Esta sección es para supervisores y facilitadores.' })); return; }
   if (state.loading && !(state.misSillas || []).length) { el.innerHTML = String(mascot('loading')); return; }
   const hoy = todayISO();
   const todas = state.misSillas || [];
@@ -66,7 +66,7 @@ export function render(el) {
     .forEach((p) => { const g = `${p.yacimiento || ''}|${p.sector || ''}`; if (!grupos.has(g)) grupos.set(g, []); grupos.get(g).push(p); });
 
   el.innerHTML = String(html`
-  ${mHead({ titulo: 'Mis sillas', sub: `${todas.length} ${todas.length === 1 ? 'silla' : 'sillas'} a cargo` })}
+  ${mHead({ titulo: state.isEntrevistador ? 'Mis sillas' : 'Posiciones', sub: `${todas.length} ${todas.length === 1 ? 'silla' : 'sillas'} ${state.isEntrevistador ? 'a cargo' : 'de mi sector'}` })}
   ${mBarra({ seccion: 'missillas', buscar: { id: 'ms-buscar', placeholder: 'Buscar puesto o persona', valor: buscar }, nFiltros: chips.length, extra: html`${desplegableMes}${botonPend}` })}
   ${mChips(chips, 'ms-limpiar')}
   ${mPanel('missillas', html`

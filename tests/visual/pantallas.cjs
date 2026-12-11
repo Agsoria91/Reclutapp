@@ -75,7 +75,7 @@ const POST = [
       st.state.session = { user: { email: 'demo@ejemplo.com', id: 'x' } };
       st.state.isStaff = staff; st.state.canRead = !entrev && !fac; st.state.isEntrevistador = entrev; st.state.isFacilitador = fac; st.state.isLiquidador = !!nomNov; st.state.authChecked = true;
       st.set({ stages, stageMap, positions: d.positions, candidates: d.candidates, nomina: staff ? d.nomina : [], hires: staff ? d.nomina.filter((n) => n.position_id) : [],
-        historial: [], avisos: [], plantillas: [], sap: [], evaluaciones: staff ? d.evaluaciones : [], entrevistadores: staff ? d.entrevistadores : [], tablaSalarial: staff ? d.tablaSalarial : [], puestosConvenio: staff ? d.puestosConvenio : [], misEntrevistas: entrev ? d.misEntrevistas : [], misSillas: entrev ? d.misSillas : [], misCumples: entrev ? d.misCumples : [], loading: false, error: null, loadedAt: new Date() });
+        historial: [], avisos: [], plantillas: [], sap: [], evaluaciones: staff ? d.evaluaciones : [], entrevistadores: staff ? d.entrevistadores : [], tablaSalarial: staff ? d.tablaSalarial : [], puestosConvenio: staff ? d.puestosConvenio : [], misEntrevistas: entrev ? d.misEntrevistas : [], misSillas: entrev || fac ? d.misSillas : [], misCumples: entrev ? d.misCumples : [], loading: false, error: null, loadedAt: new Date() });
       if (entrev || fac) { st.set({ positions: [], candidates: [], nomina: [] }); }
     }, [JSON.parse(JSON.stringify(demo)), STAGES, staff, entrev, fac, nov ? NOV.nomina : null]);
     return p;
@@ -245,6 +245,7 @@ const POST = [
   await p.context().close();
   p = await page({ staff: false, fac: true });
   await go(p, 'parte', 1500); await snap(p, '89-facilitador-hoy');
+  await go(p, 'sillas', 1000); await snap(p, '112-facilitador-posiciones'); await go(p, 'parte', 1500);
   await p.click('.nv-hoy [data-nv-dia] >> nth=0'); await p.waitForTimeout(500); await snap(p, '111-facilitador-dia'); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
   await tab(p, 'mes'); await snap(p, '90-facilitador-mes');
   await p.click('#pt-mover'); await p.waitForTimeout(500); await p.check('input[name=pers] >> nth=0'); await p.selectOption('select[name=sector]', { index: 1 }); await p.waitForTimeout(200); await snap(p, '110-facilitador-mover');
