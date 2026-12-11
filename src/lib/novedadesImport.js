@@ -41,6 +41,14 @@ function columnas(cab) {
   return c;
 }
 
+// "WS" (Well Services) es un sector, no un yacimiento; "LTN 1" es LT1N.
+export function yacSector(yac) {
+  const y = sinTilde(yac).replace(/\s+/g, ' ');
+  if (y === 'WS' || y === 'WELL SERVICES') return { yacimiento: '', sector: 'Well Services' };
+  if (/^LT ?N ?1$|^LT1 ?N$/.test(y)) return { yacimiento: 'LT1N', sector: '' };
+  return { yacimiento: txt(yac), sector: '' };
+}
+
 const diagramaLimpio = (d) => txt(d).replace(/\s*\([A-Z]\)\s*$/, '').replace(/\s+/g, '').replace(/^#.*/, '');
 const turnoLetra = (d) => /\(([ABS])\)/.exec(txt(d))?.[1] || null;
 
@@ -63,8 +71,9 @@ export function leerNovedades(hojas, { anio } = {}) {
   for (const r of filas) {
     const id = pers(r[c.id]);
     if (!personas.has(id)) {
-      personas.set(id, { nro_pers: id, dni: dniTxt(r[c.dni]), nombre: txt(r[c.nombre]), facilitador: txt(r[c.fac]), yacimiento: txt(r[c.yac]),
-        cuadrilla: txt(r[c.cua]).replace(/^#.*/, ''), diagrama: diagramaLimpio(r[c.diag]), turno: turnoLetra(r[c.diag]), localidad: txt(r[c.loc]), observacion: txt(r[c.obs]), dias: [] });
+      const ys = yacSector(r[c.yac]);
+      personas.set(id, { nro_pers: id, dni: dniTxt(r[c.dni]), nombre: txt(r[c.nombre]), facilitador: txt(r[c.fac]), yacimiento: ys.yacimiento,
+        cuadrilla: txt(r[c.cua]).replace(/^#.*/, '') || ys.sector, diagrama: diagramaLimpio(r[c.diag]), turno: turnoLetra(r[c.diag]), localidad: txt(r[c.loc]), observacion: txt(r[c.obs]), dias: [] });
     }
     const p = personas.get(id);
     if (!p.turno && turnoLetra(r[c.diag])) p.turno = turnoLetra(r[c.diag]);
