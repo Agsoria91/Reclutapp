@@ -82,3 +82,33 @@ tr.nv-click { cursor: pointer; } tr.nv-click:hover td { background: color-mix(in
 .nv-code-r { white-space: nowrap; }
 .nv-code-r input[type="radio"] { appearance: auto; width: 16px; height: 16px; min-height: 0; padding: 0; margin: 0; flex: none; box-shadow: none; }
 .nv-liq td.num, .nv-liq th.num, .nv-det-g td.num { white-space: nowrap; }
+
+/* Parte por sector (11/12/2026) */
+.nv-code small { margin-left: 5px; font-weight: 500; opacity: .65; font-size: 11px; }
+.nv-cel.is-proy { opacity: .38; border-style: dashed; }
+.nv-mov { margin-left: 6px; font-size: 10px; padding: 1px 6px; background: #FFF4DC; color: #8A5A00; border-color: #E8B64C; }
+[data-theme="dark"] .nv-mov { background: #3A2E12; color: #F0C870; border-color: #7A5E1E; }
+.pt-cols { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+.pt-main { min-width: 0; }
+.pt-aside { display: grid; gap: 12px; position: sticky; top: 12px; }
+.pt-side .card-title small { font-weight: 500; }
+.pt-res, .pt-vac { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pt-res li, .pt-vac li { border-top: 1px solid var(--rule, #eee); padding-top: 6px; }
+.pt-res li:first-child, .pt-vac li:first-child { border-top: 0; padding-top: 0; }
+.pt-res small, .pt-vac small { display: block; color: var(--muted, #6b6b6b); font-size: 12px; }
+.pt-res-b { all: unset; cursor: pointer; display: block; width: 100%; }
+.pt-res-b:hover b { color: var(--accent, #008750); }
+.pt-res-b:focus-visible { outline: 2px solid var(--accent, #008750); outline-offset: 2px; }
+.pt-vac li { display: flex; justify-content: space-between; gap: 8px; }
+.pt-vac-d { text-align: right; flex: none; }
+.pt-cua .card-title small { font-size: 13px; font-weight: 500; }
+.pt-ley { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 4px 0 10px; }
+.pt-ley-proy { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted, #6b6b6b); }
+.pt-ley-proy .nv-cel { width: 22px; height: 20px; font-size: 10px; display: inline-grid; place-items: center; font-style: normal; }
+.pt-mov-g { margin-bottom: 8px; }
+.nv-movs td small { display: block; color: var(--muted, #6b6b6b); }
+@media (max-width: 1100px) { .pt-cols { grid-template-columns: minmax(0, 1fr); } .pt-aside { position: static; } }
+.nv-movs tr.is-pend td { background: color-mix(in srgb, #E8B64C 12%, transparent); }
+.pt-side-sub { margin: -6px 0 10px; }
+.pt-aside { min-width: 0; }
+.view > .pt-cols, .view > .mk-fila { min-width: 0; }

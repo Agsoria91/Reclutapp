@@ -1,7 +1,7 @@
 // Novedades (RRHH): parte diario de todo el personal, importación de la planilla mensual, estado de carga
 // por facilitador, alertas, historial por persona y, con permiso Liquidador, la liquidación estimada.
 import { html } from '../lib/html.js';
-import { state } from '../lib/store.js';
+import { state, set } from '../lib/store.js';
 import { sb } from '../lib/supabase.js';
 import { toast, confirmDialog, openDrawer, closeDrawer, loadLocal } from '../components/ui.js';
 import { mascot } from '../components/mascot.js';
@@ -17,6 +17,7 @@ let lista = null; let periodo = null; let datos = null; let cargando = false; le
 let filtro = { q: '', cuadrilla: '', facilitador: '', quincena: 0, limite: 60 };
 let histSel = null; let histDatos = null;
 let facs = [];
+let movs = null; // movimientos de personal informados por los facilitadores
 let liq = { params: undefined, anterior: undefined, abierta: null, q: '' };
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
 
@@ -41,7 +42,8 @@ export function render(el) {
   if (!lista || (periodo && datos?.periodo !== periodo)) { if (!cargando) cargar(el); el.innerHTML = String(mascot('loading')); return; }
   const per = lista.find((x) => x.periodo === periodo);
   const cerrado = per?.estado === 'cerrado';
-  const tabs = [['estado', 'Estado de carga'], ['grilla', 'Grilla del mes'], ['alertas', 'Alertas'], ['historial', 'Historial por persona'], ...(state.isLiquidador ? [['liquidacion', 'Liquidación']] : [])];
+  const nMov = state.movPendientes || 0;
+  const tabs = [['estado', 'Estado de carga'], ['grilla', 'Grilla del mes'], ['alertas', 'Alertas'], ['movimientos', nMov ? `Movimientos (${nMov})` : 'Movimientos'], ['historial', 'Historial por persona'], ...(state.isLiquidador ? [['liquidacion', 'Liquidación']] : [])];
   let tab = loadLocal('reclutapp.tab.novedades', 'estado'); if (!tabs.some(([k]) => k === tab)) tab = 'estado';
   const pers = datos?.personal || [];
   const alertas = pers.flatMap((p) => p.dias.filter((d) => alertaDia(d)).map((d) => ({ p, d, al: alertaDia(d) })));
@@ -53,14 +55,41 @@ export function render(el) {
       <button class="btn btn--ghost" id="nv-importar">Importar planilla</button>
       <button class="btn btn--ghost" id="nv-abrir" data-per="${sig}">Abrir ${nombreMesMay(sig)}</button>
       ${per ? html`<button class="btn ${cerrado ? 'btn--ghost' : 'btn--primary'}" id="nv-cerrar">${cerrado ? 'Reabrir mes' : 'Cerrar mes'}</button>` : ''}` })}
-    ${!per ? mascot('empty', { title: 'Sin novedades', text: 'Importá la planilla de novedades de un mes para empezar.' }) : html`
-    ${tab === 'liquidacion' ? '' : mKpis([{ icono: 'personas', label: 'Personal en el parte', valor: pers.length, sub: `${new Set(pers.map((p) => p.cuadrilla).filter(Boolean)).size} cuadrillas · ${new Set(pers.map((p) => p.facilitador).filter(Boolean)).size} facilitadores` },
+    ${!per ? html`${mascot('empty', { title: 'Sin novedades', text: 'Importá la planilla de novedades de un mes para empezar.' })}${nMov ? vistaMovimientos(el) : ''}` : html`
+    ${tab === 'liquidacion' || tab === 'movimientos' ? '' : mKpis([{ icono: 'personas', label: 'Personal en el parte', valor: pers.length, sub: `${new Set(pers.map((p) => p.cuadrilla).filter(Boolean)).size} cuadrillas · ${new Set(pers.map((p) => p.facilitador).filter(Boolean)).size} facilitadores` },
       { icono: 'reloj', label: 'Con días cargados', valor: pers.length ? Math.round(conDias / pers.length * 100) : 0, sufijo: ' %', barra: pers.length ? conDias / pers.length * 100 : 0, sub: `${conDias} personas` },
       { icono: 'revisar', label: 'Alertas', valor: alertas.length, sub: 'código y horario', tono: alertas.length ? 'alerta' : '' },
       { icono: 'nomina', label: 'Sin cruce con Nómina', valor: sinNomina, sub: 'por Nº de personal o DNI', tono: sinNomina ? 'aviso' : '' }])}
     ${mTabs('novedades', tabs, tab)}
-    ${{ estado: () => vistaEstado(pers), grilla: () => vistaGrilla(pers, cerrado), alertas: () => vistaAlertas(alertas), historial: () => vistaHistorial(pers), liquidacion: () => vistaLiquidacion(el, pers) }[tab]()}`}`);
+    ${{ estado: () => vistaEstado(pers), grilla: () => vistaGrilla(pers, cerrado), alertas: () => vistaAlertas(alertas), movimientos: () => vistaMovimientos(el), historial: () => vistaHistorial(pers), liquidacion: () => vistaLiquidacion(el, pers) }[tab]()}`}`);
   enlazar(el, pers, cerrado);
+}
+
+// ---------- movimientos informados por los facilitadores ----------
+const dmy = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '');
+function vistaMovimientos(el) {
+  if (!movs) {
+    sb.from('nov_movimientos').select('*').order('created_at', { ascending: false }).limit(300).then(({ data, error: er }) => {
+      if (er) { toast(er.message, 'error'); movs = []; } else movs = data || [];
+      render(vista || el);
+    });
+    return mascot('loading', { compact: true, size: 90 });
+  }
+  const pend = movs.filter((m) => m.avisar && !m.visto_at);
+  const lugar = (m, k) => [m[k + 'yacimiento'], m[k + 'sector'], m[k + 'cuadrilla'], m[k + 'diagrama']].filter(Boolean).join(' › ') || '—';
+  return html`<section class="card"><div class="nv-cardh"><h2 class="card-title">Movimientos de personal <small class="muted">· ${pend.length ? `${pend.length} sin ver` : 'todo visto'}</small></h2>
+    ${pend.length > 1 ? html`<button class="btn btn--sm btn--ghost" id="nv-mov-todos">Marcar todos como vistos</button>` : ''}</div>
+    ${movs.length ? html`<div class="table-wrap"><table class="tbl nv-movs"><thead><tr><th>Desde</th><th>Persona</th><th>De</th><th>A</th><th>Motivo</th><th>Informó</th><th></th></tr></thead>
+      <tbody>${movs.map((m) => html`<tr class="${m.avisar && !m.visto_at ? 'is-pend' : ''}"><td>${dmy(m.desde)}</td><td><b>${m.nombre || '—'}</b>${m.avisar ? html`<small>Cambio de sector o yacimiento</small>` : ''}</td>
+        <td>${lugar(m, 'de_')}</td><td>${lugar(m, 'a_')}</td><td>${m.motivo}</td><td>${m.autor_nombre || m.autor_email || ''}<small>${dmy(m.created_at)}</small></td>
+        <td>${m.avisar && !m.visto_at ? html`<button class="btn btn--sm btn--primary" data-mov-visto="${m.id}">Marcar como visto</button>` : m.visto_at ? html`<small>Visto ${dmy(m.visto_at)}</small>` : ''}</td></tr>`)}</tbody></table></div>`
+      : html`<p class="muted small vacio">Todavía no hay movimientos.</p>`}</section>`;
+}
+async function marcarVistos(ids) {
+  for (const id of ids) { const { error: er } = await sb.rpc('movimiento_visto', { p_id: id }); if (er) { toast(er.message, 'error'); break; } }
+  movs = null;
+  const { count } = await sb.from('nov_movimientos').select('id', { count: 'exact', head: true }).eq('avisar', true).is('visto_at', null);
+  set({ movPendientes: count || 0 }); // redibuja la pantalla y la campanita
 }
 
 // ---------- estado de carga ----------
@@ -245,6 +274,8 @@ function enlazar(el, pers, cerrado) {
   const redibujar = () => render(vista);
   el.querySelector('#nv-mes')?.addEventListener('change', (e) => { periodo = e.target.value; datos = null; histSel = null; filtro.limite = 60; render(vista); });
   el.querySelector('#nv-importar')?.addEventListener('click', () => abrirImportar(el));
+  el.querySelectorAll('[data-mov-visto]').forEach((b) => b.addEventListener('click', () => { b.disabled = true; marcarVistos([b.dataset.movVisto]); }));
+  el.querySelector('#nv-mov-todos')?.addEventListener('click', (e) => { e.currentTarget.disabled = true; marcarVistos(movs.filter((m) => m.avisar && !m.visto_at).map((m) => m.id)); });
   el.querySelector('#nv-abrir')?.addEventListener('click', async (e) => {
     const p = e.currentTarget.dataset.per;
     if (!(await confirmDialog(`¿Abrir ${nombreMesMay(p)}? Se copia el personal activo del último mes con su cuadrilla y diagrama, para que los facilitadores carguen el parte.`, { ok: 'Abrir mes' }))) return;

@@ -41,6 +41,7 @@ export function items() {
   return [
     ['espacio', (state.resumenPost?.bytes || 0) >= ESPACIO_TOTAL * ESPACIO_AVISO ? Math.round((state.resumenPost.bytes / ESPACIO_TOTAL) * 100) : 0, (n) => `Archivos: ${n} % del espacio usado`, 'alerta'],
     ['postulaciones', state.resumenPost?.nuevas || 0, (n) => `${n} ${n === 1 ? 'postulación web nueva' : 'postulaciones web nuevas'}`, 'aviso'],
+    ['movimientos', state.movPendientes || 0, (n) => `${n} ${n === 1 ? 'movimiento de personal informado' : 'movimientos de personal informados'} por facilitadores`, 'aviso'],
     ['sintitular', sinTitular().length, (n) => `${n} ${n === 1 ? 'silla quedó' : 'sillas quedaron'} sin titular por baja`, 'alerta'],
     ['entrevistas', (state.evaluaciones || []).filter((ev) => ev.revision === 'pendiente').length, (n) => `${n} ${n === 1 ? 'resultado de entrevista' : 'resultados de entrevista'} para revisar`, 'alerta'],
     ['espera', (state.evaluaciones || []).filter((ev) => ev.rol === 'entrevistador' && esperaVencida(ev, hoy) && ['cv_recibido', 'entrevista'].includes(byId.get(ev.candidate_id)?.stage)).length, (n) => `${n} ${n === 1 ? 'candidato' : 'candidatos'} en espera hace más de ${ESPERA_DIAS} días`, 'alerta'],
@@ -74,6 +75,11 @@ export async function irA(k) {
     return;
   }
   if (k === 'postulaciones' || k === 'espacio') { location.hash = '#/postulaciones'; return; }
+  if (k === 'movimientos') {
+    (await import('./ui.js')).saveLocal('reclutapp.tab.novedades', 'movimientos');
+    if (location.hash.startsWith('#/novedades')) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#/novedades';
+    return;
+  }
   if (k === 'entrevistas' || k === 'referidos' || k === 'espera') {
     (await import('./ui.js')).saveLocal('reclutapp.tab.entrevistas', 'control');
     if (location.hash.startsWith('#/entrevistas')) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#/entrevistas';
