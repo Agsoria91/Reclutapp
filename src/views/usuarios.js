@@ -58,7 +58,7 @@ export function render(el) {
     const alc = f.rol.value === 'entrevistador' ? leerAlcance(f) : null;
     if (alc && !alc.sectores.length && !alc.sillas.length) { toast('Elegí al menos un sector o sillas puntuales para el entrevistador.', 'error'); return; }
     const fac = f.rol.value === 'facilitador' ? leerFac(f) : null;
-    if (fac && !fac.yacimientos.length && !fac.cuadrillas.length) { toast('Elegí al menos un yacimiento o una cuadrilla para el facilitador.', 'error'); return; }
+    if (fac && !fac.yacimientos.length && !fac.cuadrillas.length && !fac.sectores.length) { toast('Elegí al menos un yacimiento, un sector o una cuadrilla para el facilitador.', 'error'); return; }
     await upsert(el, email, f.nombre.value.trim(), `Acceso creado para ${email}`, f.rol.value, alc || fac);
     f.reset(); el.querySelector('.u-alcance').hidden = true; el.querySelector('.u-fac').hidden = true;
   });
@@ -113,7 +113,7 @@ async function upsert(el, email, nombre, title, rol = 'staff', alc = null) {
   if (rol === 'entrevistador' && !alc) alc = entrevistadores.find((x) => x.email === email) || null;
   if (rol === 'facilitador' && !alc) alc = facilitadores.find((x) => x.email === email) || null;
   const { error } = rol === 'facilitador'
-    ? await sb.rpc('facilitador_upsert', { p_email: email, p_nombre: nombre || null, p_password: pass, p_yacimientos: alc?.yacimientos || [], p_cuadrillas: alc?.cuadrillas || [], p_ver_historial: !!alc?.ver_historial })
+    ? await sb.rpc('facilitador_upsert', { p_email: email, p_nombre: nombre || null, p_password: pass, p_yacimientos: alc?.yacimientos || [], p_cuadrillas: alc?.cuadrillas || [], p_ver_historial: !!alc?.ver_historial, p_sectores: alc?.sectores || [] })
     : rol === 'entrevistador'
     ? await sb.rpc('entrevistador_upsert', { p_email: email, p_nombre: nombre || null, p_password: pass, p_sectores: alc?.sectores || [], p_yacimientos: alc?.yacimientos || [], p_puestos: alc?.puestos || [], p_subsectores: alc?.subsectores || [], p_sillas: alc?.sillas || [] })
     : await sb.rpc(rol === 'lector' ? 'lector_upsert' : 'staff_upsert_user', { p_email: email, p_nombre: nombre || null, p_password: pass });
@@ -302,20 +302,38 @@ function editarAlcance(el, email) {
 // Facilitadores: cargan el parte diario de sus cuadrillas (yacimientos y/o cuadrillas)
 // ---------------------------------------------------------------------------
 let facilitadores = [];
-let cuadrillasCache = null;
+let cuadrillasCache = null; let sectoresCache = null;
+const sectorClave = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim().replace(/s$/, '');
+// sectores del organigrama (Nómina y sillas), uno por nombre: se prefiere la grafía de la Nómina
+async function sectoresOrg() {
+  if (sectoresCache) return sectoresCache;
+  const { data } = await sb.rpc('sectores_organigrama');
+  const m = new Map();
+  for (const r of data || []) {
+    const k = sectorClave(r.sector); const x = m.get(k) || { sector: r.sector, personas: 0, sillas: 0, yacs: new Set() };
+    if (x.sector === x.sector.toUpperCase() && r.sector !== r.sector.toUpperCase()) x.sector = r.sector;
+    x.personas += r.personas; x.sillas += r.sillas; x.yacs.add(r.yacimiento); m.set(k, x);
+  }
+  sectoresCache = [...m.values()].sort((a, b) => b.personas - a.personas || a.sector.localeCompare(b.sector, 'es'));
+  return sectoresCache;
+}
 async function facCampos(a = {}) {
   if (!cuadrillasCache) { const { data } = await sb.from('nov_cuadrillas').select('*'); cuadrillasCache = data || []; }
   const yacs = opcionesDe(cuadrillasCache.map((x) => x.yacimiento), state.nomina.map((n) => n.yacimiento), a.yacimientos || []);
   const cuads = opcionesDe(cuadrillasCache.map((x) => x.cuadrilla), a.cuadrillas || []);
-  const marcado = (lista, v) => (lista || []).some((x) => x.toLowerCase() === v.toLowerCase());
+  const marcado = (lista, v) => (lista || []).some((x) => sectorClave(x) === sectorClave(v));
+  const secs = await sectoresOrg();
+  const otrosSec = (a.sectores || []).filter((x) => !secs.some((y) => sectorClave(y.sector) === sectorClave(x)));
   const grupo = (name, titulo, vals, sel) => html`<fieldset class="u-grupo"><legend>${titulo}</legend><div class="checks">
     ${vals.map((v) => html`<label class="check chip-check"><input type="checkbox" name="${name}" value="${v}" ${marcado(sel, v) ? html`checked` : ''}> ${v}</label>`)}</div></fieldset>`;
   return html`${grupo('f_yac', 'Yacimientos (sin marcar = los de sus cuadrillas)', yacs, a.yacimientos)}
-    ${grupo('f_cua', 'Cuadrillas (sin marcar = todas las de sus yacimientos)', cuads, a.cuadrillas)}`;
+    <fieldset class="u-grupo"><legend>Sectores (sin marcar = todos los de sus yacimientos)</legend><div class="checks">
+      ${[...secs.map((x) => [x.sector, `${x.personas} personas · ${x.sillas} sillas · ${[...x.yacs].join(', ')}`]), ...otrosSec.map((x) => [x, ''])].map(([v, t]) => html`<label class="check chip-check" title="${t}"><input type="checkbox" name="f_sec" value="${v}" ${marcado(a.sectores, v) ? html`checked` : ''}> ${v}</label>`)}</div></fieldset>
+    ${grupo('f_cua', 'Cuadrillas (sin marcar = todas las de sus yacimientos y sectores)', cuads, a.cuadrillas)}`;
 }
 function leerFac(form) {
   const v = (n) => [...form.querySelectorAll(`input[name="${n}"]:checked`)].map((i) => i.value);
-  return { yacimientos: v('f_yac'), cuadrillas: v('f_cua') };
+  return { yacimientos: v('f_yac'), cuadrillas: v('f_cua'), sectores: v('f_sec') };
 }
 async function loadFacilitadores(el) {
   const box = el.querySelector('#f-list');
@@ -324,9 +342,9 @@ async function loadFacilitadores(el) {
   if (error) { box.innerHTML = String(mascot('error', { compact: true, size: 90, text: error.message })); return; }
   facilitadores = data;
   box.innerHTML = String(data.length ? html`<ul class="user-list">${data.map((u) => html`<li>
-    <span><strong>${u.nombre || u.email}</strong> <small class="muted">${u.email}</small><small class="muted block">${[u.yacimientos.join(', '), u.cuadrillas.join(', ')].filter(Boolean).join(' · ')}</small></span>
+    <span><strong>${u.nombre || u.email}</strong> <small class="muted">${u.email}</small><small class="muted block">${[u.yacimientos.join(', '), (u.sectores || []).join(', '), u.cuadrillas.join(', ')].filter(Boolean).join(' · ')}</small></span>
     <span class="user-actions">
-      <button class="btn btn--ghost btn--sm" data-act="fac-editar" data-email="${u.email}">Editar cuadrillas</button>
+      <button class="btn btn--ghost btn--sm" data-act="fac-editar" data-email="${u.email}">Editar alcance</button>
       <button class="btn btn--ghost btn--sm" data-act="reset" data-rol="facilitador" data-email="${u.email}" data-nombre="${u.nombre || ''}">Nueva contraseña</button>
       <button class="btn btn--danger-ghost btn--sm" data-act="remove-fac" data-email="${u.email}">Quitar acceso</button>
     </span></li>`)}</ul>` : html`<p class="muted small vacio">Todavía no hay facilitadores.</p>`);
@@ -343,10 +361,10 @@ async function editarFac(el, email) {
   root.querySelector('#fac-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const a = leerFac(e.target);
-    if (!a.yacimientos.length && !a.cuadrillas.length) { toast('Elegí al menos un yacimiento o una cuadrilla para el facilitador.', 'error'); return; }
-    const { error } = await sb.rpc('facilitador_upsert', { p_email: email, p_nombre: e.target.nombre.value.trim() || null, p_password: null, p_yacimientos: a.yacimientos, p_cuadrillas: a.cuadrillas, p_ver_historial: !!u.ver_historial });
+    if (!a.yacimientos.length && !a.cuadrillas.length && !a.sectores.length) { toast('Elegí al menos un yacimiento, un sector o una cuadrilla para el facilitador.', 'error'); return; }
+    const { error } = await sb.rpc('facilitador_upsert', { p_email: email, p_nombre: e.target.nombre.value.trim() || null, p_password: null, p_yacimientos: a.yacimientos, p_cuadrillas: a.cuadrillas, p_ver_historial: !!u.ver_historial, p_sectores: a.sectores });
     if (error) { toast(error.message, 'error'); return; }
-    toast('Cuadrillas actualizadas', 'ok'); closeDrawer(); loadFacilitadores(el);
+    toast('Alcance actualizado', 'ok'); closeDrawer(); loadFacilitadores(el);
   });
 }
 

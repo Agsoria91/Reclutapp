@@ -55,7 +55,7 @@ const POST = [
       const u = r.request().url();
       if (/rpc\/caso_seguimiento/.test(u)) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(CASO) });
       const nv = nov || fac ? [[/rest\/v1\/nov_periodos/, NOV.periodos], [/rest\/v1\/nov_personal/, NOV.personal], [/rest\/v1\/nov_dias/, NOV.dias], [/rest\/v1\/nov_historial/, NOV.historial],
-        [/rest\/v1\/nov_resumen/, NOV.resumen], [/rest\/v1\/nov_envios/, NOV.envios], [/rest\/v1\/liq_parametros/, NOV.params], [/rest\/v1\/facilitadores/, NOV.facilitadores], [/rpc\/mi_parte/, NOV.miParte], [/rpc\/mis_ingresantes/, NOV.ingresantes]].find(([re]) => re.test(u)) : null;
+        [/rest\/v1\/nov_resumen/, NOV.resumen], [/rest\/v1\/nov_envios/, NOV.envios], [/rest\/v1\/liq_parametros/, NOV.params], [/rest\/v1\/facilitadores/, NOV.facilitadores], [/rpc\/mi_parte/, NOV.miParte], [/rpc\/mis_ingresantes/, NOV.ingresantes], [/rpc\/mis_vacantes/, NOV.vacantes], [/rest\/v1\/nov_movimientos/, NOV.movimientos], [/rpc\/sectores_organigrama/, NOV.sectores]].find(([re]) => re.test(u)) : null;
       const body = nv ? JSON.stringify(nv[1]) : /rpc\/busquedas_publicadas/.test(u) ? JSON.stringify(BUSQ.filter((x) => x.publicada)) : /rest\/v1\/postulaciones/.test(u) ? JSON.stringify(POST) : /rest\/v1\/busquedas/.test(u) ? JSON.stringify(BUSQ) : /rpc\/resumen_postulaciones/.test(u) ? JSON.stringify({ nuevas: 4, bytes: 3.2e8 }) : /nombre_de_usuario/.test(u) ? '"RRHH Demo"' : /vacantes_pj\?/.test(u) ? JSON.stringify(VAC) : /vacantes_pj_importaciones/.test(u) ? JSON.stringify([{ importado_at: '2026-11-24T10:00:00Z', archivo: 'Status_Vacantes_demo.csv', filas: VAC.length }]) : '[]';
       r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '0-999/*' }, body });
     });
@@ -237,6 +237,7 @@ const POST = [
   await tab(p, 'alertas'); await snap(p, '83-novedades-alertas');
   await tab(p, 'historial'); await p.fill('#nv-q', 'a'); await p.waitForTimeout(500); await p.click('[data-hist]'); await p.waitForTimeout(800); await snap(p, '84-novedades-historial');
   await p.fill('#nv-q', ''); await tab(p, 'liquidacion'); await p.waitForTimeout(800); await p.click('[data-liq]'); await p.waitForTimeout(500); await snap(p, '85-novedades-liquidacion');
+  await tab(p, 'movimientos'); await p.waitForTimeout(600); await snap(p, '109-novedades-movimientos');
   await tab(p, 'estado'); await p.click('#nv-importar'); await p.waitForTimeout(500); await snap(p, '86-novedades-importar'); await p.keyboard.press('Escape');
   await go(p, 'usuarios', 1200); await p.check('input[name="rol"][value="facilitador"]'); await p.waitForTimeout(600); await snap(p, '87-usuarios-facilitador');
   await go(p, 'nomina'); await p.evaluate(async (id) => { const m = await import('/src/views/nomina.js'); m.abrirPersona(id); }, NOV.personal[5].nomina_id); await p.waitForTimeout(900);
@@ -244,7 +245,9 @@ const POST = [
   await p.context().close();
   p = await page({ staff: false, fac: true });
   await go(p, 'parte', 1500); await snap(p, '89-facilitador-hoy');
+  await p.click('.nv-hoy [data-nv-dia] >> nth=0'); await p.waitForTimeout(500); await snap(p, '111-facilitador-dia'); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
   await tab(p, 'mes'); await snap(p, '90-facilitador-mes');
+  await p.click('#pt-mover'); await p.waitForTimeout(500); await p.check('input[name=pers] >> nth=0'); await p.selectOption('select[name=sector]', { index: 1 }); await p.waitForTimeout(200); await snap(p, '110-facilitador-mover');
   await p.context().close();
   p = await page({ staff: false, fac: true, mobile: true });
   await go(p, 'parte', 1500); await snap(p, '91-movil-facilitador-hoy');

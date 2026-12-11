@@ -5,6 +5,7 @@ import { html, raw } from '../lib/html.js';
 import { sb } from '../lib/supabase.js';
 import { openDrawer, closeDrawer, toast } from './ui.js';
 import { aHoras, fmtHora, calcularDia, tipoCodigo, alertaDia, totalHoras, FT } from '../lib/horas.js';
+import { proyectar } from '../lib/parteSector.js';
 
 const SEM = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 export const diasDelMes = (periodo) => {
@@ -17,6 +18,7 @@ const CLASE = { dia: 'D', noche: 'N', tarde: 'T', franco: 'F', ft: 'FT', vac: 'V
 // horas trabajadas según el horario (ingreso/egreso y 2.º tramo)
 const tramoH = (a, b) => (a == null || b == null || a === '' || b === '' ? 0 : ((Number(b) - Number(a)) % 24 + 24) % 24);
 const duracion = (d) => Math.round((tramoH(d.ing, d.egr) + tramoH(d.ing2, d.egr2)) * 10) / 10;
+const fechaDM = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '');
 const r1 = (n) => Math.round((Number(n) || 0) * 10) / 10;
 const fmtN = (n) => (n ? String(r1(n)).replace('.', ',') : '');
 
@@ -29,18 +31,21 @@ export function totalesPersona(p) {
 }
 
 // personas: [{ id, nombre, cuadrilla, diagrama, ingresante, fecha_ingreso, dias: [{ fecha, codigo, ing, egr, ... }] }]
-export function grilla(personas, periodo, { edit = false, desde = 1, hasta = 31 } = {}) {
+// proyectar: los días sin cargar muestran, atenuado, el código esperado según el diagrama
+export function grilla(personas, periodo, { edit = false, desde = 1, hasta = 31, proyectar: proy = false } = {}) {
   const hoy = hoyISO();
   const dias = diasDelMes(periodo).filter((x) => x.d >= desde && x.d <= hasta);
   return html`<div class="nv-scroll"><table class="nv-g"><thead><tr><th class="nv-pers">Persona</th>${dias.map((x) => html`<th class="${x.fecha === hoy ? 'is-hoy' : ''} ${x.sem === 'Dom' || x.sem === 'Sáb' ? 'is-finde' : ''}">${x.d}<small>${x.sem}</small></th>`)}<th class="num">Días</th><th class="num">Hs 50 %</th><th class="num">Hs 100 %</th><th class="num">Hs noc.</th></tr></thead>
     <tbody>${personas.map((p) => {
       const porFecha = new Map((p.dias || []).map((d) => [d.fecha, d]));
       const t = totalesPersona(p);
-      return html`<tr><th class="nv-pers" title="${p.nombre}"><b>${p.nombre}</b>${p.ingresante ? html`<span class="tag nv-ing">Ingresante</span>` : ''}<small>${[p.cuadrilla, p.diagrama].filter(Boolean).join(' · ') || 'Sin cuadrilla'}</small></th>
+      return html`<tr><th class="nv-pers" title="${p.nombre}"><b>${p.nombre}</b>${p.ingresante ? html`<span class="tag nv-ing">Ingresante</span>` : ''}${p.movido ? html`<span class="tag nv-mov" title="Movido el ${fechaDM(p.movido.desde)} desde ${p.movido.de}">movido ${fechaDM(p.movido.desde)}</span>` : ''}<small>${[p.cuadrilla, p.diagrama].filter(Boolean).join(' · ') || 'Sin cuadrilla'}</small></th>
         ${dias.map((x) => {
           const d = porFecha.get(x.fecha) || {};
           const al = alertaDia(d);
           const hs = duracion(d);
+          const pr = proy && !d.codigo ? proyectar(p, x.fecha) : null;
+          if (pr) return html`<td><button type="button" class="nv-cel nv-k-${CLASE[tipoCodigo(pr)]} is-proy ${x.fecha === hoy ? 'is-hoy' : ''}" ${edit ? raw(`data-nv-dia="${p.id}|${x.fecha}"`) : raw('tabindex="-1"')} title="Sin cargar · según diagrama: ${pr}">${pr}</button></td>`;
           const tit = [d.codigo || 'Sin código', d.ing != null ? `${fmtHora(Number(d.ing))} a ${fmtHora(Number(d.egr))}` : '', d.ing2 != null ? `${fmtHora(Number(d.ing2))} a ${fmtHora(Number(d.egr2))}` : '', al].filter(Boolean).join(' · ');
           return html`<td><button type="button" class="nv-cel nv-k-${CLASE[tipoCodigo(d.codigo)]} ${al ? 'is-al' : ''} ${x.fecha > hoy ? 'is-fut' : ''} ${x.fecha === hoy ? 'is-hoy' : ''}" ${edit ? raw(`data-nv-dia="${p.id}|${x.fecha}"`) : raw('tabindex="-1"')} title="${tit}">${d.codigo || ''}${hs ? html`<small>${fmtN(hs)}</small>` : ''}</button></td>`;
         })}
@@ -48,7 +53,7 @@ export function grilla(personas, periodo, { edit = false, desde = 1, hasta = 31 
     })}</tbody></table></div>`;
 }
 
-const CODIGOS = [['D', 'Día'], ['N', 'Noche'], ['T', 'Tarde'], ['F', 'Franco'], ['FT', 'Franco trabajado'], ['V', 'Vacaciones'], ['LM', 'Licencia médica'], ['ART', 'ART'], ['AU', 'Ausencia']];
+const CODIGOS = [['D', 'Día'], ['N', 'Noche'], ['T', 'Tarde'], ['F', 'Franco'], ['FT', 'Franco trabajado'], ['V', 'Vacaciones'], ['LM', 'Lic. médica'], ['ART', 'ART'], ['AU', 'Ausente']];
 const aTime = (v) => (v == null || v === '' ? '' : fmtHora(Number(v)));
 
 // Editor de un día. persona: { id, nombre, cuadrilla, diagrama }; dia: fila existente o {}; onGuardado(diaNuevo)
@@ -57,7 +62,7 @@ export function abrirDia(persona, fecha, dia = {}, { onGuardado, soloLectura = f
   const codigo = dia.codigo || '';
   const enLista = CODIGOS.some(([c]) => c === codigo);
   const root = openDrawer(html`<form class="form-grid nv-dia" id="nv-dia-form">
-    <div class="field field--wide"><span>Código del día</span><div class="nv-codes">${CODIGOS.map(([c, t]) => html`<button type="button" class="nv-code ${c === codigo ? 'is-on' : ''}" data-cod="${c}" title="${t}">${c === 'FT' ? 'Franco trabajado' : c}</button>`)}
+    <div class="field field--wide"><span>Código del día</span><div class="nv-codes">${CODIGOS.map(([c, t]) => html`<button type="button" class="nv-code ${c === codigo ? 'is-on' : ''}" data-cod="${c}" title="${t}">${t}${c !== t ? html`<small>${c}</small>` : ''}</button>`)}
       <input class="nv-cod-otro" name="codigo" value="${codigo}" maxlength="8" aria-label="Código" placeholder="Otro" ${enLista ? '' : raw('data-otro')}></div></div>
     <div class="field field--wide nv-ftpago" ${FT.has(codigo.toUpperCase()) ? '' : raw('hidden')}><span>Franco trabajado se paga</span><div class="nv-codes">
       <label class="nv-code-r"><input type="radio" name="ft_pago" value="100" ${dia.ft_pago !== '50' ? raw('checked') : ''}> Horas al 100 %</label>

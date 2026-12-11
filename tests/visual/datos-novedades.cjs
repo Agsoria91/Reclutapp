@@ -39,12 +39,24 @@ function novedades(nominaDemo) {
   const basicos = Object.fromEntries([...'ABCDEFGHIJKLM'].map((c, i) => [c, 500000 + i * 30000]).concat([['IV', 700000], ['VI', 760000], ['VII', 800000], ['VIII', 850000], ['X', 900000]]));
   const params = [{ vigencia: '2026-01-01', basicos, adicionales: { antig: 6000, viaje: 6000, vianda: 35000, vianda_extra: 35000, desayuno: 15000, paz: 250000, yac: 150000, disp: 150000, gp: 30000, lavado: 30000, torre: 100000, nr1: 550000, nr2: 400000 } }];
   const resumen = [{ personal_id: 'np5', periodo: per, nro_pers: personal[5].nro_pers, nomina_id: personal[5].nomina_id, cuadrilla: 'Generación', diagrama: '7x7', turno: 'B', trabajados: 14, francos: 14, francos_trabajados: 1, vacaciones: 2, licencias: 0, ausencias: 0, h50: 56, h100: 12, nocturnas: 0, feriado: 0, pasivas: 2, viaje: 0, viandas: 14, mayor_funcion: 0, desarraigo: 14 }];
-  const miParte = { periodo: per, estado: 'abierto', enviados: [1], personal: personal.filter((p) => p.facilitador === 'Facilitador Demo 1').map(({ id, nombre, yacimiento, cuadrilla, diagrama, turno, ingresante, dias: ds }) => ({ id, nombre, yacimiento, cuadrilla, diagrama, turno, ingresante, dias: ds })) };
+  const miParte = { periodo: per, estado: 'abierto', enviados: [1], alcance: { yacimientos: ['FDP'], sectores: ['Producción'], cuadrillas: [] },
+    personal: personal.filter((p) => p.facilitador === 'Facilitador Demo 1').map(({ id, nombre, yacimiento, cuadrilla, diagrama, turno, ingresante, dias: ds }, i) => ({ id, nombre, yacimiento, sector: 'Producción', cuadrilla, diagrama, turno, ingresante,
+      movido: i === 1 ? { desde: per.slice(0, 8) + '02', de: 'LBAS › Producción › Compresión' } : null,
+      // la primera semana cargada; el resto se ve proyectado según el diagrama
+      dias: i % 3 === 0 ? ds.filter((d) => Number(d.fecha.slice(8, 10)) <= 7) : ds })) };
+  const vacantes = [
+    { id: 'v1', puesto: 'Operador de producción', yacimiento: 'FDP', sector: 'PRODUCCIÓN', diagrama: '7x7', turno: '12 h', etapa: 'Entrevista', orden: 3, fecha_objetivo: per.slice(0, 8) + '20', fecha_ingreso: null },
+    { id: 'v2', puesto: 'Recorredor', yacimiento: 'FDP', sector: 'PRODUCCIÓN', diagrama: '7x7', turno: '12 h', etapa: 'Próximo ingreso', orden: 9, fecha_objetivo: per.slice(0, 8) + '15', fecha_ingreso: per.slice(0, 8) + '16' },
+    { id: 'v3', puesto: 'Supervisor de turno', yacimiento: 'FDP', sector: 'PRODUCCIÓN', diagrama: '7x7', turno: '12 h', etapa: 'Sin candidato', orden: 1, fecha_objetivo: null, fecha_ingreso: null }];
+  const movimientos = [
+    { id: 'm1', nombre: personal[1].nombre, desde: per.slice(0, 8) + '02', de_yacimiento: 'LBAS', de_sector: 'Producción', de_cuadrilla: 'Compresión', de_diagrama: '7x7', a_yacimiento: 'FDP', a_sector: 'Producción', a_cuadrilla: 'Compresión', a_diagrama: '7x7', motivo: 'Cobertura de relevo', avisar: true, autor_nombre: 'Facilitador Demo 1', created_at: hoy.toISOString(), visto_at: null },
+    { id: 'm2', nombre: personal[2].nombre, desde: per.slice(0, 8) + '05', de_yacimiento: 'FDP', de_sector: 'Producción', de_cuadrilla: 'Generación', de_diagrama: '7x7', a_yacimiento: 'FDP', a_sector: 'Producción', a_cuadrilla: 'Compresión', a_diagrama: '7x7', motivo: 'Refuerzo de cuadrilla', avisar: false, autor_nombre: 'Facilitador Demo 1', created_at: hoy.toISOString(), visto_at: null }];
+  const sectores = [{ yacimiento: 'FDP', sector: 'Producción', personas: 24, sillas: 6 }, { yacimiento: 'FDP', sector: 'Mantenimiento', personas: 18, sillas: 4 }, { yacimiento: 'LT2E', sector: 'PLANTAS', personas: 0, sillas: 3 }, { yacimiento: 'LT2E', sector: 'Planta', personas: 12, sillas: 0 }, { yacimiento: 'FDP', sector: 'Well Services', personas: 9, sillas: 2 }];
   const ingresantes = [{ nomina_id: 'nl0', nombre: 'Ingresante Demo', puesto: 'Operador de planta', yacimiento: 'FDP', sector: 'Producción', fecha_ingreso: per.slice(0, 8) + '16' }];
   return {
     nomina,
     periodos: [{ periodo: per, estado: 'abierto', archivo: 'Novedades_demo.xlsx' }],
-    personal: personal.map(({ dias: _d, ...p }) => p), dias, historial, params, resumen, miParte, ingresantes,
+    personal: personal.map(({ dias: _d, ...p }) => p), dias, historial, params, resumen, miParte, ingresantes, vacantes, movimientos, sectores,
     facilitadores: [{ email: 'facilitador1@ejemplo.com', nombre: 'Facilitador Demo 1', yacimientos: ['FDP'], cuadrillas: ['Compresión', 'Generación'] }],
     envios: [{ periodo: per, email: 'facilitador1@ejemplo.com', quincena: 1, enviado_at: hoy.toISOString() }],
   };
