@@ -52,6 +52,7 @@ const ROUTES = {
   historial: { load: () => import('./views/historial.js'), bare: true, staff: true },
   novedades: { load: () => import('./views/novedades.js'), label: 'Novedades', staff: true },
   parte: { load: () => import('./views/parte.js'), label: 'Parte diario', fac: true },
+  sillas: { load: () => import('./views/misSillas.js'), label: 'Posiciones', fac: true },
   login: { load: () => import('./views/login.js') },
 };
 
@@ -101,12 +102,12 @@ const GRUPOS = [
   ['Cobertura', ['posiciones', 'mapa', 'candidatos', 'postulaciones', 'impacto']],
   ['Proceso', ['misentrevistas', 'missillas', 'miagenda', 'agenda', 'entrevistas', 'examenes', 'ingresos']],
   ['Dotación', ['nomina', 'legajos', 'dashboardpj']],
-  ['Novedades', ['parte', 'novedades']],
+  ['Novedades', ['parte', 'sillas', 'novedades']],
   ['Administración', ['importar', 'revisar', 'usuarios']],
 ];
 const lateralCorto = () => loadLocal('reclutapp.lateral.corto', false) === true;
 // Iniciales de cada sección (navegación lateral del estilo IRIS)
-const INICIALES = { impacto: 'IP', postulaciones: 'PW', parte: 'PD', novedades: 'NV', mapa: 'MA', posiciones: 'PO', candidatos: 'CA', misentrevistas: 'ME', missillas: 'MS', miagenda: 'AG', entrevistas: 'EN', dashboardpj: 'PJ', examenes: 'EX', ingresos: 'IN', legajos: 'LE', nomina: 'NO', importar: 'IM', revisar: 'RD', usuarios: 'US' };
+const INICIALES = { impacto: 'IP', postulaciones: 'PW', parte: 'PD', sillas: 'PO', novedades: 'NV', mapa: 'MA', posiciones: 'PO', candidatos: 'CA', misentrevistas: 'ME', missillas: 'MS', miagenda: 'AG', entrevistas: 'EN', dashboardpj: 'PJ', examenes: 'EX', ingresos: 'IN', legajos: 'LE', nomina: 'NO', importar: 'IM', revisar: 'RD', usuarios: 'US' };
 let current = { name: null, container: null };
 initFolds(app, () => current.name);
 initModerno(() => draw());

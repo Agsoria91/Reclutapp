@@ -106,7 +106,7 @@ function vacantesCard() {
   return html`<section class="card pt-side"><h2 class="card-title">Sillas vacantes</h2><p class="muted small pt-side-sub">De mi sector · solo lectura</p>
     ${vs.length ? html`<ul class="pt-vac">${vs.slice(0, 12).map((v) => html`<li><div><b>${v.puesto || 'Sin puesto'}</b><small>${[v.yacimiento, capital(v.sector), v.diagrama].filter(Boolean).join(' · ')}</small></div>
       <div class="pt-vac-d"><span class="tag">${v.etapa}</span><small>${v.fecha_ingreso ? `ingresa ${dm(v.fecha_ingreso)}` : v.fecha_objetivo ? `objetivo ${dm(v.fecha_objetivo)}` : ''}</small></div></li>`)}</ul>
-      ${vs.length > 12 ? html`<p class="muted small">y ${vs.length - 12} más</p>` : ''}`
+      <p class="small"><a href="#/sillas">${vs.length > 12 ? `Ver las ${vs.length} en Posiciones` : 'Ver en Posiciones'}</a></p>`
       : html`<p class="muted small vacio">Sin sillas vacantes.</p>`}</section>`;
 }
 

@@ -74,9 +74,14 @@ export async function loadAll({ silent = false } = {}) {
     set({ stages: [], stageMap: {}, positions: [], candidates: [], hires: [], nomina: [], historial: [], avisos: [], plantillas: [], sap: [], evaluaciones: [], misEntrevistas: [], loading: false, error: null });
     return;
   }
-  // Facilitador: el parte lo pide su pantalla (mi_parte); acá no se carga nada más
+  // Facilitador: el parte lo pide su pantalla (mi_parte); acá solo las sillas de su alcance (Posiciones)
   if (!state.canRead && !state.isEntrevistador) {
-    set({ stages: [], stageMap: {}, positions: [], candidates: [], hires: [], nomina: [], loading: false, error: null, loadedAt: new Date() });
+    if (!silent) set({ loading: true, error: null });
+    try {
+      const [stages, sillas] = await Promise.all([fetchAll('stages', '*', 'orden'), sb.rpc('mis_sillas_facilitador')]);
+      if (sillas.error) throw sillas.error;
+      set({ stages, stageMap: Object.fromEntries(stages.map((s) => [s.code, s])), misSillas: sillas.data || [], positions: [], candidates: [], hires: [], nomina: [], loading: false, error: null, loadedAt: new Date() });
+    } catch (e) { console.error(e); set({ loading: false, error: e.message || String(e) }); }
     return;
   }
   // Entrevistador (supervisor): solo su lista, ya recortada por la base a su alcance
