@@ -107,7 +107,7 @@ export function movimientos(filasAntes, filasMes, req = null) {
   const a = personasDelMes(filasAntes); const b = personasDelMes(filasMes);
   const mes = filasMes[0]?.mes;
   const out = [];
-  const dato = (f) => ({ ceco: f.ceco, operacion: f.operacion, funcion: f.funcion, posicion: f.posicion });
+  const dato = (f) => ({ ceco: f.ceco, operacion: f.operacion, funcion: f.funcion, posicion: f.posicion, yacimiento: f.yacimiento, sector: f.sector, encuadre: f.encuadre, gerencia: f.gerencia });
   for (const [dni, f] of b) {
     const p = a.get(dni);
     if (!p) out.push({ tipo: 'ingreso', dni, nombre: f.nombre, a: dato(f) });

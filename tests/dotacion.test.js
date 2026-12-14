@@ -60,3 +60,43 @@ test('ayudas de meses y pedido', () => {
   assert.equal(mesAnterior('2026-01-01'), '2025-12-01');
   assert.equal(mapaPedido(res.pedido).get('2026-02-01|A'), 6);
 });
+
+import { filtrarRes, opcionesDim, periodo, movimientosPeriodo, personasPeriodo, pasaFiltros } from '../src/lib/dotacion.js';
+import { movimientos } from '../src/lib/nominaMensual.js';
+
+test('filtros: yacimiento recorta posiciones, personas y lo pedido por CECO', () => {
+  const r = { cecos: [
+    { mes: '2026-02-01', ceco: 'A', yacimiento: 'FDP', posiciones: 4, aprobadas: 4, personas: 3 },
+    { mes: '2026-02-01', ceco: 'A', yacimiento: 'LT2E', posiciones: 1, aprobadas: 1, personas: 1 },
+    { mes: '2026-02-01', ceco: 'B', yacimiento: 'LT2E', posiciones: 2, aprobadas: 2, personas: 2 },
+  ], pedido: [{ mes: '2026-02-01', ceco: 'A', division: 'FORT', cantidad: 5 }, { mes: '2026-02-01', ceco: 'B', division: 'LT2E', cantidad: 3 }], movimientos: [] };
+  const f = { yacimiento: new Set(['LT2E']) };
+  const [t] = totalesMeses(filtrarRes(r, f));
+  assert.deepEqual([t.posiciones, t.personas, t.pedido], [3, 3, 8]);
+  assert.equal(porDivision(r, '2026-02-01').find((d) => d.division === 'FORT').personas, 4, 'suma las filas del mismo CECO');
+  assert.deepEqual(opcionesDim(r, '2026-02-01', {}, 'yacimiento'), [['FDP', 3], ['LT2E', 3]]);
+  assert.equal(pasaFiltros({ yacimiento: null }, { yacimiento: new Set(['Sin dato']) }), true);
+});
+
+test('periodo: sin elección es el último mes; con elección, corte y mes base', () => {
+  const c = ['2026-01-01', '2026-02-01', '2026-03-01'];
+  assert.deepEqual(periodo(c, []), { meses: ['2026-03-01'], corte: '2026-03-01', base: '2026-02-01', elegido: false });
+  const p = periodo(c, ['2026-03-01', '2026-02-01', '2027-01-01']);
+  assert.deepEqual([p.meses, p.corte, p.base], [['2026-02-01', '2026-03-01'], '2026-03-01', '2026-01-01']);
+  assert.equal(periodo(c, ['2026-01-01']).base, null);
+});
+
+test('movimientos y personas del período, con filtros', () => {
+  const f = (mes, dni, ceco, yac) => ({ mes, dni, nombre: `P${dni}`, ceco, yacimiento: yac, ocupada: true });
+  const porMes = new Map([
+    ['2026-01-01', [f('2026-01-01', '1', 'A', 'FDP'), f('2026-01-01', '2', 'A', 'FDP'), f('2026-01-01', '3', 'B', 'LT2E')]],
+    ['2026-02-01', [f('2026-02-01', '1', 'B', 'LT2E'), f('2026-02-01', '3', 'B', 'LT2E'), f('2026-02-01', '4', 'A', 'FDP')]],
+  ]);
+  const per = periodo([...porMes.keys()], ['2026-02-01']);
+  const mv = movimientosPeriodo(porMes, per.meses, null, {}, movimientos);
+  assert.deepEqual(mv.map((m) => m.tipo).sort(), ['baja', 'ingreso', 'rotacion']);
+  const soloLt = movimientosPeriodo(porMes, per.meses, null, { yacimiento: new Set(['LT2E']) }, movimientos);
+  assert.deepEqual(soloLt.map((m) => m.tipo), ['rotacion'], 'la rotación entra por el destino');
+  const ps = personasPeriodo(porMes, per, {});
+  assert.deepEqual(ps.map((p) => [p.dni, p.situacion]), [['1', 'sigue'], ['2', 'salida'], ['3', 'sigue'], ['4', 'ingreso']]);
+});

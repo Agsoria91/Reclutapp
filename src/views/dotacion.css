@@ -1,12 +1,5 @@
 /* Evolución de la dotación */
-.dt-meses { display: flex; gap: 4px; overflow-x: auto; scroll-snap-type: x proximity; padding: 2px 0 10px; margin-bottom: 4px; }
-.dt-meses button { flex: 0 0 auto; scroll-snap-align: end; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px; line-height: 1.15; border-radius: 6px; padding: 6px 9px; cursor: pointer; text-align: center; min-height: 40px; }
-.dt-meses button small { display: block; color: var(--text-2); font-size: 11px; font-variant-numeric: tabular-nums; }
-.dt-meses button:hover { border-color: var(--accent); }
-.dt-meses button.is-on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
-.dt-meses button.is-on small { color: inherit; opacity: .85; }
 .dt-fila { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--gap, 14px); margin-top: var(--gap, 14px); }
-.dt-fila--una { grid-template-columns: minmax(0, 1fr); }
 .dt-fila .card { margin: 0; min-width: 0; }
 .dt-sub { margin: -4px 0 12px; font-size: 12.5px; color: var(--text-2); }
 .dt-pie { margin: 12px 0 0; }
@@ -39,12 +32,10 @@
 .dt-ok { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-text); }
 .dt-sobra { background: color-mix(in srgb, var(--st-orange) 18%, transparent); color: var(--text); }
 .dt-falta { background: color-mix(in srgb, var(--st-red) 14%, transparent); color: var(--st-red); }
-.dt-minis, .dt-rev { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
-.dt-rev { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.dt-minis > div, .dt-rev > div { background: var(--surface-2); border-radius: var(--radius-sm, 8px); padding: 10px 12px; }
-.dt-minis b, .dt-rev b { display: block; font: 600 22px/1.2 var(--font-mono); font-stretch: 87.5%; }
-.dt-minis span, .dt-rev span { font-size: 12px; color: var(--text-2); display: block; }
-.dt-rev .btn { margin-top: 8px; }
+.dt-minis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.dt-minis > div { background: var(--surface-2); border-radius: var(--radius-sm, 8px); padding: 10px 12px; }
+.dt-minis b { display: block; font: 600 22px/1.2 var(--font-mono); font-stretch: 87.5%; }
+.dt-minis span { font-size: 12px; color: var(--text-2); display: block; }
 .dt-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .dt-chips .chip { cursor: pointer; font: inherit; font-size: 12.5px; padding: 4px 10px; margin: 0; color: var(--text); min-height: 30px; }
 .dt-chips .chip.is-on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
@@ -55,3 +46,10 @@
 .dt-subir { cursor: pointer; }
 @media (max-width: 900px) { .dt-fila { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 520px) { .dt-minis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .dt-minis b { font-size: 18px; } }
+
+/* Nómina de la app y SAP: lo que queda para revisar */
+.dt-rev-g { border-top: 1px solid var(--line); padding: 8px 0; }
+.dt-rev-g summary { display: flex; justify-content: space-between; gap: 12px; cursor: pointer; font-weight: 600; font-size: 13.5px; }
+.dt-rev-g ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.dt-rev-g li { font-size: 13px; }
+.dt-rev-acc { display: flex; justify-content: flex-end; padding-top: 8px; border-top: 1px solid var(--line); }

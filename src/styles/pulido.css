@@ -146,3 +146,7 @@ button.rd-it:focus-visible { outline: 2px solid var(--ir-pri); outline-offset: 2
 
 /* Nómina: CECO debajo del Nº de personal */
 .nom-ceco { display: block; font-size: 12px; white-space: nowrap; }
+/* Ficha de la Nómina en solo lectura (permiso Dotación) */
+.nom-ver { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px 20px; margin: 0 0 8px; }
+.nom-ver dt { font-size: 12px; color: var(--muted, #6b7280); }
+.nom-ver dd { margin: 2px 0 0; font-weight: 500; }

@@ -44,7 +44,7 @@ const ROUTES = {
   examenes: { load: () => import('./views/examenes.js'), label: 'Exámenes', staff: true },
   ingresos: { load: () => import('./views/ingresos.js'), label: 'Ingresos', staff: true },
   legajos: { load: () => import('./views/legajos.js'), label: 'Legajos', staff: true },
-  nomina: { load: () => import('./views/nomina.js'), label: 'Nómina', staff: true },
+  nomina: { load: () => import('./views/nomina.js'), label: 'Nómina', dot: true },
   importar: { load: () => import('./views/importar.js'), label: 'Importar', staff: true },
   usuarios: { load: () => import('./views/usuarios.js'), label: 'Usuarios', staff: true },
   revisar: { load: () => import('./views/revisar.js'), label: 'Revisar datos', staff: true },
@@ -134,8 +134,8 @@ new MutationObserver(() => { if (!rotPend) { rotPend = true; queueMicrotask(() =
 const INFERIOR = ['posiciones', 'candidatos', 'entrevistas', 'nomina', 'mapa'];
 
 // Quién puede entrar a cada sección
-const permitida = (r) => (r.publico ? true : r.fac ? state.isFacilitador : r.entrev ? state.isEntrevistador : state.canRead && (!r.staff || state.isStaff));
-const rolTxt = () => (state.isStaff ? (state.isLiquidador ? 'RRHH · Liquidador' : 'RRHH') : state.canRead ? (state.isSeguimiento ? 'Lectura · Seguimiento' : 'Lectura') : state.isEntrevistador ? 'Entrevistador' : state.isFacilitador ? 'Facilitador' : 'Sin permisos');
+const permitida = (r) => (r.publico ? true : r.fac ? state.isFacilitador : r.entrev ? state.isEntrevistador : state.canRead && (r.dot ? state.isStaff || state.isDotacion : !r.staff || state.isStaff));
+const rolTxt = () => (state.isStaff ? (state.isLiquidador ? 'RRHH · Liquidador' : 'RRHH') : state.canRead ? ['Lectura', state.isSeguimiento && 'Seguimiento', state.isDotacion && 'Dotación'].filter(Boolean).join(' · ') : state.isEntrevistador ? 'Entrevistador' : state.isFacilitador ? 'Facilitador' : 'Sin permisos');
 const inicio = () => (state.canRead ? '#/posiciones' : state.isEntrevistador ? '#/misentrevistas' : state.isFacilitador ? '#/parte' : '#/login');
 const habilitado = () => state.canRead || state.isEntrevistador || state.isFacilitador;
 
