@@ -183,11 +183,19 @@ async function loadLectores(el) {
       if (er) { toast(er, 'error'); i.checked = !i.checked; return; }
       toast(i.checked ? `${em} ahora tiene Seguimiento` : `${em} ya no tiene Seguimiento`, 'ok');
     });
+    box.addEventListener('change', async (e) => {
+      const i = e.target.closest('[data-dot-email]'); if (!i) return;
+      const em = i.dataset.dotEmail;
+      const { error: er } = await sb.rpc('set_dotacion', { p_email: em, p_valor: i.checked });
+      if (er) { toast(er, 'error'); i.checked = !i.checked; return; }
+      toast(i.checked ? `${em} ahora ve la Nómina y la Evolución de la dotación` : `${em} ya no ve la Nómina ni la Evolución con nombres`, 'ok');
+    });
   }
   box.innerHTML = String(data.length ? html`<ul class="user-list">${data.map((u) => html`<li>
     <span><strong>${u.nombre || u.email}</strong> <small class="muted">${u.email}</small></span>
     <span class="user-actions">
       <label class="nv-sw" title="Abre el caso de cada persona: proceso, turno médico e ingreso, sin datos personales"><input type="checkbox" data-seg-email="${u.email}" ${u.seguimiento ? html`checked` : ''}><span></span>Seguimiento</label>
+      <label class="nv-sw" title="Nómina completa y Evolución de la dotación con nombres y movimientos, sin DNI, contacto ni sueldo"><input type="checkbox" data-dot-email="${u.email}" ${u.dotacion ? html`checked` : ''}><span></span>Dotación</label>
       <button class="btn btn--ghost btn--sm" data-act="reset" data-rol="lector" data-email="${u.email}" data-nombre="${u.nombre || ''}">Nueva contraseña</button>
       <button class="btn btn--danger-ghost btn--sm" data-act="remove-lector" data-email="${u.email}">Quitar acceso</button>
     </span></li>`)}</ul>` : html`<p class="muted small vacio">Todavía no diste acceso de lectura a nadie.</p>`);

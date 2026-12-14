@@ -33,6 +33,7 @@ export const state = {
   isFacilitador: false, // carga el parte diario de sus cuadrillas (solo por funciones de la base)
   isLiquidador: false,  // RRHH con permiso para la liquidación estimada
   isSeguimiento: false, // lector que abre el caso de cada persona (solo lectura, sin datos sensibles)
+  isDotacion: false,    // lector que ve la Nómina y la Evolución con nombres (sin DNI, contacto ni sueldo)
   loadedAt: null,
 };
 
@@ -49,14 +50,16 @@ export async function refreshAuth() {
   let isFacilitador = false;
   let isLiquidador = false;
   let isSeguimiento = false;
+  let isDotacion = false;
   if (session) {
-    const [st, rd, en, fa, li, sg] = await Promise.all([sb.rpc('is_staff'), sb.rpc('puede_leer'), sb.rpc('es_entrevistador'), sb.rpc('es_facilitador'), sb.rpc('is_liquidador'), sb.rpc('es_seguimiento')]);
+    const [st, rd, en, fa, li, sg, dt] = await Promise.all([sb.rpc('is_staff'), sb.rpc('puede_leer'), sb.rpc('es_entrevistador'), sb.rpc('es_facilitador'), sb.rpc('is_liquidador'), sb.rpc('es_seguimiento'), sb.rpc('es_dotacion')]);
     isStaff = !st.error && st.data === true;
     canRead = isStaff || (!rd.error && rd.data === true);
     isEntrevistador = !isStaff && !en.error && en.data === true;
     isFacilitador = !isStaff && !fa.error && fa.data === true;
     isLiquidador = isStaff && !li.error && li.data === true;
     isSeguimiento = !isStaff && canRead && !sg.error && sg.data === true;
+    isDotacion = !isStaff && canRead && !dt.error && dt.data === true;
   }
   state.session = session;
   state.isStaff = isStaff;
@@ -65,6 +68,7 @@ export async function refreshAuth() {
   state.isFacilitador = isFacilitador;
   state.isLiquidador = isLiquidador;
   state.isSeguimiento = isSeguimiento;
+  state.isDotacion = isDotacion;
   state.authChecked = true;
 }
 
@@ -102,7 +106,8 @@ export async function loadAll({ silent = false } = {}) {
       fetchAll(staff ? 'positions' : 'positions_public'),
       fetchAll(staff ? 'candidates' : 'candidates_public'),
       staff ? fetchAll('position_candidates', '*', 'added_at') : Promise.resolve([]),
-      staff ? fetchAll('nomina', '*', 'nombre') : Promise.resolve([]),
+      // lector con permiso Dotación: la nómina sin datos personales (vista nomina_dotacion)
+      staff ? fetchAll('nomina', '*', 'nombre') : state.isDotacion ? fetchAll('nomina_dotacion', '*', 'nombre').catch(() => []) : Promise.resolve([]),
       // tabla nueva: si todavía no existe en la base, la app sigue funcionando sin historial
       staff ? fetchAll('position_history', '*', 'desde').catch((e) => { console.warn('historial', e); return []; }) : Promise.resolve([]),
       staff ? fetchAll('avisos', '*', 'enviado_at').catch(() => []) : Promise.resolve([]),

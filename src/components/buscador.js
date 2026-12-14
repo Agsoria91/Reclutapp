@@ -19,6 +19,10 @@ function resultados(texto) {
     grupos.push(['Nómina', state.nomina.filter((n) => coincide([n.nombre, n.dni, n.cuil, n.nro_pers, n.pos].join(' '), q)).slice(0, MAX)
       .map((n) => ({ tipo: 'nom', id: n.id, titulo: n.nombre, sub: [n.estado === 'baja' ? 'Baja' : 'Activo', n.yacimiento, n.sector].filter(Boolean).join(' · ') }))]);
   }
+  if (!staff && state.isDotacion) {
+    grupos.push(['Nómina', state.nomina.filter((n) => coincide([n.nombre, n.nro_pers, n.pos, n.ceco].join(' '), q)).slice(0, MAX)
+      .map((n) => ({ tipo: 'nom', id: n.id, titulo: n.nombre, sub: [n.estado === 'baja' ? 'Baja' : 'Activo', n.yacimiento, n.sector].filter(Boolean).join(' · ') }))]);
+  }
   grupos.push(['Sillas', state.positions.filter((p) => coincide([p.puesto, p.pos_sap, p.candidato_nombre, p.yacimiento, p.sector].join(' '), q)).slice(0, MAX)
     .map((p) => ({ tipo: 'silla', id: p.id, titulo: `${p.puesto} · ${p.yacimiento}`, sub: [p.candidato_nombre || 'vacante', et(p.stage), p.pos_sap ? 'POS ' + p.pos_sap : ''].filter(Boolean).join(' · '), q: texto }))]);
   return grupos.filter(([, xs]) => xs.length);

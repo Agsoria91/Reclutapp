@@ -1,28 +1,39 @@
-// Evolución de la dotación: nómina mensual de SAP (posiciones, personas, vacantes,
-// movimientos) contra la dotación pedida del consolidado. RRHH ve los nombres,
-// importa las nóminas y revisa la Nómina de la app; Dirección ve solo totales.
+// Evolución de la dotación: nóminas mensuales de SAP integradas con la Nómina de la app
+// (yacimiento, sector y encuadre salen de la app) contra la dotación pedida del consolidado.
+// Mismos filtros y períodos que la Nómina. RRHH y lectores con permiso Dotación ven nombres,
+// movimientos e historial; el resto de los lectores, solo totales.
 import './dotacion.css';
 import { html, raw, esc } from '../lib/html.js';
-import { state, set } from '../lib/store.js';
+import { state, loadAll } from '../lib/store.js';
 import { sb } from '../lib/supabase.js';
 import { mascot } from '../components/mascot.js';
 import { mHead, mKpis } from '../components/moderno.js';
-import { toast, confirmDialog, openDrawer, loadLocal, saveLocal } from '../components/ui.js';
+import { toast, confirmDialog, openDrawer, loadLocal, saveLocal, filterGroup, toggleFilter, multiSelectFilter, bars, animateIn } from '../components/ui.js';
+import { icono } from '../components/iconos.js';
+import { norm } from '../lib/format.js';
 import { movimientos } from '../lib/nominaMensual.js';
-import { totalesMeses, porDivision, revisarContraNomina, mapaPedido, etiquetaMes, mesLargo, mesAnterior, COMPARTIDO, SIN_DIVISION } from '../lib/dotacion.js';
+import {
+  totalesMeses, porDivision, mapaPedido, etiquetaMes, mesLargo, mesAnterior, COMPARTIDO, SIN_DIVISION,
+  DIMS_DOT, valorDim, hayFiltros, filtrarRes, opcionesDim, periodo, movimientosPeriodo, personasPeriodo,
+} from '../lib/dotacion.js';
 import { historialDe, olvidarMeses } from '../components/historialDotacion.js';
 
-const CLAVE = 'reclutapp.dotacion.mes';
+const K = 'reclutapp.dotacion.';
 let res = null; let pidiendo = false; let error = null;
-let mesSel = loadLocal(CLAVE, null);
-const filasMes = new Map(); // mes -> filas (solo RRHH, con nombres)
-const pidiendoMes = new Set();
-const abiertas = new Set(); // divisiones desplegadas
-let filtroMov = 'todos';
+let filas = null; let pidiendoFilas = false; // todas las filas mensuales (RRHH y permiso Dotación)
+let revisarSap = null;
+let meses = new Set(loadLocal(K + 'meses', []));
+const filtros = Object.fromEntries(DIMS_DOT.map((d) => [d, new Set(loadLocal(K + 'f.' + d, []))]));
+let tab = loadLocal(K + 'tab', 'resumen');
+let filtrosAbiertos = false; let openMulti = null;
+let buscar = ''; let filtroMov = 'todos';
+const abiertas = new Set();
 let vista = null;
-
+const completo = () => state.isStaff || state.isDotacion;
 const redibujar = () => { if (vista?.isConnected) render(vista); };
+const guardarFiltros = () => { DIMS_DOT.forEach((d) => saveLocal(K + 'f.' + d, [...filtros[d]])); saveLocal(K + 'meses', [...meses]); };
 
+// ---------------------------------------------------------------- datos
 function pedirResumen(forzar = false) {
   if ((res && !forzar) || pidiendo) return;
   pidiendo = true;
@@ -32,45 +43,60 @@ function pedirResumen(forzar = false) {
   });
 }
 
-function pedirMes(mes) {
-  if (!mes || filasMes.has(mes) || pidiendoMes.has(mes)) return;
-  pidiendoMes.add(mes);
-  (async () => {
+// Todas las nóminas mensuales, un pedido por mes en paralelo. RRHH lee la tabla (DNI);
+// el lector con permiso Dotación, la vista con una clave en lugar del DNI.
+function pedirFilas(listaMeses) {
+  if (filas || pidiendoFilas || !completo() || !listaMeses.length) return;
+  pidiendoFilas = true;
+  const staff = state.isStaff;
+  const tabla = staff ? 'nomina_mensual' : 'nomina_mensual_dotacion';
+  const cols = `mes, posicion, funcion, ceco, gerencia, yacimiento, sector, encuadre, ocupada, aprobada, nombre, ${staff ? 'dni' : 'clave'}`;
+  const unMes = async (mes) => {
     const out = [];
     for (let desde = 0; ; desde += 1000) {
-      const { data, error: e } = await sb.from('nomina_mensual').select('mes, posicion, funcion, ceco, operacion, ocupada, dni, nombre').eq('mes', mes).order('id').range(desde, desde + 999);
-      if (e) { console.warn('nomina_mensual', e); break; }
+      const { data, error: e } = await sb.from(tabla).select(cols).eq('mes', mes).order('id').range(desde, desde + 999);
+      if (e) throw e;
       out.push(...data);
       if (data.length < 1000) break;
     }
-    filasMes.set(mes, out); pidiendoMes.delete(mes); redibujar();
-  })();
+    return out;
+  };
+  Promise.all(listaMeses.map(unMes)).then((xs) => {
+    const m = new Map();
+    listaMeses.forEach((mes, i) => m.set(mes, staff ? xs[i] : xs[i].map((f) => ({ ...f, dni: f.clave }))));
+    filas = m;
+  }).catch((e) => { console.warn('nomina_mensual', e); filas = new Map(); }).finally(() => { pidiendoFilas = false; redibujar(); });
+}
+
+function pedirRevision(forzar = false) {
+  if (!state.isStaff || (revisarSap && !forzar)) return;
+  revisarSap = { cargando: true };
+  sb.rpc('revisar_nomina_sap').then(({ data }) => { revisarSap = data || {}; redibujar(); });
 }
 
 // ---------------------------------------------------------------- gráfico
-function grafico(meses, sel) {
-  const W = 720; const H = 250; const L = 40; const R = 10; const T = 14; const B = 26;
-  const valores = meses.flatMap((m) => [m.posiciones, m.personas, m.pedido ?? m.personas]);
-  const paso = 50;
-  const min = Math.floor((Math.min(...valores) * 0.92) / paso) * paso;
-  const max = Math.ceil((Math.max(...valores) * 1.04) / paso) * paso;
-  const n = meses.length;
+function grafico(lista, sel) {
+  const W = 1100; const H = 260; const L = 40; const R = 10; const T = 14; const B = 26;
+  const valores = lista.flatMap((m) => [m.posiciones, m.personas, m.pedido ?? m.personas]);
+  const paso = Math.max(10, 10 ** Math.floor(Math.log10(Math.max(10, Math.max(...valores)))) / 2);
+  const min = Math.max(0, Math.floor((Math.min(...valores) * 0.92) / paso) * paso);
+  const max = Math.ceil((Math.max(...valores) * 1.04) / paso) * paso || paso;
+  const n = lista.length;
   const x = (i) => (n === 1 ? (L + W - R) / 2 : L + ((W - L - R) * i) / (n - 1));
   const y = (v) => T + (H - T - B) * (1 - (v - min) / Math.max(1, max - min));
-  const linea = (k) => meses.map((m, i) => (m[k] == null ? null : `${x(i).toFixed(1)} ${y(m[k]).toFixed(1)}`))
+  const linea = (k) => lista.map((m, i) => (m[k] == null ? null : `${x(i).toFixed(1)} ${y(m[k]).toFixed(1)}`))
     .reduce((acc, p) => { if (p == null) { acc.corte = true; return acc; } acc.d += `${acc.corte || !acc.d ? 'M' : 'L'}${p}`; acc.corte = false; return acc; }, { d: '', corte: false }).d;
   let g = '';
   const pasoEje = (max - min) / paso > 6 ? paso * 2 : paso;
   for (let v = min; v <= max; v += pasoEje) g += `<line class="dt-grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="dt-eje" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
   const salto = n > 18 ? 3 : n > 9 ? 2 : 1;
-  meses.forEach((m, i) => { if (i % salto === 0 || i === n - 1) g += `<text class="dt-eje" x="${x(i)}" y="${H - 6}" text-anchor="${i === n - 1 && n > 1 ? 'end' : i === 0 ? 'start' : 'middle'}">${etiquetaMes(m.mes)}</text>`; });
-  const i = meses.findIndex((m) => m.mes === sel);
+  lista.forEach((m, i) => { if (i % salto === 0 || i === n - 1) g += `<text class="dt-eje" x="${x(i)}" y="${H - 6}" text-anchor="${i === n - 1 && n > 1 ? 'end' : i === 0 ? 'start' : 'middle'}">${etiquetaMes(m.mes)}</text>`; });
   const ancho = n > 1 ? (W - L - R) / (n - 1) : 40;
-  if (i >= 0) g += `<rect class="dt-sel" x="${x(i) - ancho / 2}" y="${T}" width="${ancho}" height="${H - T - B}"/>`;
+  lista.forEach((m, i) => { if (sel.has(m.mes)) g += `<rect class="dt-sel" x="${x(i) - ancho / 2}" y="${T}" width="${ancho}" height="${H - T - B}"/>`; });
   g += `<path class="dt-area" d="${linea('personas')}L${x(n - 1)} ${y(min)}L${x(0)} ${y(min)}Z"/>`;
   g += `<path class="dt-l-pos" d="${linea('posiciones')}"/><path class="dt-l-ped" d="${linea('pedido')}"/><path class="dt-l-per" d="${linea('personas')}"/>`;
-  if (i >= 0) g += `<circle class="dt-punto" cx="${x(i)}" cy="${y(meses[i].personas)}" r="5"/>`;
-  meses.forEach((m, k) => { g += `<rect class="dt-hit" data-mes="${m.mes}" x="${x(k) - ancho / 2}" y="${T}" width="${ancho}" height="${H - T - B}"><title>${esc(`${etiquetaMes(m.mes)}: ${m.personas} personas · ${m.posiciones} posiciones${m.pedido != null ? ` · pedido ${m.pedido}` : ''}`)}</title></rect>`; });
+  lista.forEach((m, i) => { if (sel.has(m.mes)) g += `<circle class="dt-punto" cx="${x(i)}" cy="${y(m.personas)}" r="5"/>`; });
+  lista.forEach((m, k) => { g += `<rect class="dt-hit" data-mes="${m.mes}" x="${x(k) - ancho / 2}" y="${T}" width="${ancho}" height="${H - T - B}"><title>${esc(`${etiquetaMes(m.mes)}: ${m.personas} personas · ${m.posiciones} posiciones${m.pedido != null ? ` · pedido ${m.pedido}` : ''}`)}</title></rect>`; });
   return raw(`<svg class="dt-graf" viewBox="0 0 ${W} ${H}" role="img" aria-label="Dotación mes a mes">${g}</svg>`);
 }
 
@@ -78,13 +104,18 @@ function grafico(meses, sel) {
 const fmtN = (v) => (v == null ? '—' : Number.isInteger(v) ? String(v) : String(Math.round(v * 10) / 10).replace('.', ','));
 const signo = (v) => (v > 0 ? `+${fmtN(v)}` : fmtN(v));
 const tono = (dif) => (dif < 0 ? 'dt-falta' : dif > 0 ? 'dt-sobra' : 'dt-ok');
+const TIPOS = { rotacion: 'Rotación', baja: 'Baja', ingreso: 'Ingreso', funcion: 'Cambio de función' };
+const LECTURA = { optimizacion: ['Optimización', 'dt-ok'], hueco: ['Hueco a cubrir', 'dt-falta'] };
+const SITUACION = { ingreso: ['Ingresó en el período', 'dt-sobra'], salida: ['Salió en el período', 'dt-falta'], sigue: ['En nómina', 'dt-ok'] };
+const donde = (d) => (d ? [d.yacimiento, d.ceco].filter(Boolean).join(' · ') : '');
+const coincide = (q, ...xs) => !q || norm(xs.filter(Boolean).join(' ')).includes(q);
 
-function tablaDivision(filas, hayPedido) {
-  if (!filas.length) return html`<p class="vacio">Sin datos para este mes.</p>`;
-  const tot = filas.reduce((a, f) => ({ pedido: a.pedido + (f.pedido || 0), personas: a.personas + f.personas }), { pedido: 0, personas: 0 });
+function tablaDivision(filasDiv, hayPedido) {
+  if (!filasDiv.length) return html`<p class="vacio">Sin datos para este mes.</p>`;
+  const tot = filasDiv.reduce((a, f) => ({ pedido: a.pedido + (f.pedido || 0), personas: a.personas + f.personas }), { pedido: 0, personas: 0 });
   return html`<div class="table-wrap"><table class="tbl tbl--compact dt-div" data-no-ordenar>
     <thead><tr><th>División</th>${hayPedido ? html`<th class="num">Pedido</th>` : ''}<th class="num">Personas</th>${hayPedido ? html`<th class="num">Dif.</th>` : ''}</tr></thead>
-    <tbody>${filas.map((f) => {
+    <tbody>${filasDiv.map((f) => {
       const ab = abiertas.has(f.division); const dif = f.personas - (f.pedido || 0);
       const nota = f.division === COMPARTIDO ? 'El consolidado reparte estos CECO en varias divisiones' : f.division === SIN_DIVISION ? 'CECO que no figuran en el consolidado' : '';
       return html`<tr class="dt-div-fila ${ab ? 'is-open' : ''}" data-div="${f.division}" tabindex="0" aria-expanded="${ab}">
@@ -100,48 +131,95 @@ function tablaDivision(filas, hayPedido) {
   </table></div>`;
 }
 
-const TIPOS = { rotacion: 'Rotación', baja: 'Baja', ingreso: 'Ingreso', funcion: 'Cambio de función' };
-const LECTURA = { optimizacion: ['Optimización', 'dt-ok'], hueco: ['Hueco a cubrir', 'dt-falta'] };
-const donde = (d) => (d ? [d.operacion, d.ceco].filter(Boolean).join(' · ') : '');
+// Cantidades de movimientos del período: de las filas (con filtros) o del resumen (sin filtros).
+function conteos(per, mv) {
+  if (mv) {
+    const n = (t) => mv.filter((m) => m.tipo === t).length;
+    return { ingresos: n('ingreso'), bajas: n('baja'), rotaciones: n('rotacion'), funcion: n('funcion') };
+  }
+  if (hayFiltros(filtros)) return null;
+  const tm = new Map(totalesMeses(res).map((t) => [t.mes, t]));
+  const s = (k) => { const xs = per.meses.map((m) => tm.get(m)?.[k]).filter((v) => v != null); return xs.length ? xs.reduce((a, b) => a + b, 0) : null; };
+  return { ingresos: s('ingresos'), bajas: s('bajas'), rotaciones: s('rotaciones') };
+}
 
-function listaMovimientos(mes, primero) {
-  if (primero) return html`<p class="vacio">Es el primer mes cargado: no hay mes anterior para comparar.</p>`;
-  const antes = filasMes.get(mesAnterior(mes)); const ahora = filasMes.get(mes);
-  if (!antes || !ahora) return html`<p class="muted small">Cargando el detalle…</p>`;
-  const mv = movimientos(antes, ahora, mapaPedido(res.pedido));
+function minis(c) {
+  return html`<div class="dt-minis"><div><b>${c?.ingresos ?? '—'}</b><span>Ingresos</span></div><div><b>${c?.bajas ?? '—'}</b><span>Bajas</span></div><div><b>${c?.rotaciones ?? '—'}</b><span>Rotaciones</span></div></div>`;
+}
+
+function listaMovimientos(mv, varios) {
+  if (!mv) return html`<p class="muted small">Cargando el detalle…</p>`;
+  const q = norm(buscar);
   const orden = ['rotacion', 'baja', 'ingreso', 'funcion'];
-  const lista = mv.filter((m) => filtroMov === 'todos' || m.tipo === filtroMov).sort((a, b) => orden.indexOf(a.tipo) - orden.indexOf(b.tipo) || (a.nombre || '').localeCompare(b.nombre || ''));
-  const cuenta = (t) => mv.filter((m) => m.tipo === t).length;
+  const base = mv.filter((m) => coincide(q, m.nombre, m.de?.ceco, m.a?.ceco, m.de?.funcion, m.a?.funcion));
+  const lista = base.filter((m) => filtroMov === 'todos' || m.tipo === filtroMov)
+    .sort((a, b) => b.mes.localeCompare(a.mes) || orden.indexOf(a.tipo) - orden.indexOf(b.tipo) || (a.nombre || '').localeCompare(b.nombre || ''));
+  const cuenta = (t) => base.filter((m) => m.tipo === t).length;
   return html`<div class="dt-chips" role="group" aria-label="Tipo de movimiento">
-      ${[['todos', `Todos ${mv.length}`], ...orden.map((t) => [t, `${TIPOS[t]} ${cuenta(t)}`])].map(([k, t]) => html`<button type="button" class="chip ${filtroMov === k ? 'is-on' : ''}" data-mov="${k}" aria-pressed="${filtroMov === k}">${t}</button>`)}
+      ${[['todos', `Todos ${base.length}`], ...orden.map((t) => [t, `${TIPOS[t]} ${cuenta(t)}`])].map(([k, t]) => html`<button type="button" class="chip ${filtroMov === k ? 'is-on' : ''}" data-mov="${k}" aria-pressed="${filtroMov === k}">${t}</button>`)}
     </div>
-    ${lista.length ? html`<div class="table-wrap dt-movs"><table class="tbl tbl--compact" data-no-ordenar>
-      <thead><tr><th>Persona</th><th>Movimiento</th><th>Origen → destino</th><th>Lectura</th></tr></thead>
+    ${lista.length ? html`<div class="table-wrap dt-movs"><table class="tbl tbl--compact">
+      <thead><tr>${varios ? html`<th>Mes</th>` : ''}<th>Persona</th><th>Movimiento</th><th>Origen → destino</th><th>Lectura</th></tr></thead>
       <tbody>${lista.map((m) => html`<tr>
+        ${varios ? html`<td>${etiquetaMes(m.mes)}</td>` : ''}
         <td><button type="button" class="linklike" data-hist="${m.dni}" data-nombre="${m.nombre}">${m.nombre}</button></td>
         <td>${TIPOS[m.tipo]}</td>
         <td class="dt-od">${m.tipo === 'funcion' ? `${m.de.funcion} → ${m.a.funcion}` : `${donde(m.de)}${m.de && m.a ? ' → ' : m.de ? ' →' : '→ '}${donde(m.a)}`}</td>
         <td>${m.lectura ? html`<span class="dt-tag ${LECTURA[m.lectura][1]}">${LECTURA[m.lectura][0]}</span>` : ''}</td></tr>`)}</tbody></table></div>`
-      : html`<p class="vacio">Sin movimientos de este tipo.</p>`}`;
+      : html`<p class="vacio">Sin movimientos para mostrar.</p>`}
+    <p class="dt-sub dt-pie"><b>Optimización</b>: el CECO de origen bajó lo pedido ese mismo mes, así que el movimiento no deja una silla libre. <b>Hueco a cubrir</b>: el origen siguió pidiendo lo mismo.</p>`;
 }
 
-function revision(mes) {
-  const filas = filasMes.get(mes);
+function listado(per) {
   if (!filas) return html`<p class="muted small">Cargando…</p>`;
-  const r = revisarContraNomina(filas, state.nomina || []);
-  return html`<p class="dt-sub">Nómina de la app contra la nómina de ${mesLargo(mes)}, por DNI: ${r.enApp} de ${r.enSap} personas cruzadas.</p>
-    <div class="dt-rev">
-      <div><b>${r.faltaCeco.length}</b><span>sin CECO en la Nómina</span>
-        ${r.faltaCeco.length ? html`<button type="button" class="btn btn--primary btn--sm" data-act="completar">Completar con el de SAP</button>` : ''}</div>
-      <div><b>${r.cecoDistinto.length}</b><span>con otro CECO que en SAP</span></div>
-    </div>
-    ${r.cecoDistinto.length ? html`<div class="table-wrap"><table class="tbl tbl--compact" data-no-ordenar>
-      <thead><tr><th>Persona</th><th>CECO en la Nómina</th><th>CECO en SAP</th><th></th></tr></thead>
-      <tbody>${r.cecoDistinto.map((c) => html`<tr><td>${c.nombre}</td><td class="mono">${c.app}</td><td class="mono">${c.sap}${c.operacion ? html` <small class="muted">${c.operacion}</small>` : ''}</td>
-        <td><button type="button" class="btn btn--ghost btn--sm" data-usar="${c.id}" data-ceco="${c.sap}">Usar el de SAP</button></td></tr>`)}</tbody></table></div>` : ''}`;
+  const q = norm(buscar);
+  const ps = personasPeriodo(filas, per, filtros).filter((p) => coincide(q, p.nombre, p.ceco, p.funcion, p.posicion, p.yacimiento, p.sector));
+  const n = (s) => ps.filter((p) => p.situacion === s).length;
+  return html`<p class="dt-sub">${ps.length} personas · ${n('sigue') + n('ingreso')} en nómina a ${mesLargo(per.corte)}${per.base ? ` · ${n('ingreso')} ingresaron y ${n('salida')} salieron desde ${etiquetaMes(per.base)}` : ''}</p>
+    ${ps.length ? html`<div class="table-wrap"><table class="tbl tbl--tarjetas is-clickable">
+      <thead><tr><th>Nombre</th><th>Yac. · Sector</th><th class="hide-sm">CECO</th><th class="hide-sm">Función</th><th class="hide-sm">POS</th><th>Situación</th></tr></thead>
+      <tbody>${ps.map((p) => html`<tr data-hist="${p.dni}" data-nombre="${p.nombre}" tabindex="0">
+        <td data-th="Nombre"><strong>${p.nombre}</strong></td>
+        <td data-th="Yac. · Sector">${[p.yacimiento, p.sector].filter(Boolean).join(' · ')}</td>
+        <td data-th="CECO" class="hide-sm mono">${p.ceco || ''}</td>
+        <td data-th="Función" class="hide-sm">${p.funcion || ''}</td>
+        <td data-th="POS" class="hide-sm mono">${p.posicion || ''}</td>
+        <td data-th="Situación"><span class="dt-tag ${SITUACION[p.situacion][1]}">${SITUACION[p.situacion][0]}</span>${p.situacion === 'salida' ? html` <small class="muted">último mes ${etiquetaMes(p.ultimoMes)}</small>` : ''}</td></tr>`)}</tbody></table></div>`
+      : html`<p class="vacio">Sin personas para mostrar.</p>`}`;
 }
 
-// ---------------------------------------------------------------- importar
+function tablaMovMeses(lista, porMesMv) {
+  if (porMesMv && !filas) return html`<p class="muted small">Cargando…</p>`;
+  const filasT = lista.map((t) => {
+    const mv = porMesMv?.get(t.mes);
+    const c = mv ? { ingresos: mv.filter((m) => m.tipo === 'ingreso').length, bajas: mv.filter((m) => m.tipo === 'baja').length, rotaciones: mv.filter((m) => m.tipo === 'rotacion').length }
+      : hayFiltros(filtros) ? null : t;
+    return [t, c];
+  }).filter(([t, c]) => c && c.ingresos != null && (porMesMv ? porMesMv.has(t.mes) : true));
+  if (!filasT.length) return html`<p class="vacio">Sin movimientos para mostrar.</p>`;
+  return html`<div class="table-wrap"><table class="tbl tbl--compact" data-no-ordenar>
+    <thead><tr><th>Mes</th><th class="num">Ingresos</th><th class="num">Bajas</th><th class="num">Rotaciones</th><th class="num">Neto</th><th class="num">Personas</th></tr></thead>
+    <tbody>${[...filasT].reverse().map(([t, c]) => html`<tr><td><b>${etiquetaMes(t.mes)}</b></td><td class="num">${c.ingresos || '·'}</td><td class="num">${c.bajas || '·'}</td>
+      <td class="num">${c.rotaciones || '·'}</td><td class="num"><span class="dt-tag ${tono(c.ingresos - c.bajas)}">${signo(c.ingresos - c.bajas)}</span></td><td class="num">${t.personas}</td></tr>`)}</tbody>
+  </table></div>`;
+}
+
+// RRHH: lo que no se pudo integrar solo con la última nómina de SAP
+function revision() {
+  if (!revisarSap || revisarSap.cargando) return html`<p class="muted small">Cargando…</p>`;
+  const grupos = [
+    ['no_en_sap', 'Activos en la app que no figuran en SAP', (x) => [x.yacimiento, x.sector, x.ultimo_sap ? `último mes en SAP ${etiquetaMes(x.ultimo_sap)}` : 'nunca figuró en SAP'].filter(Boolean).join(' · ')],
+    ['altas_sap', 'Altas desde SAP sin fecha de ingreso', (x) => x.ceco || ''],
+    ['sin_dni', 'Activos sin DNI', (x) => x.yacimiento || ''],
+  ].map(([k, t, sub]) => [k, t, sub, revisarSap[k] || []]);
+  const total = grupos.reduce((a, g) => a + g[3].length, 0);
+  return html`<p class="dt-sub">La Nómina toma de SAP el CECO, la POS y el Nº de personal, y suma a quien está en SAP y no en la app${revisarSap.mes ? ` (última nómina: ${mesLargo(revisarSap.mes)})` : ''}. ${total ? 'Queda para revisar:' : 'No queda nada para revisar.'}</p>
+    ${grupos.filter((g) => g[3].length).map(([k, t, sub, xs]) => html`<details class="dt-rev-g" open><summary><span>${t}</span><b>${xs.length}</b></summary>
+      <ul>${xs.map((x) => html`<li><button type="button" class="linklike" data-nom="${x.id}"><b>${x.nombre}</b></button> <small class="muted">${sub(x)}</small></li>`)}</ul></details>`)}
+    <div class="dt-rev-acc"><button type="button" class="btn btn--ghost btn--sm" data-act="sync">Sincronizar con SAP</button></div>`;
+}
+
+// ---------------------------------------------------------------- importar (meses nuevos)
 async function importar(archivos) {
   const [{ leerXlsx }, { leerNominaMensual }] = await Promise.all([import('../lib/xlsxRead.js'), import('../lib/nominaMensual.js')]);
   const leidos = new Map(); const errores = [];
@@ -150,45 +228,51 @@ async function importar(archivos) {
   }
   if (!leidos.size) { toast(errores[0] || 'No se pudo leer ningún archivo.', 'error'); return; }
   const cargados = new Set((res?.cecos || []).map((c) => c.mes));
-  const meses = [...leidos.keys()].sort();
-  const reemplaza = meses.filter((m) => cargados.has(m)).length;
-  const ok = await confirmDialog(`Se van a cargar ${meses.length} ${meses.length === 1 ? 'mes' : 'meses'} (${etiquetaMes(meses[0])}${meses.length > 1 ? ` a ${etiquetaMes(meses.at(-1))}` : ''}).`
+  const lista = [...leidos.keys()].sort();
+  const reemplaza = lista.filter((m) => cargados.has(m)).length;
+  const ok = await confirmDialog(`Se van a cargar ${lista.length} ${lista.length === 1 ? 'mes' : 'meses'} (${etiquetaMes(lista[0])}${lista.length > 1 ? ` a ${etiquetaMes(lista.at(-1))}` : ''}).`
     + `${reemplaza ? ` ${reemplaza} ya ${reemplaza === 1 ? 'estaba cargado y se reemplaza' : 'estaban cargados y se reemplazan'}.` : ''}`
+    + ' Después se actualiza la Nómina con la última nómina de SAP.'
     + `${errores.length ? ` No se pudieron leer ${errores.length}: ${errores.join(' ')}` : ''}`, { ok: 'Cargar' });
   if (!ok) return;
   let hechos = 0;
-  for (const mes of meses) {
-    const { filas } = leidos.get(mes);
-    toast(`Cargando ${etiquetaMes(mes)} (${hechos + 1} de ${meses.length})…`, 'info', 1500);
+  for (const mes of lista) {
+    const { filas: fs } = leidos.get(mes);
+    toast(`Cargando ${etiquetaMes(mes)} (${hechos + 1} de ${lista.length})…`, 'info', 1500);
     const del = await sb.from('nomina_mensual').delete().eq('mes', mes);
     if (del.error) { toast(del.error.message, 'error'); break; }
     let fallo = null;
-    for (let i = 0; i < filas.length && !fallo; i += 500) {
-      const { error: e } = await sb.from('nomina_mensual').insert(filas.slice(i, i + 500));
+    for (let i = 0; i < fs.length && !fallo; i += 500) {
+      const { error: e } = await sb.from('nomina_mensual').insert(fs.slice(i, i + 500));
       fallo = e;
     }
     if (fallo) { toast(`${etiquetaMes(mes)}: ${fallo.message}`, 'error'); break; }
-    filasMes.delete(mes); hechos++;
+    hechos++;
   }
-  toast(`${hechos} ${hechos === 1 ? 'mes cargado' : 'meses cargados'}.`, hechos === meses.length ? 'ok' : 'error');
-  olvidarMeses(); filasMes.clear(); res = null; mesSel = meses.at(-1); saveLocal(CLAVE, mesSel);
+  if (hechos) await sincronizar(false);
+  toast(`${hechos} ${hechos === 1 ? 'mes cargado' : 'meses cargados'}.`, hechos === lista.length ? 'ok' : 'error');
+  olvidarMeses(); filas = null; res = null; revisarSap = null;
   pedirResumen(true);
 }
 
-async function actualizarCeco(cambios) {
-  let n = 0;
-  for (const { id, ceco } of cambios) {
-    const { error: e } = await sb.from('nomina').update({ ceco }).eq('id', id);
-    if (e) { toast(e.message, 'error'); break; }
-    n++;
+async function sincronizar(avisar = true) {
+  const { data, error: e } = await sb.rpc('sincronizar_nomina_sap');
+  if (e) { toast(e, 'error'); return; }
+  if (avisar) {
+    const d = data || {};
+    const partes = [d.ceco && `${d.ceco} CECO`, d.pos && `${d.pos} POS`, d.nro_pers && `${d.nro_pers} Nº de personal`, d.altas && `${d.altas} altas`].filter(Boolean);
+    toast(partes.length ? `Nómina actualizada con SAP: ${partes.join(', ')}.` : 'La Nómina ya coincide con SAP.', 'ok');
   }
-  set({ nomina: state.nomina.map((x) => { const c = cambios.find((k) => String(k.id) === String(x.id)); return c ? { ...x, ceco: c.ceco } : x; }) });
-  toast(`CECO actualizado en ${n} ${n === 1 ? 'persona' : 'personas'}.`, 'ok');
+  filas = null; res = null; revisarSap = null;
+  loadAll({ silent: true }); pedirResumen(true);
 }
 
-async function verHistorial(dni, nombre) {
+async function verHistorial(clave, nombre) {
   openDrawer(html`<div id="dt-hist"><p class="muted small">Cargando…</p></div>`, { title: nombre || 'Historial', sub: 'Historial en la estructura, mes a mes' });
-  try { const h = await historialDe(dni); const box = document.getElementById('dt-hist'); if (box) box.innerHTML = String(h); } catch (e) { toast(e.message, 'error'); }
+  try {
+    const h = state.isStaff ? await historialDe(clave) : await historialDe(null, { clave });
+    const box = document.getElementById('dt-hist'); if (box) box.innerHTML = String(h);
+  } catch (e) { toast(e.message, 'error'); }
 }
 
 // ---------------------------------------------------------------- pantalla
@@ -197,76 +281,130 @@ export function render(el) {
   if (!state.canRead) { el.innerHTML = String(mascot('empty', { title: 'Sin acceso', text: 'Iniciá sesión con un usuario habilitado.' })); return; }
   pedirResumen();
   if (!res) { el.innerHTML = String(mascot('loading')); return; }
-  const staff = state.isStaff;
-  const meses = totalesMeses(res);
-  const acciones = staff ? html`<label class="btn btn--ghost dt-subir">Importar nóminas<input type="file" id="dt-archivos" accept=".xlsx" multiple hidden></label>` : '';
-  if (error || !meses.length) {
-    el.innerHTML = String(html`${mHead({ titulo: 'Evolución de la dotación', sub: 'Nómina mensual de SAP contra la dotación pedida', acciones })}
-      <p class="vacio">${error ? 'No se pudo leer la dotación.' : staff ? 'Todavía no hay nóminas mensuales cargadas. Usá "Importar nóminas" y elegí los archivos "ESTRUCTURA_PRINCIPAL (Base) MM-AAAA".' : 'Todavía no hay nóminas mensuales cargadas.'}</p>`);
+  const staff = state.isStaff; const full = completo();
+  const cargados = totalesMeses(res).map((t) => t.mes);
+  const acciones = staff ? html`<label class="btn btn--ghost dt-subir">Subir nómina del mes<input type="file" id="dt-archivos" accept=".xlsx" multiple hidden></label>` : '';
+  if (error || !cargados.length) {
+    el.innerHTML = String(html`${mHead({ titulo: 'Evolución de la dotación', acciones })}
+      <p class="vacio">${error ? 'No se pudo leer la dotación.' : 'Todavía no hay nóminas mensuales cargadas.'}</p>`);
     enlazar(el); return;
   }
-  if (!meses.some((m) => m.mes === mesSel)) mesSel = meses.at(-1).mes;
-  const i = meses.findIndex((m) => m.mes === mesSel); const m = meses[i]; const p = i > 0 ? meses[i - 1] : null;
-  const contiguo = p && p.mes === mesAnterior(m.mes);
-  if (staff) { pedirMes(m.mes); if (contiguo) pedirMes(p.mes); pedirMes(meses.at(-1).mes); }
-  const dPos = contiguo ? m.posiciones - p.posiciones : 0; const dPer = contiguo ? m.personas - p.personas : 0;
+  pedirFilas(cargados); pedirRevision();
+
+  const per = periodo(cargados, meses);
+  const rf = filtrarRes(res, filtros);
+  const tot = totalesMeses(rf);
+  const porMesT = new Map(tot.map((t) => [t.mes, t]));
+  const vacio = { posiciones: 0, personas: 0, aprobadas: 0, vacantes: 0, pedido: null };
+  const m = porMesT.get(per.corte) || { mes: per.corte, ...vacio };
+  const b = per.base ? porMesT.get(per.base) || { mes: per.base, ...vacio } : null;
+  const req = mapaPedido(res.pedido);
+  const mv = full && filas ? movimientosPeriodo(filas, per.meses, req, filtros, movimientos) : null;
+  const c = conteos(per, mv);
   const brecha = m.pedido == null ? null : m.personas - m.pedido;
-  const divs = porDivision(res, m.mes);
-  const ultimo = meses.at(-1).mes;
+  const vs = b ? `vs ${etiquetaMes(b.mes)}` : '';
+  const sel = new Set(per.meses);
+  const marca = per.meses.length === 1 ? sel : new Set(); // se resalta solo un mes elegido
+  const graf = per.meses.length > 1 ? tot.filter((t) => sel.has(t.mes)) : tot;
+  const nFiltros = DIMS_DOT.reduce((a, d) => a + filtros[d].size, 0);
+  const chips = DIMS_DOT.flatMap((d) => [...filtros[d]].map((v) => [d, v]));
+  const tabs = [['resumen', 'Resumen'], ['graficos', 'Gráficos'], ...(full ? [['movimientos', `Movimientos${mv ? ` · ${mv.length}` : ''}`], ['listado', 'Listado']] : [])];
+  if (!tabs.some(([k]) => k === tab)) tab = 'resumen';
+  const etiquetaPer = per.meses.length > 1 ? `${etiquetaMes(per.meses[0])} a ${etiquetaMes(per.corte)}` : etiquetaMes(per.corte);
+  const presets = [['Último mes', cargados.slice(-1)], ['Últimos 3 meses', cargados.slice(-3)], ['Últimos 6 meses', cargados.slice(-6)], ['Últimos 12 meses', cargados.slice(-12)],
+    ...[...new Set(cargados.map((x) => x.slice(0, 4)))].map((a) => [`Año ${a}`, cargados.filter((x) => x.startsWith(a))]), ['Todo', cargados]];
+  // movimientos por mes para la tabla de Gráficos (meses del gráfico con mes anterior cargado)
+  const mvPorMes = full && filas ? (() => {
+    const ms = graf.map((t) => t.mes).filter((x) => filas.has(mesAnterior(x)));
+    const out = new Map(ms.map((x) => [x, []]));
+    for (const x of movimientosPeriodo(filas, ms, req, filtros, movimientos)) out.get(x.mes).push(x);
+    return out;
+  })() : full ? new Map() : null;
+  const dimBars = (d, titulo) => html`<article class="card"><h2 class="card-title">${titulo} <small class="muted">${etiquetaMes(per.corte)}</small></h2>
+    ${bars(opcionesDim(res, per.corte, filtros, d).filter(([, n]) => n), { dim: d, selected: filtros[d], chart: 'dt-' + d, limit: 12, total: m.personas })}</article>`;
 
   el.innerHTML = String(html`
-    ${mHead({ titulo: 'Evolución de la dotación', sub: `Nómina mensual de SAP contra la dotación pedida · ${etiquetaMes(meses[0].mes)} a ${etiquetaMes(ultimo)}`, acciones })}
-    <nav class="dt-meses" aria-label="Mes">${meses.map((x) => html`<button type="button" data-mes="${x.mes}" aria-pressed="${x.mes === m.mes}" class="${x.mes === m.mes ? 'is-on' : ''}">${etiquetaMes(x.mes)}<small>${x.personas}</small></button>`)}</nav>
+    ${mHead({ titulo: 'Evolución de la dotación', acciones })}
+    <section class="m-barra">
+      ${full ? html`<label class="m-buscar">${icono('buscar')}<input type="search" id="dt-buscar" placeholder="Buscar por nombre, CECO, función o POS" value="${buscar}"></label>` : ''}
+      <button type="button" class="m-btn-filtros ${filtrosAbiertos ? 'is-on' : ''}" data-act="m-filtros" aria-expanded="${filtrosAbiertos}">${icono('filtro')} Filtros${nFiltros ? html`<b>${nFiltros}</b>` : ''}</button>
+      ${multiSelectFilter({ dim: 'mes', label: 'Período', options: [...cargados].reverse().map((x) => [x, totalesMeses(rf).find((t) => t.mes === x)?.personas ?? 0]), selected: meses, allLabel: 'Último mes', presets, open: openMulti === 'mes', labelOf: (x) => etiquetaMes(x) })}
+    </section>
+    ${chips.length || per.elegido ? html`<div class="m-chips">${per.elegido ? html`<button type="button" class="m-chip" data-multi-preset="mes" data-values="">${etiquetaPer} <span aria-hidden="true">✕</span></button>` : ''}
+      ${chips.map(([d, v]) => html`<button type="button" class="m-chip" data-filter="${d}" data-value="${v}">${v} <span aria-hidden="true">✕</span></button>`)}
+      <button type="button" class="m-limpiar" data-act="m-limpiar">Limpiar todo</button></div>` : ''}
+    <section class="m-panel ${filtrosAbiertos ? 'is-open' : ''}" ${filtrosAbiertos ? '' : raw('hidden')}>
+      ${filterGroup({ dim: 'yacimiento', label: 'Yacimiento', options: opcionesDim(res, per.corte, filtros, 'yacimiento'), selected: filtros.yacimiento, allLabel: 'Todos' })}
+      ${filterGroup({ dim: 'sector', label: 'Sector', options: opcionesDim(res, per.corte, filtros, 'sector'), selected: filtros.sector, allLabel: 'Todos' })}
+      ${filterGroup({ dim: 'encuadre', label: 'Encuadre', options: opcionesDim(res, per.corte, filtros, 'encuadre'), selected: filtros.encuadre, allLabel: 'Todos' })}
+      ${filterGroup({ dim: 'gerencia', label: 'Gerencia', options: opcionesDim(res, per.corte, filtros, 'gerencia'), selected: filtros.gerencia, allLabel: 'Todas' })}
+    </section>
     ${mKpis([
-      { id: 'dt-pos', icono: 'posiciones', label: 'Posiciones', valor: m.posiciones, delta: dPos ? { n: dPos, txt: 'vs mes anterior' } : null, sub: `${m.aprobadas} aprobadas en la estructura` },
-      { id: 'dt-per', icono: 'personas', label: 'Personas en nómina', valor: m.personas, delta: dPer ? { n: dPer, txt: 'vs mes anterior' } : null, sub: contiguo && !dPer ? 'igual que el mes anterior' : (contiguo ? '' : 'primer mes') },
+      { id: 'dt-pos', icono: 'posiciones', label: `Posiciones · ${etiquetaMes(per.corte)}`, valor: m.posiciones, delta: b && m.posiciones - b.posiciones ? { n: m.posiciones - b.posiciones, txt: vs } : null, sub: `${m.aprobadas} aprobadas en la estructura` },
+      { id: 'dt-per', icono: 'personas', label: 'Personas en nómina', valor: m.personas, delta: b && m.personas - b.personas ? { n: m.personas - b.personas, txt: vs } : null, sub: b && m.personas === b.personas ? `igual que ${etiquetaMes(b.mes)}` : '', serie: tot.slice(-12).map((t) => [t.mes, t.personas]) },
       { id: 'dt-vac', icono: 'cobertura', label: 'Vacantes', valor: m.vacantes, tono: m.vacantes / Math.max(1, m.posiciones) > 0.1 ? 'aviso' : '', sub: `${Math.round((m.vacantes / Math.max(1, m.posiciones)) * 100)} % de las posiciones` },
       { id: 'dt-ped', icono: 'impacto', label: 'Contra la dotación pedida', valor: brecha == null ? '—' : signo(brecha), tono: brecha != null && brecha < 0 ? 'aviso' : '',
         sub: m.pedido == null ? 'Sin consolidado para este mes' : `Pedido ${fmtN(m.pedido)} · ${brecha >= 0 ? 'cubierto' : `faltan ${fmtN(-brecha)}`}` },
     ])}
-    <div class="dt-fila">
+    <nav class="m-tabs" aria-label="Vistas de la evolución">
+      ${tabs.map(([k, l]) => html`<button type="button" class="m-tab ${tab === k ? 'is-on' : ''}" data-act="m-tab" data-tab="${k}" aria-pressed="${tab === k}">${l}</button>`)}
+    </nav>
+    <div class="m-cuerpo">
+    ${tab === 'resumen' ? html`
+      <div class="dt-fila">
+        <section class="card"><h2 class="card-title">Por división · ${etiquetaMes(per.corte)}</h2>${tablaDivision(porDivision(rf, per.corte), m.pedido != null)}</section>
+        <section class="card"><h2 class="card-title">Movimientos · ${etiquetaPer}</h2>
+          ${c ? minis(c) : html`<p class="muted small">Con filtros, los movimientos se ven con permiso Dotación.</p>`}
+          ${full ? html`<button type="button" class="btn btn--ghost btn--sm" data-act="m-tab" data-tab="movimientos">Ver movimientos</button>` : ''}
+        </section>
+      </div>
+      ${staff ? html`<section class="card"><h2 class="card-title">Nómina de la app y SAP</h2>${revision()}</section>` : ''}` : ''}
+    ${tab === 'graficos' ? html`
       <section class="card"><h2 class="card-title">Dotación mes a mes</h2>
-        <p class="dt-sub">Posiciones, personas en nómina y dotación pedida del consolidado.</p>
-        ${grafico(meses, m.mes)}
+        ${grafico(graf, marca)}
         <div class="dt-ley"><span><i class="dt-c-pos"></i>Posiciones</span><span><i class="dt-c-per"></i>Personas</span><span><i class="dt-c-ped"></i>Dotación pedida</span></div>
       </section>
-      <section class="card"><h2 class="card-title">Por división · ${etiquetaMes(m.mes)}</h2>
-        <p class="dt-sub">${m.pedido != null ? 'Pedido del consolidado contra personas en nómina, por CECO.' : 'Personas en nómina por CECO (sin consolidado para este mes).'}</p>
-        ${tablaDivision(divs, m.pedido != null)}
-      </section>
-    </div>
-    <div class="dt-fila ${staff ? '' : 'dt-fila--una'}">
-      <section class="card"><h2 class="card-title">Movimientos de ${mesLargo(m.mes)}</h2>
-        <p class="dt-sub">Comparación con la nómina del mes anterior, por DNI. La rotación es un cambio de CECO.</p>
-        <div class="dt-minis"><div><b>${m.ingresos ?? '—'}</b><span>Ingresos</span></div><div><b>${m.bajas ?? '—'}</b><span>Bajas</span></div><div><b>${m.rotaciones ?? '—'}</b><span>Rotaciones</span></div></div>
-        ${staff ? listaMovimientos(m.mes, !contiguo) : ''}
-        <p class="dt-sub dt-pie"><b>Optimización</b>: el CECO de origen bajó lo pedido ese mismo mes, así que el movimiento no deja una silla libre. <b>Hueco a cubrir</b>: el origen siguió pidiendo lo mismo.</p>
-      </section>
-      ${staff ? html`<section class="card"><h2 class="card-title">Nómina de la app contra SAP</h2>${revision(ultimo)}</section>` : ''}
+      <section class="grid-2">${dimBars('yacimiento', 'Por yacimiento')}${dimBars('sector', 'Por sector')}</section>
+      <section class="grid-2">${dimBars('gerencia', 'Por gerencia')}${dimBars('encuadre', 'Encuadre')}</section>
+      <section class="card"><h2 class="card-title">Ingresos, bajas y rotaciones por mes</h2>${tablaMovMeses(graf, mvPorMes)}</section>` : ''}
+    ${tab === 'movimientos' && full ? html`<section class="card">${listaMovimientos(mv, per.meses.length > 1)}</section>` : ''}
+    ${tab === 'listado' && full ? html`<section class="card m-lista">${listado(per)}</section>` : ''}
     </div>`);
+  animateIn(el);
   enlazar(el);
 }
 
 function enlazar(el) {
   el.querySelector('#dt-archivos')?.addEventListener('change', (e) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) importar(fs); });
+  const s = el.querySelector('#dt-buscar');
+  s?.addEventListener('input', () => { buscar = s.value; const p = s.selectionStart; render(el); const n = el.querySelector('#dt-buscar'); n?.focus(); n?.setSelectionRange(p, p); });
   el.onclick = async (e) => {
+    const pr = e.target.closest('[data-multi-preset]');
+    if (pr) { meses = new Set(pr.dataset.values ? JSON.parse(pr.dataset.values) : []); guardarFiltros(); openMulti = pr.closest('.fmulti-box') ? 'mes' : null; render(el); return; }
+    const sm = e.target.closest('.fmulti-box > summary');
+    if (sm) { e.preventDefault(); const box = sm.parentElement; box.open = !box.open; openMulti = box.open ? 'mes' : null; return; }
+    if (openMulti && !e.target.closest('.fmulti-box')) { openMulti = null; el.querySelectorAll('.fmulti-box[open]').forEach((d) => { d.open = false; }); }
+    const f = e.target.closest('[data-filter]');
+    if (f) { toggleFilter(filtros, f.dataset.filter, f.dataset.value); guardarFiltros(); render(el); return; }
     const mes = e.target.closest('[data-mes]')?.dataset.mes;
-    if (mes) { mesSel = mes; saveLocal(CLAVE, mes); filtroMov = 'todos'; render(el); return; }
+    if (mes) { meses = new Set([mes]); guardarFiltros(); render(el); return; }
+    const act = e.target.closest('[data-act]');
+    if (act?.dataset.act === 'm-filtros') { filtrosAbiertos = !filtrosAbiertos; render(el); return; }
+    if (act?.dataset.act === 'm-tab') { tab = act.dataset.tab; saveLocal(K + 'tab', tab); render(el); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    if (act?.dataset.act === 'm-limpiar') { DIMS_DOT.forEach((d) => filtros[d].clear()); meses = new Set(); guardarFiltros(); render(el); return; }
+    if (act?.dataset.act === 'sync') { act.disabled = true; await sincronizar(); return; }
     const div = e.target.closest('[data-div]')?.dataset.div;
     if (div) { if (abiertas.has(div)) abiertas.delete(div); else abiertas.add(div); render(el); return; }
     const mov = e.target.closest('[data-mov]')?.dataset.mov;
     if (mov) { filtroMov = mov; render(el); return; }
+    const nom = e.target.closest('[data-nom]')?.dataset.nom;
+    if (nom) { (await import('./nomina.js')).abrirPersona(nom); return; }
     const h = e.target.closest('[data-hist]');
-    if (h) { verHistorial(h.dataset.hist, h.dataset.nombre); return; }
-    if (e.target.closest('[data-act="completar"]')) {
-      const r = revisarContraNomina(filasMes.get(totalesMeses(res).at(-1).mes) || [], state.nomina || []);
-      if (await confirmDialog(`Se completa el CECO de ${r.faltaCeco.length} ${r.faltaCeco.length === 1 ? 'persona' : 'personas'} de la Nómina con el de la última nómina de SAP. No se cambia ningún CECO cargado.`, { ok: 'Completar' })) {
-        await actualizarCeco(r.faltaCeco.map(({ id, ceco }) => ({ id, ceco }))); render(el);
-      }
-      return;
-    }
-    const u = e.target.closest('[data-usar]');
-    if (u) { await actualizarCeco([{ id: u.dataset.usar, ceco: u.dataset.ceco }]); render(el); }
+    if (h && h.dataset.hist) verHistorial(h.dataset.hist, h.dataset.nombre);
   };
-  el.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-div]')) { e.preventDefault(); e.target.click(); } };
+  el.onchange = (e) => {
+    const mo = e.target.closest('[data-multi-opt]');
+    if (mo) { if (mo.checked) meses.add(mo.value); else meses.delete(mo.value); guardarFiltros(); openMulti = 'mes'; render(el); }
+  };
+  el.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-div], tr[data-hist]')) { e.preventDefault(); e.target.click(); } };
 }

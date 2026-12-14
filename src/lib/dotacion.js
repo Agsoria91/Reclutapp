@@ -53,7 +53,7 @@ export function porDivision(res, mes) {
   const pedidoMes = new Map();
   for (const p of res?.pedido || []) if (p.mes === mes) pedidoMes.set(p.ceco, (pedidoMes.get(p.ceco) || 0) + num(p.cantidad));
   const personas = new Map();
-  for (const c of res?.cecos || []) if (c.mes === mes) personas.set(c.ceco || '', num(c.personas));
+  for (const c of res?.cecos || []) if (c.mes === mes) personas.set(c.ceco || '', (personas.get(c.ceco || '') || 0) + num(c.personas));
   const filas = new Map();
   for (const ceco of new Set([...pedidoMes.keys(), ...personas.keys()])) {
     const ds = divs.get(ceco);
@@ -90,4 +90,75 @@ export function revisarContraNomina(filasMes, nomina) {
     else if (n.ceco.trim().toUpperCase() !== f.ceco) cecoDistinto.push({ id: n.id, nombre: n.nombre, app: n.ceco, sap: f.ceco, operacion: f.operacion });
   }
   return { enSap: sap.size, enApp, faltaCeco, cecoDistinto };
+}
+
+// ---------------------------------------------------------------- filtros y período
+// Mismos filtros que la Nómina (yacimiento, sector, encuadre) más la gerencia de SAP.
+export const DIMS_DOT = ['yacimiento', 'sector', 'encuadre', 'gerencia'];
+export const valorDim = (r, d) => (r?.[d] && String(r[d]).trim()) || 'Sin dato';
+export const hayFiltros = (f) => DIMS_DOT.some((d) => f?.[d]?.size);
+export const pasaFiltros = (r, f, salvo = null) => DIMS_DOT.every((d) => d === salvo || !f?.[d]?.size || f[d].has(valorDim(r, d)));
+
+// Resumen recortado a los filtros: lo pedido se cuenta por CECO (si el CECO tiene
+// posiciones que pasan el filtro). Los movimientos del resumen son totales sin filtro.
+export function filtrarRes(res, f) {
+  if (!res || !hayFiltros(f)) return res;
+  const cecos = (res.cecos || []).filter((c) => pasaFiltros(c, f));
+  const ok = new Set(cecos.map((c) => c.ceco));
+  return { ...res, cecos, pedido: (res.pedido || []).filter((p) => ok.has(p.ceco)), movimientos: [] };
+}
+
+// Opciones de un filtro con la cantidad de personas al corte (con los demás filtros).
+export function opcionesDim(res, mes, f, dim) {
+  const m = new Map();
+  for (const c of res?.cecos || []) {
+    if (c.mes !== mes || !pasaFiltros(c, f, dim)) continue;
+    const v = valorDim(c, dim); m.set(v, (m.get(v) || 0) + num(c.personas));
+  }
+  for (const v of f?.[dim] || []) if (!m.has(v)) m.set(v, 0);
+  return [...m].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]), 'es'));
+}
+
+// Meses elegidos (o el último cargado si no hay elección), corte y mes de comparación.
+export function periodo(cargados, elegidos) {
+  const sel = [...(elegidos || [])].filter((m) => cargados.includes(m)).sort();
+  const meses = sel.length ? sel : cargados.slice(-1);
+  const corte = meses.at(-1) || null;
+  const previo = meses.length ? mesAnterior(meses[0]) : null;
+  return { meses, corte, base: cargados.includes(previo) ? previo : null, elegido: sel.length > 0 };
+}
+
+// Movimientos de los meses del período (cada uno contra su mes anterior), filtrados:
+// cuenta si el origen o el destino pasa los filtros.
+export function movimientosPeriodo(porMes, meses, req, f, calcular) {
+  const out = [];
+  for (const mes of meses) {
+    const antes = porMes.get(mesAnterior(mes)); const ahora = porMes.get(mes);
+    if (!antes || !ahora) continue;
+    for (const m of calcular(antes, ahora, req)) {
+      if (hayFiltros(f) && !(m.de && pasaFiltros(m.de, f)) && !(m.a && pasaFiltros(m.a, f))) continue;
+      out.push({ ...m, mes });
+    }
+  }
+  return out;
+}
+
+// Personas del período: quienes están al corte más quienes salieron en el período.
+// Situación: ingreso (no estaba el mes previo al período), salida (no está al corte) o sigue.
+export function personasPeriodo(porMes, per, f) {
+  const una = (filas) => { const m = new Map(); for (const x of filas || []) if (x.ocupada && x.dni && !m.has(x.dni)) m.set(x.dni, x); return m; };
+  const base = per.base ? una(porMes.get(per.base)) : null;
+  const corte = una(porMes.get(per.corte));
+  const todas = new Map();
+  // quien estaba el mes previo al período y ya no está al corte también salió en el período
+  if (base) for (const [dni, x] of base) todas.set(dni, { ...x, ultimoMes: per.base });
+  for (const mes of per.meses) for (const [dni, x] of una(porMes.get(mes))) todas.set(dni, { ...x, ultimoMes: mes });
+  const out = [];
+  for (const [dni, x] of todas) {
+    if (!pasaFiltros(x, f)) continue;
+    const sigue = corte.has(dni);
+    const situacion = !sigue ? 'salida' : base && !base.has(dni) ? 'ingreso' : 'sigue';
+    out.push({ ...(sigue ? corte.get(dni) : x), ultimoMes: x.ultimoMes, situacion });
+  }
+  return out.sort((a, b) => (a.nombre || '').localeCompare(b.nombre || '', 'es'));
 }

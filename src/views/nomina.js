@@ -1,5 +1,6 @@
-// Nómina general EFiS (solo RRHH). Todo el personal; los ingresos confirmados
-// en la app se agregan solos. Se puede reimportar la planilla (clave: DNI).
+// Nómina general EFiS. RRHH edita (los ingresos confirmados en la app se agregan
+// solos; se puede reimportar la planilla, clave: DNI). El lector con permiso
+// Dotación la ve en solo lectura y sin datos personales (vista nomina_dotacion).
 import { html, raw, $ } from '../lib/html.js';
 import { state, loadAll, set } from '../lib/store.js';
 import { sb } from '../lib/supabase.js';
@@ -47,6 +48,11 @@ function presetsMeses(disp) {
 }
 
 const PAGE = 80;
+// Lector con permiso Dotación: solo lectura, sin DNI, contacto, sueldo ni documentación
+const lectura = () => !state.isStaff;
+const CAMPOS_LECTURA = new Set(['nombre', 'nro_pers', 'fecha_ingreso', 'f_reconocida', 'sexo', 'encuadre', 'categoria', 'fin_pf', 'titling', 'funcion', 'sector',
+  'yacimiento', 'diagrama', 'jefe', 'pos', 'ceco', 'puesto', 'procedencia', 'tipo_cobertura', 'localidad', 'provincia', 'estado', 'fecha_baja']);
+const camposVisibles = () => (lectura() ? FIELDS.filter(([k]) => CAMPOS_LECTURA.has(k)) : FIELDS);
 
 const okVal = (v) => /^ok$/i.test((v || '').trim()) || /no corresponde/i.test(v || '');
 const pendientes = (n) => {
@@ -76,7 +82,7 @@ const getters = {
   estado: (n) => n.estado,
   pendiente: (n) => pendientes(n),
 };
-const edad = (n) => (n.fecha_nacimiento ? Math.floor(daysBetween(n.fecha_nacimiento, todayISO()) / 365.25) : null);
+const edad = (n) => (n.edad != null ? n.edad : n.fecha_nacimiento ? Math.floor(daysBetween(n.fecha_nacimiento, todayISO()) / 365.25) : null);
 
 
 // Plazos fijos a revisar (vencidos o que vencen en los próximos N días)
@@ -97,7 +103,8 @@ const opts = (dim) => {
 };
 
 export function render(el) {
-  if (!state.isStaff) { el.innerHTML = String(mascot('empty', { title: 'Solo RRHH', text: 'La nómina requiere iniciar sesión con un usuario de RRHH.' })); return; }
+  if (!state.isStaff && !state.isDotacion) { el.innerHTML = String(mascot('empty', { title: 'Sin acceso', text: 'La nómina requiere un usuario de RRHH o con permiso Dotación.' })); return; }
+  if (lectura()) filters.pendiente.clear();
   if (state.loading && !state.nomina.length) { el.innerHTML = String(mascot('loading')); return; }
 
   buildCanon();
@@ -135,7 +142,7 @@ export function render(el) {
       if (act === 'm-pend') { filters.pendiente = new Set([e.target.closest('[data-value]').dataset.value]); subTab = 'listado'; page = 1; render(el); return; }
       if (act === 'm-limpiar') { DIMS.forEach((d) => { filters[d] = new Set(d === 'estado' ? ['activo'] : []); }); meses = new Set(); saveLocal('reclutapp.nom.meses', []); page = 1; render(el); return; }
       if (act === 'export') return exportCSV(currentRows(el));
-      if (act === 'new') return openPersona(null);
+      if (act === 'new') { if (!lectura()) openPersona(null); return; }
       const ds = e.target.closest('[data-sap-silla]');
       if (ds) { import('./posiciones.js').then((m) => m.openEditor(ds.dataset.sapSilla)); return; }
       const dp = e.target.closest('[data-sap-persona]');
@@ -149,7 +156,7 @@ export function render(el) {
     el.addEventListener('change', (e) => {
       const mo = e.target.closest('[data-multi-opt]');
       if (mo) { if (mo.checked) meses.add(mo.value); else meses.delete(mo.value); saveLocal('reclutapp.nom.meses', [...meses]); openMulti = 'mes'; page = 1; render(el); return; }
-      if (e.target.id === 'nom-file' && e.target.files[0]) reimportar(e.target.files[0]);
+      if (e.target.id === 'nom-file' && e.target.files[0] && !lectura()) reimportar(e.target.files[0]);
     });
     document.addEventListener('click', (e) => {
       if (openMulti && el.isConnected && !e.target.closest('.fmulti-box')) { openMulti = null; el.querySelectorAll('.fmulti-box[open]').forEach((d) => { d.open = false; }); }
@@ -194,6 +201,7 @@ export function abrirPersona(id) { openPersona(id); }
 function openPersona(id) {
   const n = id ? state.nomina.find((x) => x.id === id) : { estado: 'activo', origen: 'planilla' };
   if (!n) return;
+  if (lectura()) { verPersona(n); return; }
   const silla = n.position_id ? state.positions.find((p) => p.id === n.position_id) : null;
   const root = openDrawer(html`
     ${silla ? html`<p class="note small">Ingresó por la silla <b>${silla.puesto}</b> (${silla.yacimiento} · ${silla.sector || ''})${n.procedencia ? ` · ${n.procedencia}` : ''}. También aparece en Legajos.</p>` : ''}
@@ -244,6 +252,21 @@ function openPersona(id) {
   });
 }
 
+// Ficha en solo lectura (lector con permiso Dotación)
+function verPersona(n) {
+  const val = (k, o = {}) => (o.type === 'date' ? fmtDate(n[k]) : k === 'estado' ? (n.estado === 'baja' ? 'Baja' : 'Activo') : n[k]);
+  const campos = camposVisibles().filter(([k]) => k !== 'nombre' && n[k] != null && n[k] !== '');
+  const root = openDrawer(html`<dl class="nom-ver">${campos.map(([k, l, o = {}]) => html`<div><dt>${l}</dt><dd>${val(k, o)}</dd></div>`)}
+      ${n.edad != null ? html`<div><dt>Edad</dt><dd>${n.edad}</dd></div>` : ''}</dl>
+    <section class="nv-nom" id="nom-est"><h3 class="nv-sub">Historial en la estructura (SAP)</h3><div class="muted small">Cargando…</div></section>`,
+  { title: n.nombre, sub: [n.puesto || n.funcion, n.sector, n.yacimiento].filter(Boolean).join(' · '), wide: true });
+  import('../components/historialDotacion.js').then(async ({ historialDe }) => {
+    const box = root.querySelector('#nom-est div'); if (!box) return;
+    if (!n.clave) { box.outerHTML = String(html`<p class="vacio">Sin DNI cargado: no se puede buscar en las nóminas mensuales.</p>`); return; }
+    try { box.outerHTML = String(await historialDe(null, { clave: n.clave })); } catch (err) { box.textContent = err.message; }
+  });
+}
+
 async function reimportar(file) {
   try {
     const { rows, warnings, columnasVacias } = parseNominaCSV(decodeBytes(new Uint8Array(await file.arrayBuffer())));
@@ -267,9 +290,10 @@ async function reimportar(file) {
 }
 
 function exportCSV(rows) {
-  const cols = FIELDS.map(([k]) => k);
+  const campos = camposVisibles();
+  const cols = campos.map(([k]) => k);
   const q = (v) => { const s = v == null ? '' : String(v); return /[;"\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
-  const body = [FIELDS.map(([, l]) => l).join(';'), ...rows.map((r) => cols.map((c) => q(r[c])).join(';'))].join('\r\n');
+  const body = [campos.map(([, l]) => l).join(';'), ...rows.map((r) => cols.map((c) => q(r[c])).join(';'))].join('\r\n');
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['﻿' + body], { type: 'text/csv;charset=utf-8' }));
   a.download = `nomina_efis_${todayISO()}.csv`;
@@ -347,7 +371,7 @@ function perfilDotacion(rows) {
   const hoy = todayISO();
   const pers = rows.filter((n) => n.estado === 'activo');
   if (!pers.length) return html`<section class="card"><p class="muted">No hay personal activo con estos filtros.</p></section>`;
-  const edades = pers.map((n) => aniosDesde(n.fecha_nacimiento, hoy)).filter((x) => x != null);
+  const edades = pers.map((n) => (n.edad != null ? n.edad : aniosDesde(n.fecha_nacimiento, hoy))).filter((x) => x != null);
   const ants = pers.map((n) => aniosDesde(n.fecha_ingreso, hoy)).filter((x) => x != null);
   const prom = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
   const enRango = (xs, rs) => rs.map(([l, a, b]) => [l, xs.filter((x) => x >= a && x < b).length]);
@@ -441,12 +465,12 @@ function coberturaDotacion() {
 
 function tablaPersonal(rows, shown) {
   return rows.length ? html`<div class="table-wrap"><table class="tbl tbl--tarjetas is-clickable">
-      <thead><tr><th>Nombre</th><th>DNI</th><th class="hide-sm">Nº pers. · CECO</th><th class="hide-sm">Yac. · Sector</th><th class="hide-sm">Función</th><th class="hide-sm">Cat.</th><th class="hide-sm">Diagrama</th><th class="hide-sm">Jefe</th><th>Ingreso</th>${vistaPf ? html`<th>Fin plazo fijo</th>` : ''}<th class="hide-sm num">Edad</th><th>Pend.</th></tr></thead>
+      <thead><tr><th>Nombre</th>${lectura() ? '' : html`<th>DNI</th>`}<th class="hide-sm">Nº pers. · CECO</th><th class="hide-sm">Yac. · Sector</th><th class="hide-sm">Función</th><th class="hide-sm">Cat.</th><th class="hide-sm">Diagrama</th><th class="hide-sm">Jefe</th><th>Ingreso</th>${vistaPf ? html`<th>Fin plazo fijo</th>` : ''}<th class="hide-sm num">Edad</th>${lectura() ? '' : html`<th>Pend.</th>`}</tr></thead>
       <tbody>${shown.map((n) => {
         const pend = pendientes(n).filter((p) => p !== 'Al día');
         return html`<tr data-id="${n.id}" tabindex="0" class="${n.estado === 'baja' ? 'is-off' : ''}">
           <td data-th="Nombre"><strong>${n.nombre}</strong>${n.origen === 'app' ? html` <span class="tag tag--match">alta app</span>` : ''}${n.estado === 'baja' ? html` <span class="tag tag--late">baja</span>` : ''}</td>
-          <td data-th="DNI" class="mono">${n.dni || ''}</td>
+          ${lectura() ? '' : html`<td data-th="DNI" class="mono">${n.dni || ''}</td>`}
           <td data-th="Nº pers. · CECO" class="hide-sm mono">${n.nro_pers || ''}${n.ceco ? html`<small class="muted nom-ceco">${n.ceco}</small>` : ''}</td>
           <td data-th="Yac." class="hide-sm">${[n.yacimiento, n.sector].filter(Boolean).join(' · ')}</td>
           <td data-th="Función" class="hide-sm">${n.funcion || n.titling || ''}</td>
@@ -456,7 +480,7 @@ function tablaPersonal(rows, shown) {
           <td data-th="Ingreso">${fmtDate(n.fecha_ingreso)}</td>
           ${vistaPf ? html`<td data-th="Fin plazo fijo" class="${n.fin_pf < todayISO() ? 'is-late-txt' : ''}"><b>${fmtDate(n.fin_pf)}</b> <small class="muted">${n.fin_pf < todayISO() ? 'vencido' : `en ${daysBetween(todayISO(), n.fin_pf)} días`}</small></td>` : ''}
           <td data-th="Edad" class="hide-sm num">${edad(n) ?? ''}</td>
-          <td data-th="Pend.">${pend.map((p) => html`<span class="tag tag--late">${p}</span> `)}</td>
+          ${lectura() ? '' : html`<td data-th="Pend.">${pend.map((p) => html`<span class="tag tag--late">${p}</span> `)}</td>`}
         </tr>`;
       })}</tbody></table></div>
       ${rows.length > shown.length ? html`<div class="center"><button class="btn btn--ghost" data-act="more">Ver más (${rows.length - shown.length})</button></div>` : ''}`
@@ -493,15 +517,15 @@ function vistaModerna({ base, rows, shown, recientes, pfProx }) {
   <section class="m-head">
     <div><h1>Nómina</h1><p>${fmtInt(base.length)} personas ${meses.size ? 'en el período elegido' : 'activas'}${activos ? ` · ${activos} filtro${activos === 1 ? '' : 's'}` : ''}</p></div>
     <div class="m-acciones">
-      <label class="btn btn--ghost">Reimportar<input type="file" id="nom-file" accept=".csv,text/csv" hidden></label>
+      ${lectura() ? '' : html`<label class="btn btn--ghost">Reimportar<input type="file" id="nom-file" accept=".csv,text/csv" hidden></label>`}
       <button class="btn btn--ghost" data-act="export">Exportar</button>
-      <button class="btn btn--primary" data-act="new">+ Alta</button>
+      ${lectura() ? '' : html`<button class="btn btn--primary" data-act="new">+ Alta</button>`}
     </div>
   </section>
 
   ${avisoCumples()}
   <section class="m-barra">
-    <label class="m-buscar">${icono('buscar')}<input type="search" id="nom-search" placeholder="Buscar por nombre, DNI, Nº pers., CECO, función o jefe" value="${search}"></label>
+    <label class="m-buscar">${icono('buscar')}<input type="search" id="nom-search" placeholder="${lectura() ? 'Buscar por nombre, Nº pers., CECO, función o jefe' : 'Buscar por nombre, DNI, Nº pers., CECO, función o jefe'}" value="${search}"></label>
     <button type="button" class="m-btn-filtros ${filtrosAbiertos ? 'is-on' : ''}" data-act="m-filtros" aria-expanded="${filtrosAbiertos}">${icono('filtro')} Filtros${activos ? html`<b>${activos}</b>` : ''}</button>
     ${multiSelectFilter({ dim: 'mes', label: 'Dotación en', options: mesesDisponibles().map((m) => [m, sinEstado.filter((n) => enMes(n, m)).length]), selected: meses, allLabel: 'Hoy', presets: presetsMeses(mesesDisponibles()), open: openMulti === 'mes', labelOf: (m) => fmtMonth(m) })}
   </section>
@@ -511,7 +535,7 @@ function vistaModerna({ base, rows, shown, recientes, pfProx }) {
     ${filterGroup({ dim: 'yacimiento', label: 'Yacimiento', options: opts('yacimiento'), selected: filters.yacimiento, allLabel: 'Todos' })}
     ${filterGroup({ dim: 'sector', label: 'Sector', options: opts('sector'), selected: filters.sector, allLabel: 'Todos' })}
     ${filterGroup({ dim: 'encuadre', label: 'Encuadre', options: opts('encuadre'), selected: filters.encuadre, allLabel: 'Todos' })}
-    ${filterGroup({ dim: 'pendiente', label: 'Pendiente', options: opts('pendiente'), selected: filters.pendiente, allLabel: 'Todos' })}
+    ${lectura() ? '' : filterGroup({ dim: 'pendiente', label: 'Pendiente', options: opts('pendiente'), selected: filters.pendiente, allLabel: 'Todos' })}
     ${meses.size ? '' : filterGroup({ dim: 'estado', label: 'Estado', options: opts('estado'), selected: filters.estado, allLabel: 'Todos' })}
   </section>
 
@@ -547,12 +571,12 @@ function vistaModerna({ base, rows, shown, recientes, pfProx }) {
   ${tab === 'resumen' ? html`
     ${coberturaDotacion()}
     ${diferenciasSap()}
-    <section class="card m-pend"><h2 class="card-title">Documentación pendiente</h2>
+    ${lectura() ? '' : html`<section class="card m-pend"><h2 class="card-title">Documentación pendiente</h2>
       <ul class="m-pend-list">${pend.map(([k, n]) => html`<li><button type="button" data-act="m-pend" data-value="${k}">
         <span class="mk-ico mk-ico--sm">${icono('documento')}</span><span class="m-pend-k">${k}</span>
         <span class="m-pend-bar"><span style="width:${porc(n, base.length)}%"></span></span>
         <b>${fmtInt(n)}</b><small>${porc(n, base.length)}%</small>${icono('flecha', 'ico ico--sm')}</button></li>`)}</ul>
-    </section>` : ''}
+    </section>`}` : ''}
   ${tab === 'perfil' ? perfilDotacion(base) : ''}
   ${tab === 'graficos' ? html`
     ${meses.size ? dotacionPorMes() : ''}
