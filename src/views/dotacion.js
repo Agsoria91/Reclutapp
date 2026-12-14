@@ -260,7 +260,7 @@ async function sincronizar(avisar = true) {
   if (e) { toast(e, 'error'); return; }
   if (avisar) {
     const d = data || {};
-    const partes = [d.ceco && `${d.ceco} CECO`, d.pos && `${d.pos} POS`, d.nro_pers && `${d.nro_pers} Nº de personal`, d.altas && `${d.altas} altas`].filter(Boolean);
+    const partes = [d.ceco && `${d.ceco} CECO`, d.pos && `${d.pos} POS`, d.nro_pers && `${d.nro_pers} Nº de personal`, d.altas && `${d.altas} altas`, d.movidos && `${d.movidos} movidos de yacimiento por CECO`, d.yac_completado && `${d.yac_completado} yacimientos completados`].filter(Boolean);
     toast(partes.length ? `Nómina actualizada con SAP: ${partes.join(', ')}.` : 'La Nómina ya coincide con SAP.', 'ok');
   }
   filas = null; res = null; revisarSap = null;
