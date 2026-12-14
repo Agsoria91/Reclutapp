@@ -358,7 +358,17 @@ const POST = [
   await go(p, 'agenda'); await snap(p, '66-movil-agenda');
   await go(p, 'candidatos'); await tab(p, 'listado'); await snap(p, '24-movil-candidatos');
   await go(p, 'nomina'); await tab(p, 'resumen'); await snap(p, '25-movil-nomina');
-  await go(p, 'dotacion', 1000); await snap(p, '113e-movil-dotacion');
+  {
+    const json = (r, b) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(b) });
+    await p.context().route(/rpc\/dotacion_resumen/, (r) => json(r, DOT.resumen));
+    await p.context().route(/rest\/v1\/nomina_mensual/, (r) => {
+      const u = decodeURIComponent(r.request().url());
+      const mes = /mes=eq\.(\d{4}-\d{2}-\d{2})/.exec(u)?.[1];
+      const off = Number(/offset=(\d+)/.exec(u)?.[1] || 0);
+      return json(r, off ? [] : DOT.filas.filter((f) => !mes || f.mes === mes));
+    });
+  }
+  await go(p, 'dotacion', 1200); await snap(p, '113e-movil-dotacion');
   await p.click('[data-menu-abrir]'); await p.waitForTimeout(500); await snap(p, '26-movil-menu');
   } finally {
     await b.close();

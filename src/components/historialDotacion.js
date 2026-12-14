@@ -11,8 +11,9 @@ async function mesesCargados() {
   if (mesesCache) return mesesCache;
   const { data, error } = await sb.rpc('dotacion_resumen');
   if (error) throw error;
-  mesesCache = [...new Set((data?.cecos || []).map((c) => c.mes))].sort();
-  return mesesCache;
+  const meses = [...new Set((data?.cecos || []).map((c) => c.mes))].sort();
+  if (meses.length) mesesCache = meses;
+  return meses;
 }
 export const olvidarMeses = () => { mesesCache = null; };
 

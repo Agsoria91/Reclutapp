@@ -63,7 +63,7 @@ function grafico(meses, sel) {
   const pasoEje = (max - min) / paso > 6 ? paso * 2 : paso;
   for (let v = min; v <= max; v += pasoEje) g += `<line class="dt-grid" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="dt-eje" x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
   const salto = n > 18 ? 3 : n > 9 ? 2 : 1;
-  meses.forEach((m, i) => { if (i % salto === 0 || i === n - 1) g += `<text class="dt-eje" x="${x(i)}" y="${H - 6}" text-anchor="middle">${etiquetaMes(m.mes)}</text>`; });
+  meses.forEach((m, i) => { if (i % salto === 0 || i === n - 1) g += `<text class="dt-eje" x="${x(i)}" y="${H - 6}" text-anchor="${i === n - 1 && n > 1 ? 'end' : i === 0 ? 'start' : 'middle'}">${etiquetaMes(m.mes)}</text>`; });
   const i = meses.findIndex((m) => m.mes === sel);
   const ancho = n > 1 ? (W - L - R) / (n - 1) : 40;
   if (i >= 0) g += `<rect class="dt-sel" x="${x(i) - ancho / 2}" y="${T}" width="${ancho}" height="${H - T - B}"/>`;
@@ -226,12 +226,12 @@ export function render(el) {
     ])}
     <div class="dt-fila">
       <section class="card"><h2 class="card-title">Dotación mes a mes</h2>
-        <p class="dt-sub">Tocá un mes en el gráfico o en la línea de arriba. Lo pedido existe desde que hay consolidado.</p>
+        <p class="dt-sub">Posiciones, personas en nómina y dotación pedida del consolidado.</p>
         ${grafico(meses, m.mes)}
         <div class="dt-ley"><span><i class="dt-c-pos"></i>Posiciones</span><span><i class="dt-c-per"></i>Personas</span><span><i class="dt-c-ped"></i>Dotación pedida</span></div>
       </section>
       <section class="card"><h2 class="card-title">Por división · ${etiquetaMes(m.mes)}</h2>
-        <p class="dt-sub">${m.pedido != null ? 'Pedido del consolidado contra personas en nómina, por CECO. Tocá una división para ver sus CECO.' : 'Personas en nómina por CECO (sin consolidado para este mes).'}</p>
+        <p class="dt-sub">${m.pedido != null ? 'Pedido del consolidado contra personas en nómina, por CECO.' : 'Personas en nómina por CECO (sin consolidado para este mes).'}</p>
         ${tablaDivision(divs, m.pedido != null)}
       </section>
     </div>
