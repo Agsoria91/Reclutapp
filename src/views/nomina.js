@@ -215,12 +215,14 @@ function openPersona(id) {
       </div>
     </form>
     ${n.id ? html`<section class="nv-nom" id="nom-est"><h3 class="nv-sub">Historial en la estructura (SAP)</h3><div class="muted small">Cargando…</div></section>` : ''}
+    ${n.id ? html`<section class="nv-nom" id="nom-cap"><h3 class="nv-sub">Capacitaciones</h3><div class="muted small">Cargando…</div></section>` : ''}
     ${n.id ? html`<section class="nv-nom" id="nom-nov"><h3 class="nv-sub">Historial de novedades</h3><div class="muted small">Cargando…</div></section>` : ''}`, { title: n.id ? n.nombre : 'Alta en nómina', sub: n.id ? [n.puesto || n.funcion, n.sector, n.yacimiento].filter(Boolean).join(' · ') : '', wide: true, modificado: n.id ? n : null });
   if (n.id) {
     import('../components/historialDotacion.js').then(async ({ historialDe }) => {
       const box = root.querySelector('#nom-est div'); if (!box) return;
       try { box.outerHTML = String(await historialDe(n.dni)); } catch (err) { box.textContent = err.message; }
     });
+    import('../components/capacitacionesPersona.js').then(({ llenarCapacitaciones }) => llenarCapacitaciones(root.querySelector('#nom-cap div'), n.dni));
     Promise.all([import('../lib/novedadesDatos.js'), import('../components/historialNov.js')]).then(async ([d, h]) => {
       const box = root.querySelector('#nom-nov div'); if (!box) return;
       try { box.outerHTML = String(h.historialNovHtml(await d.historialPersona({ nominaId: n.id, nroPers: n.nro_pers || null }), { compacto: true })); }
@@ -258,13 +260,16 @@ function verPersona(n) {
   const campos = camposVisibles().filter(([k]) => k !== 'nombre' && n[k] != null && n[k] !== '');
   const root = openDrawer(html`<dl class="nom-ver">${campos.map(([k, l, o = {}]) => html`<div><dt>${l}</dt><dd>${val(k, o)}</dd></div>`)}
       ${n.edad != null ? html`<div><dt>Edad</dt><dd>${n.edad}</dd></div>` : ''}</dl>
-    <section class="nv-nom" id="nom-est"><h3 class="nv-sub">Historial en la estructura (SAP)</h3><div class="muted small">Cargando…</div></section>`,
+    <section class="nv-nom" id="nom-est"><h3 class="nv-sub">Historial en la estructura (SAP)</h3><div class="muted small">Cargando…</div></section>
+    <section class="nv-nom" id="nom-cap"><h3 class="nv-sub">Capacitaciones</h3><div class="muted small">Cargando…</div></section>`,
   { title: n.nombre, sub: [n.puesto || n.funcion, n.sector, n.yacimiento].filter(Boolean).join(' · '), wide: true });
   import('../components/historialDotacion.js').then(async ({ historialDe }) => {
     const box = root.querySelector('#nom-est div'); if (!box) return;
     if (!n.clave) { box.outerHTML = String(html`<p class="vacio">Sin DNI cargado: no se puede buscar en las nóminas mensuales.</p>`); return; }
     try { box.outerHTML = String(await historialDe(null, { clave: n.clave })); } catch (err) { box.textContent = err.message; }
   });
+  if (n.clave) import('../components/capacitacionesPersona.js').then(({ llenarCapacitaciones }) => llenarCapacitaciones(root.querySelector('#nom-cap div'), null, { clave: n.clave }));
+  else { const b = root.querySelector('#nom-cap div'); if (b) b.outerHTML = String(html`<p class="vacio">Sin DNI cargado: no se pueden buscar sus capacitaciones.</p>`); }
 }
 
 async function reimportar(file) {

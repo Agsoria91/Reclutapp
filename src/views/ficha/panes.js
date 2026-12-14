@@ -14,6 +14,13 @@ import { examenFields } from '../../components/examen.js';
 
 export const PESTANAS = [['proceso', 'Proceso y silla'], ['evaluacion', 'Evaluación'], ['medico', 'Examen médico'], ['datos', 'Datos y CV']];
 
+// Si ya ingresó: su fila en la Nómina (por la ficha o por DNI).
+export function nominaDe(c) {
+  if (!c?.id) return null;
+  const d = String(c.dni || '').replace(/\D/g, '');
+  return (state.nomina || []).find((n) => n.candidate_id === c.id) || (d ? (state.nomina || []).find((n) => String(n.dni || '').replace(/\D/g, '') === d) : null) || null;
+}
+
 export function paneProceso(c, stageOpts) {
   return html`<div class="ficha-pane" data-pane="proceso">
     ${c.id ? etapasLinea(c) : ''}
@@ -29,7 +36,9 @@ export function paneProceso(c, stageOpts) {
       ${(c._ternas || []).filter((p) => p.candidate_id !== c.id).length ? html`<div class="field--wide small muted">También en la terna de:
         ${(c._ternas || []).filter((p) => p.candidate_id !== c.id).map((p) => html`<span class="chip">${p.puesto} · ${p.yacimiento}${p.candidato_nombre ? ` (principal: ${p.candidato_nombre})` : ''}</span>`)}</div>` : ''}
     </div>
-    ${entrevistasBox(c)}` : ''}
+    ${entrevistasBox(c)}
+    ${nominaDe(c) ? html`<section class="nv-nom" id="cand-est"><h3 class="nv-sub">Historial en la estructura (SAP)</h3><div class="muted small">Cargando…</div></section>
+      <section class="nv-nom" id="cand-cap"><h3 class="nv-sub">Capacitaciones</h3><div class="muted small">Cargando…</div></section>` : ''}` : ''}
     <div class="form-grid">
       ${field('Nombre y apellido', 'nombre', c.nombre, { required: true, span: 2 })}
       ${field('Etapa', 'stage', c.stage, { options: stageOpts, hint: c._silla ? 'Se refleja en su silla.' : '' })}

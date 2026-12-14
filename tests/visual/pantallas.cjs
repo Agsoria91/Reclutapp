@@ -7,7 +7,7 @@ const path = require('path');
 const { chromium } = require('playwright');
 const { datos, STAGES, VAC } = require('./datos-demo.cjs');
 const { novedades } = require('./datos-novedades.cjs');
-const { dotacion } = require('./datos-dotacion.cjs');
+const { dotacion, capacitaciones } = require('./datos-dotacion.cjs');
 
 const OUT = path.resolve(process.argv[2] || 'tests/visual/.nuevo') + '/';
 const PUERTO = 5179;
@@ -15,6 +15,7 @@ const URL = `http://localhost:${PUERTO}`;
 const demo = datos();
 const NOV = novedades(demo.nomina);
 const DOT = dotacion(demo.nomina);
+const CAP = capacitaciones(demo.nomina);
 
 async function servidor() {
   const raiz = path.resolve(__dirname, '../..');
@@ -178,6 +179,16 @@ const POST = [
       const off = Number(/offset=(\d+)/.exec(u)?.[1] || 0);
       return json(r, off ? [] : DOT.filas.filter((f) => (!mes || f.mes === mes) && (!dni || f.dni === dni)));
     });
+    await p.context().route(/rest\/v1\/capacitaciones/, (r) => {
+      const u = decodeURIComponent(r.request().url());
+      const ids = /id=in\.\(([^)]*)\)/.exec(u)?.[1]?.split(',');
+      return json(r, CAP.cursos.filter((c) => !ids || ids.includes(c.id)));
+    });
+    await p.context().route(/rest\/v1\/capacitacion_cursantes/, (r) => {
+      const dni = /dni=eq\.(\d+)/.exec(decodeURIComponent(r.request().url()))?.[1];
+      return json(r, CAP.cursantes.filter((c) => !dni || c.dni === dni));
+    });
+    await p.context().route(/rest\/v1\/dotacion_ajustes/, (r) => json(r, [{ id: 1, campo: 'sector', desde: '2026-10-01', valor: 'Mantenimiento', nota: 'Pasó a la cuadrilla de mantenimiento', origen: 'manual' }]));
     await go(p, 'dotacion', 1500); await snap(p, '113-dotacion');
     // período de 6 meses, filtro LT2E y división desplegada
     await p.click('.fmulti-box[data-multi="mes"] > summary'); await p.waitForTimeout(200);
@@ -194,7 +205,13 @@ const POST = [
     await p.click('[data-act="m-limpiar"]'); await tab(p, 'resumen');
     await go(p, 'nomina'); await tab(p, 'listado'); await p.evaluate(() => document.querySelector('.tbl tbody tr')?.click()); await p.waitForTimeout(900);
     await p.evaluate(() => document.querySelector('#nom-est')?.scrollIntoView({ block: 'center' })); await p.waitForTimeout(300); await snap(p, '113d-nomina-historial');
+    await p.evaluate(() => document.querySelector('#nom-cap')?.scrollIntoView({ block: 'center' })); await p.waitForTimeout(600); await snap(p, '114c-nomina-capacitaciones');
     await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+    // Capacitaciones (cursos y cursantes ficticios)
+    await go(p, 'capacitaciones', 900); await tab(p, 'cursos');
+    await p.click('[data-curso="c1"]'); await p.waitForTimeout(300); await snap(p, '114-capacitaciones');
+    await tab(p, 'cursantes'); await snap(p, '114b-capacitaciones-cursantes');
+    await tab(p, 'cursos');
     // lector con permiso Dotación: Nómina en solo lectura
     await p.evaluate(async () => { const st = await import('/src/lib/store.js'); st.state.isStaff = false; st.state.isDotacion = true; st.set({}); });
     await go(p, 'nomina'); await tab(p, 'listado'); await snap(p, '113h-nomina-lectura');

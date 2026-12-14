@@ -27,6 +27,7 @@ const filtros = Object.fromEntries(DIMS_DOT.map((d) => [d, new Set(loadLocal(K +
 let tab = loadLocal(K + 'tab', 'resumen');
 let filtrosAbiertos = false; let openMulti = null;
 let buscar = ''; let filtroMov = 'todos';
+let capKeys = null; let pidiendoCap = false; let soloCap = false; // capacitaciones por persona (DNI o clave)
 const abiertas = new Set();
 let vista = null;
 const completo = () => state.isStaff || state.isDotacion;
@@ -66,6 +67,17 @@ function pedirFilas(listaMeses) {
     listaMeses.forEach((mes, i) => m.set(mes, staff ? xs[i] : xs[i].map((f) => ({ ...f, dni: f.clave }))));
     filas = m;
   }).catch((e) => { console.warn('nomina_mensual', e); filas = new Map(); }).finally(() => { pidiendoFilas = false; redibujar(); });
+}
+
+function pedirCapacitados() {
+  if (capKeys || pidiendoCap || !completo()) return;
+  pidiendoCap = true;
+  const staff = state.isStaff;
+  sb.from(staff ? 'capacitacion_cursantes' : 'capacitacion_cursantes_dotacion').select(staff ? 'dni' : 'clave').limit(10000).then(({ data }) => {
+    const m = new Map();
+    for (const r of data || []) { const k = staff ? r.dni : r.clave; m.set(k, (m.get(k) || 0) + 1); }
+    capKeys = m;
+  }).finally(() => { pidiendoCap = false; redibujar(); });
 }
 
 function pedirRevision(forzar = false) {
@@ -173,17 +185,25 @@ function listaMovimientos(mv, varios) {
 function listado(per) {
   if (!filas) return html`<p class="muted small">Cargando…</p>`;
   const q = norm(buscar);
-  const ps = personasPeriodo(filas, per, filtros).filter((p) => coincide(q, p.nombre, p.ceco, p.funcion, p.posicion, p.yacimiento, p.sector));
+  pedirCapacitados();
+  const nCap = (p) => capKeys?.get(p.dni) || 0;
+  const todos = personasPeriodo(filas, per, filtros).filter((p) => coincide(q, p.nombre, p.ceco, p.funcion, p.posicion, p.yacimiento, p.sector));
+  const ps = soloCap ? todos.filter(nCap) : todos;
   const n = (s) => ps.filter((p) => p.situacion === s).length;
-  return html`<p class="dt-sub">${ps.length} personas · ${n('sigue') + n('ingreso')} en nómina a ${mesLargo(per.corte)}${per.base ? ` · ${n('ingreso')} ingresaron y ${n('salida')} salieron desde ${etiquetaMes(per.base)}` : ''}</p>
+  const conCap = todos.filter(nCap).length;
+  return html`<div class="dt-chips" role="group" aria-label="Capacitación">
+      <button type="button" class="chip ${soloCap ? '' : 'is-on'}" data-cap="0" aria-pressed="${!soloCap}">Todos ${todos.length}</button>
+      <button type="button" class="chip ${soloCap ? 'is-on' : ''}" data-cap="1" aria-pressed="${soloCap}">Capacitados ${capKeys ? conCap : '…'}</button></div>
+    <p class="dt-sub">${ps.length} personas · ${n('sigue') + n('ingreso')} en nómina a ${mesLargo(per.corte)}${per.base ? ` · ${n('ingreso')} ingresaron y ${n('salida')} salieron desde ${etiquetaMes(per.base)}` : ''}</p>
     ${ps.length ? html`<div class="table-wrap"><table class="tbl tbl--tarjetas is-clickable">
-      <thead><tr><th>Nombre</th><th>Yac. · Sector</th><th class="hide-sm">CECO</th><th class="hide-sm">Función</th><th class="hide-sm">POS</th><th>Situación</th></tr></thead>
+      <thead><tr><th>Nombre</th><th>Yac. · Sector</th><th class="hide-sm">CECO</th><th class="hide-sm">Función</th><th class="hide-sm">POS</th><th>Capacitado</th><th>Situación</th></tr></thead>
       <tbody>${ps.map((p) => html`<tr data-hist="${p.dni}" data-nombre="${p.nombre}" tabindex="0">
         <td data-th="Nombre"><strong>${p.nombre}</strong></td>
         <td data-th="Yac. · Sector">${[p.yacimiento, p.sector].filter(Boolean).join(' · ')}</td>
         <td data-th="CECO" class="hide-sm mono">${p.ceco || ''}</td>
         <td data-th="Función" class="hide-sm">${p.funcion || ''}</td>
         <td data-th="POS" class="hide-sm mono">${p.posicion || ''}</td>
+        <td data-th="Capacitado">${nCap(p) ? `${nCap(p)} ${nCap(p) === 1 ? 'curso' : 'cursos'}` : ''}</td>
         <td data-th="Situación"><span class="dt-tag ${SITUACION[p.situacion][1]}">${SITUACION[p.situacion][0]}</span>${p.situacion === 'salida' ? html` <small class="muted">último mes ${etiquetaMes(p.ultimoMes)}</small>` : ''}</td></tr>`)}</tbody></table></div>`
       : html`<p class="vacio">Sin personas para mostrar.</p>`}`;
 }
@@ -268,11 +288,61 @@ async function sincronizar(avisar = true) {
 }
 
 async function verHistorial(clave, nombre) {
-  openDrawer(html`<div id="dt-hist"><p class="muted small">Cargando…</p></div>`, { title: nombre || 'Historial', sub: 'Historial en la estructura, mes a mes' });
-  try {
-    const h = state.isStaff ? await historialDe(clave) : await historialDe(null, { clave });
-    const box = document.getElementById('dt-hist'); if (box) box.innerHTML = String(h);
-  } catch (e) { toast(e.message, 'error'); }
+  const root = openDrawer(html`<div id="dt-hist"><p class="muted small">Cargando…</p></div>
+    <section class="nv-nom"><h3 class="nv-sub">Capacitaciones</h3><div id="dt-cap" class="muted small">Cargando…</div></section>
+    ${state.isStaff ? html`<section class="nv-nom" id="dt-aj"><h3 class="nv-sub">Corregir en la Evolución</h3><div class="muted small">Cargando…</div></section>` : ''}`,
+  { title: nombre || 'Historial', sub: 'Historial en la estructura, mes a mes' });
+  const pintarHist = async () => {
+    try {
+      const h = state.isStaff ? await historialDe(clave) : await historialDe(null, { clave });
+      const box = root.querySelector('#dt-hist'); if (box) box.innerHTML = String(h);
+    } catch (e) { toast(e.message, 'error'); }
+  };
+  pintarHist();
+  import('../components/capacitacionesPersona.js').then(({ llenarCapacitaciones }) => llenarCapacitaciones(root.querySelector('#dt-cap'), state.isStaff ? clave : null, state.isStaff ? {} : { clave }));
+  if (state.isStaff) ajustes(root, clave, pintarHist);
+}
+
+// RRHH: corregir yacimiento, sector o encuadre desde un mes en adelante (queda aunque se recargue SAP).
+const CAMPOS_AJ = [['yacimiento', 'Yacimiento'], ['sector', 'Sector'], ['encuadre', 'Encuadre']];
+async function ajustes(root, dni, alCambiar) {
+  const box = root.querySelector('#dt-aj'); if (!box) return;
+  const { data, error: e } = await sb.from('dotacion_ajustes').select('id, campo, desde, valor, nota, origen').eq('dni', dni).order('desde', { ascending: false });
+  if (e) { box.querySelector('div').textContent = e.message; return; }
+  const meses = totalesMeses(res || { cecos: [] }).map((t) => t.mes).reverse();
+  const valores = (k) => [...new Set((res?.cecos || []).map((c) => c[k]).filter(Boolean))].sort();
+  const ORIGEN = { manual: 'Corrección', nomina: 'Cambio en la Nómina', sap: 'Cambio de CECO' };
+  box.innerHTML = String(html`<h3 class="nv-sub">Corregir en la Evolución</h3>
+    <form class="dt-aj-form">
+      <label>Dato<select name="campo">${CAMPOS_AJ.map(([k, l]) => html`<option value="${k}">${l}</option>`)}</select></label>
+      <label>Valor<input name="valor" list="dt-aj-valores" required></label>
+      <label>Desde<select name="desde">${meses.map((m) => html`<option value="${m}">${etiquetaMes(m)}</option>`)}</select></label>
+      <label class="dt-aj-nota">Motivo<input name="nota"></label>
+      <button type="submit" class="btn btn--primary btn--sm">Aplicar</button>
+      <datalist id="dt-aj-valores">${valores('yacimiento').map((v) => html`<option value="${v}"></option>`)}</datalist>
+    </form>
+    ${data?.length ? html`<ul class="dt-aj-lista">${data.map((a) => html`<li><span><b>${CAMPOS_AJ.find(([k]) => k === a.campo)?.[1]}: ${a.valor}</b> desde ${etiquetaMes(a.desde)}
+        <small class="muted">${[ORIGEN[a.origen], a.nota].filter(Boolean).join(' · ')}</small></span>
+        <button type="button" class="btn btn--ghost btn--sm" data-quitar-aj="${a.id}">Quitar</button></li>`)}</ul>` : ''}`);
+  const form = box.querySelector('form');
+  form.campo.addEventListener('change', () => {
+    box.querySelector('#dt-aj-valores').innerHTML = valores(form.campo.value).map((v) => `<option value="${esc(v)}"></option>`).join('');
+  });
+  const listo = () => { olvidarMeses(); filas = null; res = null; pedirResumen(true); ajustes(root, dni, alCambiar); alCambiar(); };
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const b = form.querySelector('button[type=submit]'); b.disabled = true;
+    const { error: e2 } = await sb.rpc('ajustar_dotacion', { p_dni: dni, p_campo: form.campo.value, p_valor: form.valor.value, p_desde: form.desde.value, p_nota: form.nota.value || null });
+    b.disabled = false;
+    if (e2) { toast(e2, 'error'); return; }
+    toast('Corrección aplicada.', 'ok'); loadAll({ silent: true }); listo();
+  });
+  box.querySelector('.dt-aj-lista')?.addEventListener('click', async (ev) => {
+    const q = ev.target.closest('[data-quitar-aj]'); if (!q) return;
+    const { error: e3 } = await sb.rpc('quitar_ajuste_dotacion', { p_id: Number(q.dataset.quitarAj) });
+    if (e3) { toast(e3, 'error'); return; }
+    toast('Corrección quitada.', 'ok'); listo();
+  });
 }
 
 // ---------------------------------------------------------------- pantalla
@@ -395,6 +465,8 @@ function enlazar(el) {
     if (act?.dataset.act === 'sync') { act.disabled = true; await sincronizar(); return; }
     const div = e.target.closest('[data-div]')?.dataset.div;
     if (div) { if (abiertas.has(div)) abiertas.delete(div); else abiertas.add(div); render(el); return; }
+    const cap = e.target.closest('[data-cap]')?.dataset.cap;
+    if (cap) { soloCap = cap === '1'; render(el); return; }
     const mov = e.target.closest('[data-mov]')?.dataset.mov;
     if (mov) { filtroMov = mov; render(el); return; }
     const nom = e.target.closest('[data-nom]')?.dataset.nom;
