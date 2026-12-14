@@ -11,7 +11,7 @@ function novedades(nominaDemo) {
   const sem = (d) => new Date(Date.UTC(hoy.getFullYear(), hoy.getMonth(), d)).getUTCDay();
   const personal = nomina.filter((n) => n.estado === 'activo').slice(0, 28).map((n, i) => {
     const [cuadrilla, yac, fac, diag, turno] = CUAD[i % 4];
-    n.categoria = CATS[i % CATS.length]; n.nro_pers = String(70000 + i);
+    n.categoria = CATS[i % CATS.length]; n.nro_pers = String(70000 + i); n.ceco = `EFF-${yac === 'FDP' ? 'FP' : '2E'}09${String(1 + (i % 4)).padStart(2, '0')}`;
     const dias = [];
     for (let d = 1; d <= Math.min(nDias, hoyD); d++) {
       const fecha = `${per.slice(0, 8)}${String(d).padStart(2, '0')}`;

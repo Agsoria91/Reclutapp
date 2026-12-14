@@ -143,3 +143,6 @@ button.rd-it:focus-visible { outline: 2px solid var(--ir-pri); outline-offset: 2
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
   .btn.is-girando::after { animation: girar 1.4s linear infinite !important; }
 }
+
+/* Nómina: CECO debajo del Nº de personal */
+.nom-ceco { display: block; font-size: 12px; white-space: nowrap; }

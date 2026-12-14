@@ -436,13 +436,13 @@ function coberturaDotacion() {
 
 function tablaPersonal(rows, shown) {
   return rows.length ? html`<div class="table-wrap"><table class="tbl tbl--tarjetas is-clickable">
-      <thead><tr><th>Nombre</th><th>DNI</th><th class="hide-sm">Nº pers.</th><th class="hide-sm">Yac. · Sector</th><th class="hide-sm">Función</th><th class="hide-sm">Cat.</th><th class="hide-sm">Diagrama</th><th class="hide-sm">Jefe</th><th>Ingreso</th>${vistaPf ? html`<th>Fin plazo fijo</th>` : ''}<th class="hide-sm num">Edad</th><th>Pend.</th></tr></thead>
+      <thead><tr><th>Nombre</th><th>DNI</th><th class="hide-sm">Nº pers. · CECO</th><th class="hide-sm">Yac. · Sector</th><th class="hide-sm">Función</th><th class="hide-sm">Cat.</th><th class="hide-sm">Diagrama</th><th class="hide-sm">Jefe</th><th>Ingreso</th>${vistaPf ? html`<th>Fin plazo fijo</th>` : ''}<th class="hide-sm num">Edad</th><th>Pend.</th></tr></thead>
       <tbody>${shown.map((n) => {
         const pend = pendientes(n).filter((p) => p !== 'Al día');
         return html`<tr data-id="${n.id}" tabindex="0" class="${n.estado === 'baja' ? 'is-off' : ''}">
           <td data-th="Nombre"><strong>${n.nombre}</strong>${n.origen === 'app' ? html` <span class="tag tag--match">alta app</span>` : ''}${n.estado === 'baja' ? html` <span class="tag tag--late">baja</span>` : ''}</td>
           <td data-th="DNI" class="mono">${n.dni || ''}</td>
-          <td data-th="Nº pers." class="hide-sm mono">${n.nro_pers || ''}</td>
+          <td data-th="Nº pers. · CECO" class="hide-sm mono">${n.nro_pers || ''}${n.ceco ? html`<small class="muted nom-ceco">${n.ceco}</small>` : ''}</td>
           <td data-th="Yac." class="hide-sm">${[n.yacimiento, n.sector].filter(Boolean).join(' · ')}</td>
           <td data-th="Función" class="hide-sm">${n.funcion || n.titling || ''}</td>
           <td data-th="Cat." class="hide-sm">${n.categoria || ''}</td>
@@ -496,7 +496,7 @@ function vistaModerna({ base, rows, shown, recientes, pfProx }) {
 
   ${avisoCumples()}
   <section class="m-barra">
-    <label class="m-buscar">${icono('buscar')}<input type="search" id="nom-search" placeholder="Buscar por nombre, DNI, Nº pers., función o jefe" value="${search}"></label>
+    <label class="m-buscar">${icono('buscar')}<input type="search" id="nom-search" placeholder="Buscar por nombre, DNI, Nº pers., CECO, función o jefe" value="${search}"></label>
     <button type="button" class="m-btn-filtros ${filtrosAbiertos ? 'is-on' : ''}" data-act="m-filtros" aria-expanded="${filtrosAbiertos}">${icono('filtro')} Filtros${activos ? html`<b>${activos}</b>` : ''}</button>
     ${multiSelectFilter({ dim: 'mes', label: 'Dotación en', options: mesesDisponibles().map((m) => [m, sinEstado.filter((n) => enMes(n, m)).length]), selected: meses, allLabel: 'Hoy', presets: presetsMeses(mesesDisponibles()), open: openMulti === 'mes', labelOf: (m) => fmtMonth(m) })}
   </section>
