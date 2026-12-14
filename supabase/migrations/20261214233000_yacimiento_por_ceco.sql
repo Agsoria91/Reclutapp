@@ -1,6 +1,6 @@
 -- El CECO está atado al yacimiento (criterio del usuario, 14/12/2026): los dos caracteres
 -- que siguen al guion lo definen. 2E = LT2E, FP = FDP (Fortín), AS = ASAL, LB = LBAS, 1N = LT1N.
--- Otros códigos (FN) no definen yacimiento: se mantiene el de la app.
+-- FN es genérico (criterio del usuario) y otros códigos tampoco definen yacimiento: se mantiene el de la app.
 -- Si una persona cambia a un CECO de otro yacimiento, es un movimiento interno: se actualiza
 -- la Nómina, el parte desde ese mes y queda en el historial y en Novedades › Movimientos.
 -- Respaldo previo: respaldo.nomina_yac_ceco_20261214, respaldo.nov_personal_yac_ceco_20261214 y
