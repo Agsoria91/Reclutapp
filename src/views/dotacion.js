@@ -233,7 +233,7 @@ function revision() {
     ['sin_dni', 'Activos sin DNI', (x) => x.yacimiento || ''],
   ].map(([k, t, sub]) => [k, t, sub, revisarSap[k] || []]);
   const total = grupos.reduce((a, g) => a + g[3].length, 0);
-  return html`<p class="dt-sub">La Nómina toma de SAP el CECO, la POS y el Nº de personal, y suma a quien está en SAP y no en la app${revisarSap.mes ? ` (última nómina: ${mesLargo(revisarSap.mes)})` : ''}. ${total ? 'Queda para revisar:' : 'No queda nada para revisar.'}</p>
+  return html`<p class="dt-sub">La Nómina toma de SAP el CECO, la POS y el Nº de personal, suma a quien está en SAP y no en la app, da de baja a quien dejó de figurar y reactiva a quien vuelve${revisarSap.mes ? ` (última nómina: ${mesLargo(revisarSap.mes)})` : ''}. ${total ? 'Queda para revisar:' : 'No queda nada para revisar.'}</p>
     ${grupos.filter((g) => g[3].length).map(([k, t, sub, xs]) => html`<details class="dt-rev-g" open><summary><span>${t}</span><b>${xs.length}</b></summary>
       <ul>${xs.map((x) => html`<li><button type="button" class="linklike" data-nom="${x.id}"><b>${x.nombre}</b></button> <small class="muted">${sub(x)}</small></li>`)}</ul></details>`)}
     <div class="dt-rev-acc"><button type="button" class="btn btn--ghost btn--sm" data-act="sync">Sincronizar con SAP</button></div>`;
@@ -252,7 +252,7 @@ async function importar(archivos) {
   const reemplaza = lista.filter((m) => cargados.has(m)).length;
   const ok = await confirmDialog(`Se van a cargar ${lista.length} ${lista.length === 1 ? 'mes' : 'meses'} (${etiquetaMes(lista[0])}${lista.length > 1 ? ` a ${etiquetaMes(lista.at(-1))}` : ''}).`
     + `${reemplaza ? ` ${reemplaza} ya ${reemplaza === 1 ? 'estaba cargado y se reemplaza' : 'estaban cargados y se reemplazan'}.` : ''}`
-    + ' Después se actualiza la Nómina con la última nómina de SAP.'
+    + ' Después se actualiza la Nómina con SAP: altas, bajas de quien ya no figura y reingresos.'
     + `${errores.length ? ` No se pudieron leer ${errores.length}: ${errores.join(' ')}` : ''}`, { ok: 'Cargar' });
   if (!ok) return;
   let hechos = 0;
@@ -280,7 +280,7 @@ async function sincronizar(avisar = true) {
   if (e) { toast(e, 'error'); return; }
   if (avisar) {
     const d = data || {};
-    const partes = [d.ceco && `${d.ceco} CECO`, d.pos && `${d.pos} POS`, d.nro_pers && `${d.nro_pers} Nº de personal`, d.altas && `${d.altas} altas`, d.movidos && `${d.movidos} movidos de yacimiento por CECO`, d.yac_completado && `${d.yac_completado} yacimientos completados`].filter(Boolean);
+    const partes = [d.ceco && `${d.ceco} CECO`, d.pos && `${d.pos} POS`, d.nro_pers && `${d.nro_pers} Nº de personal`, d.altas && `${d.altas} altas`, d.historial && `${d.historial} personas del historial (bajas)`, d.bajas && `${d.bajas} bajas`, d.reingresos && `${d.reingresos} reingresos`, d.movidos && `${d.movidos} movidos de yacimiento por CECO`, d.yac_completado && `${d.yac_completado} yacimientos completados`].filter(Boolean);
     toast(partes.length ? `Nómina actualizada con SAP: ${partes.join(', ')}.` : 'La Nómina ya coincide con SAP.', 'ok');
   }
   filas = null; res = null; revisarSap = null;

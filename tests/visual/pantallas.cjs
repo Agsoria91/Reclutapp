@@ -212,6 +212,10 @@ const POST = [
     await p.click('[data-curso="c1"]'); await p.waitForTimeout(300); await snap(p, '114-capacitaciones');
     await tab(p, 'cursantes'); await snap(p, '114b-capacitaciones-cursantes');
     await tab(p, 'cursos');
+    await p.click('[data-cursante]'); await p.waitForTimeout(500); await snap(p, '114d-capacitaciones-cursante');
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+    await p.click('[data-act="nuevo"]'); await p.waitForTimeout(500); await snap(p, '114e-capacitaciones-nuevo');
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300);
     // lector con permiso Dotación: Nómina en solo lectura
     await p.evaluate(async () => { const st = await import('/src/lib/store.js'); st.state.isStaff = false; st.state.isDotacion = true; st.set({}); });
     await go(p, 'nomina'); await tab(p, 'listado'); await snap(p, '113h-nomina-lectura');

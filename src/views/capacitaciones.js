@@ -85,7 +85,7 @@ function revisarCarga(leidos, errores) {
             ${field('y asistencia desde (%)', `asis_${i}`, regla.asisMin ?? '', { type: 'number' })}
           </div>
           <p class="small muted">${r.cursantes.length} cursantes · ${enNom} en la Nómina${r.cursantes.length - enNom ? ` · ${r.cursantes.length - enNom} no figuran` : ''}
-            ${r.fecha_fin && r.fecha_fin >= hoy ? ' · curso en marcha' : ''}${ya ? html` · <b>ya estaba cargado: se reemplaza</b>` : ''}</p>
+            ${r.fecha_fin && r.fecha_fin >= hoy ? ' · curso en marcha' : ''}${ya ? html` · <b>ya estaba cargado: se actualiza sin borrar lo cargado a mano</b>` : ''}</p>
         </fieldset>`;
       })}
       <datalist id="cap-programas">${PROGRAMAS.map((p) => html`<option value="${p.programa}"></option>`)}</datalist>
@@ -110,14 +110,91 @@ function revisarCarga(leidos, errores) {
       const cs = aplicarRegla(r.cursantes, { notaMin: curso.nota_min, asisMin: curso.asistencia_min }, terminado);
       const { data, error: e1 } = await sb.from('capacitaciones').upsert(curso, { onConflict: 'programa,nivel,edicion' }).select('id').single();
       if (e1) { toast(`${r.archivo}: ${e1.message}`, 'error'); continue; }
-      const del = await sb.from('capacitacion_cursantes').delete().eq('capacitacion_id', data.id);
-      if (del.error) { toast(del.error.message, 'error'); continue; }
-      const { error: e2 } = await sb.from('capacitacion_cursantes').insert(cs.map((c) => ({ capacitacion_id: data.id, dni: c.dni, nombre: c.nombre, asistencia: c.asistencia, nota: c.nota, estado: c.estado })));
+      // se actualiza sin pisar lo cargado a mano: lo que la planilla no trae queda como estaba
+      const previos = new Map((cursantes || []).filter((x) => x.capacitacion_id === data.id).map((x) => [x.dni, x]));
+      const filasCs = cs.map((c) => { const a = previos.get(c.dni) || {};
+        return { capacitacion_id: data.id, dni: c.dni, nombre: c.nombre || a.nombre, asistencia: c.asistencia ?? a.asistencia ?? null, nota: c.nota ?? a.nota ?? null, estado: c.estado ?? a.estado ?? null }; });
+      const { error: e2 } = await sb.from('capacitacion_cursantes').upsert(filasCs, { onConflict: 'capacitacion_id,dni' });
       if (e2) { toast(`${r.archivo}: ${e2.message}`, 'error'); continue; }
       ok++;
     }
     toast(`${ok} ${ok === 1 ? 'curso cargado' : 'cursos cargados'}.`, ok === leidos.length ? 'ok' : 'error');
     closeDrawer(); cargar(true);
+  });
+}
+
+// ---------------------------------------------------------------- edición (RRHH)
+function editarCurso(c = null) {
+  const root = openDrawer(html`<form id="cap-curso" class="form-grid">
+      ${field('Programa', 'programa', c?.programa, { required: true, span: 2, list: 'cap-programas2' })}
+      ${field('Área', 'area', c?.area)}
+      ${field('Nivel', 'nivel', c?.nivel ?? 1, { type: 'number', required: true })}
+      ${field('Edición', 'edicion', c?.edicion ?? 1, { type: 'number', required: true })}
+      ${field('Inicio', 'fecha_inicio', c?.fecha_inicio, { type: 'date' })}
+      ${field('Fin', 'fecha_fin', c?.fecha_fin, { type: 'date' })}
+      ${field('Aprueba con nota desde', 'nota_min', c?.nota_min ?? '', { type: 'number' })}
+      ${field('y asistencia desde (%)', 'asistencia_min', c?.asistencia_min ?? '', { type: 'number' })}
+      <datalist id="cap-programas2">${[...new Set([...PROGRAMAS.map((p) => p.programa), ...(cursos || []).map((x) => x.programa)])].map((p) => html`<option value="${p}"></option>`)}</datalist>
+      <div class="form-actions field--wide">
+        ${c ? html`<button type="button" class="btn btn--danger-ghost" data-act="borrar-curso">Quitar curso</button>` : ''}<span class="spacer"></span>
+        <button type="button" class="btn btn--ghost" data-close>Cancelar</button>
+        <button type="submit" class="btn btn--primary">Guardar</button></div>
+    </form>`, { title: c ? nombreCurso(c) : 'Nuevo curso', sub: c ? 'Datos del curso' : 'Después se suman los cursantes desde la lista del curso' });
+  const form = root.querySelector('#cap-curso');
+  form.programa.addEventListener('change', () => { const p = PROGRAMAS.find((x) => x.programa === form.programa.value); if (p && !form.area.value) form.area.value = p.area; });
+  root.querySelector('[data-act="borrar-curso"]')?.addEventListener('click', () => { closeDrawer(); borrar(c.id); });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const v = (k) => String(form[k].value ?? '').trim();
+    const n = (k) => (v(k) === '' ? null : Number(v(k).replace(',', '.')));
+    const dato = { programa: v('programa'), area: v('area') || null, nivel: n('nivel') || 1, edicion: n('edicion') || 1,
+      fecha_inicio: v('fecha_inicio') || null, fecha_fin: v('fecha_fin') || null, nota_min: n('nota_min'), asistencia_min: n('asistencia_min') };
+    const { data, error: e1 } = c ? await sb.from('capacitaciones').update(dato).eq('id', c.id).select('id').single()
+      : await sb.from('capacitaciones').insert(dato).select('id').single();
+    if (e1) { toast(/duplicate|unique/i.test(e1.message) ? 'Ya existe ese programa con el mismo nivel y edición.' : e1, 'error'); return; }
+    toast('Curso guardado.', 'ok'); closeDrawer(); abiertos.add(data.id); tab = 'cursos'; cargar(true);
+  });
+}
+
+const ESTADOS_EDIT = [['', 'Sin resultado (en curso si no terminó)'], ['aprobado', 'Aprobado'], ['desaprobado', 'Desaprobado'], ['ausente', 'Ausente'], ['baja', 'Baja del curso']];
+function editarCursante(x, curso) {
+  if (!curso) return;
+  const nuevo = !x;
+  const ya = new Set((cursantes || []).filter((y) => y.capacitacion_id === curso.id).map((y) => y.dni));
+  const opciones = new Map((state.nomina || []).filter((n) => dig(n.dni) && !ya.has(dig(n.dni)))
+    .map((n) => [`${n.nombre} · ${[n.puesto || n.funcion, n.yacimiento].filter(Boolean).join(' · ')}${n.estado === 'baja' ? ' (baja)' : ''}`, n]));
+  const root = openDrawer(html`<form id="cap-cs" class="form-grid">
+      ${nuevo ? html`${field('Persona de la Nómina', 'persona', '', { required: true, span: 2, list: 'cap-personas' })}
+        <datalist id="cap-personas">${[...opciones.keys()].sort().map((k) => html`<option value="${k}"></option>`)}</datalist>` : ''}
+      ${field('Asistencia (%)', 'asistencia', x?.asistencia ?? '', { type: 'number', step: 'any' })}
+      ${field('Nota (0 a 100)', 'nota', x?.nota ?? '', { type: 'number', step: 'any' })}
+      ${field('Resultado', 'estado', x?.estado || '', { options: ESTADOS_EDIT, span: 2 })}
+      <div class="form-actions field--wide">
+        ${!nuevo ? html`<button type="button" class="btn btn--danger-ghost" data-act="quitar-cs">Quitar del curso</button>` : ''}<span class="spacer"></span>
+        ${!nuevo && x.n ? html`<button type="button" class="btn btn--ghost" data-act="ver-nom">Ver en la Nómina</button>` : ''}
+        <button type="button" class="btn btn--ghost" data-close>Cancelar</button>
+        <button type="submit" class="btn btn--primary">${nuevo ? 'Agregar' : 'Guardar'}</button></div>
+    </form>`, { title: nuevo ? 'Agregar cursante' : x.nombre, sub: nombreCurso(curso) });
+  const form = root.querySelector('#cap-cs');
+  root.querySelector('[data-act="ver-nom"]')?.addEventListener('click', async () => { closeDrawer(); (await import('./nomina.js')).abrirPersona(x.n.id); });
+  root.querySelector('[data-act="quitar-cs"]')?.addEventListener('click', async () => {
+    if (!(await confirmDialog(`¿Quitar a ${x.nombre} de ${nombreCurso(curso)}?`, { ok: 'Quitar', danger: true }))) return;
+    const { error: e1 } = await sb.from('capacitacion_cursantes').delete().eq('id', x.id);
+    if (e1) { toast(e1, 'error'); return; }
+    toast('Cursante quitado.', 'ok'); closeDrawer(); cargar(true);
+  });
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const num = (k) => { const t = String(form[k].value ?? '').trim().replace(',', '.'); return t === '' ? null : Number(t); };
+    const dato = { asistencia: num('asistencia'), nota: num('nota'), estado: form.estado.value || null };
+    let r;
+    if (nuevo) {
+      const n = opciones.get(form.persona.value);
+      if (!n) { toast('Elegí una persona de la lista.', 'error'); return; }
+      r = await sb.from('capacitacion_cursantes').insert({ ...dato, capacitacion_id: curso.id, dni: dig(n.dni), nombre: n.nombre });
+    } else r = await sb.from('capacitacion_cursantes').update(dato).eq('id', x.id);
+    if (r.error) { toast(r.error, 'error'); return; }
+    toast(nuevo ? 'Cursante agregado.' : 'Guardado.', 'ok'); closeDrawer(); cargar(true);
   });
 }
 
@@ -136,7 +213,7 @@ export function render(el) {
   cargar();
   if (!cursos) { el.innerHTML = String(mascot('loading')); return; }
   const staff = state.isStaff;
-  const acciones = staff ? html`<label class="btn btn--ghost">Subir planillas<input type="file" id="cap-archivos" accept=".xlsx" multiple hidden></label>` : '';
+  const acciones = staff ? html`<button type="button" class="btn btn--ghost" data-act="nuevo">Nuevo curso</button><label class="btn btn--ghost">Subir planillas<input type="file" id="cap-archivos" accept=".xlsx" multiple hidden></label>` : '';
   if (error || !cursos.length) {
     el.innerHTML = String(html`${mHead({ titulo: 'Capacitaciones', acciones })}<p class="vacio">${error ? 'No se pudieron leer las capacitaciones.' : 'Todavía no hay capacitaciones cargadas.'}</p>`);
     enlazar(el); return;
@@ -202,10 +279,11 @@ export function render(el) {
             <td class="hide-sm">${fechas(c)}</td><td class="num">${r.n}</td>
             <td class="num">${r.aprobados + r.desaprobados ? `${r.aprobados} de ${r.aprobados + r.desaprobados}` : '—'}</td>
             <td class="num hide-sm">${pct(r.asistencia)}</td><td class="num hide-sm">${nro(r.nota)}</td>
-            ${staff ? html`<td><button type="button" class="btn btn--ghost btn--sm" data-borrar="${c.id}" aria-label="Quitar curso">Quitar</button></td>` : ''}</tr>
-          ${ab ? cs.map((x) => html`<tr class="cap-cursante" data-nom="${x.n?.id || ''}"><td>${x.nombre}${x.n ? html` <small class="muted">${[x.n.yacimiento, x.n.sector].filter(Boolean).join(' · ')}</small>` : html` <small class="muted">no figura en la Nómina</small>`}</td>
+            ${staff ? html`<td class="cap-acc"><button type="button" class="btn btn--ghost btn--sm" data-editar="${c.id}">Editar</button></td>` : ''}</tr>
+          ${ab ? cs.map((x) => html`<tr class="cap-cursante" ${staff ? raw(`data-cursante="${x.id}"`) : ''} data-nom="${x.n?.id || ''}"><td>${x.nombre}${x.n ? html` <small class="muted">${[x.n.yacimiento, x.n.sector].filter(Boolean).join(' · ')}</small>` : html` <small class="muted">no figura en la Nómina</small>`}</td>
             <td class="hide-sm"></td><td></td><td class="num"><span class="dt-tag ${TONO[x.visible] || ''}">${ESTADO_TXT[x.visible]}</span></td>
-            <td class="num hide-sm">${pct(x.asistencia)}</td><td class="num hide-sm">${nro(x.nota)}</td>${staff ? html`<td></td>` : ''}</tr>`) : ''}`;
+            <td class="num hide-sm">${pct(x.asistencia)}</td><td class="num hide-sm">${nro(x.nota)}</td>${staff ? html`<td></td>` : ''}</tr>`) : ''}
+          ${ab && staff ? html`<tr class="cap-cursante cap-agregar"><td colspan="7"><button type="button" class="btn btn--ghost btn--sm" data-agregar="${c.id}">+ Agregar cursante</button></td></tr>` : ''}`;
       })}</tbody></table></div></section>` : ''}
     ${tab === 'cursantes' ? html`<section class="card m-lista">
       ${personas.length ? html`<div class="table-wrap"><table class="tbl tbl--tarjetas is-clickable">
@@ -232,8 +310,13 @@ function enlazar(el) {
     if (act === 'filtros') { filtrosAbiertos = !filtrosAbiertos; render(el); return; }
     if (act === 'limpiar') { DIMS.forEach((d) => filtros[d].clear()); guardarFiltros(); render(el); return; }
     if (act === 'tab') { tab = e.target.closest('[data-tab]').dataset.tab; saveLocal(K + 'tab', tab); render(el); return; }
-    const b = e.target.closest('[data-borrar]');
-    if (b) { borrar(b.dataset.borrar); return; }
+    if (act === 'nuevo') { editarCurso(); return; }
+    const ed = e.target.closest('[data-editar]')?.dataset.editar;
+    if (ed) { editarCurso(cursos.find((x) => x.id === ed)); return; }
+    const ag = e.target.closest('[data-agregar]')?.dataset.agregar;
+    if (ag) { editarCursante(null, cursos.find((x) => x.id === ag)); return; }
+    const cu = e.target.closest('[data-cursante]')?.dataset.cursante;
+    if (cu) { const x = cursantes.find((y) => String(y.id) === cu); if (x) editarCursante(x, cursos.find((y) => y.id === x.capacitacion_id)); return; }
     const nomId = e.target.closest('[data-nom]')?.dataset.nom;
     if (nomId) { (await import('./nomina.js')).abrirPersona(nomId); return; }
     const c = e.target.closest('[data-curso]')?.dataset.curso;
