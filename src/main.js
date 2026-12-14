@@ -31,6 +31,7 @@ const ROUTES = {
   posiciones: { load: () => import('./views/posiciones.js'), label: 'Posiciones' },
   candidatos: { load: () => import('./views/candidatos.js'), label: 'Candidatos' },
   impacto: { load: () => import('./views/impacto.js'), label: 'Impacto' },
+  dotacion: { load: () => import('./views/dotacion.js'), label: 'Evolución' },
   postulaciones: { load: () => import('./views/postulaciones.js'), label: 'Postulaciones', staff: true },
   cargacv: { load: () => import('./views/cargaRapida.js'), label: 'Carga rápida de CVs', staff: true, padre: 'candidatos' },
   postular: { load: () => import('./views/postular.js'), bare: true, publico: true },
@@ -101,13 +102,13 @@ const app = $('#app');
 const GRUPOS = [
   ['Cobertura', ['posiciones', 'mapa', 'candidatos', 'postulaciones', 'impacto']],
   ['Proceso', ['misentrevistas', 'missillas', 'miagenda', 'agenda', 'entrevistas', 'examenes', 'ingresos']],
-  ['Dotación', ['nomina', 'legajos', 'dashboardpj']],
+  ['Dotación', ['dotacion', 'nomina', 'legajos', 'dashboardpj']],
   ['Novedades', ['parte', 'sillas', 'novedades']],
   ['Administración', ['importar', 'revisar', 'usuarios']],
 ];
 const lateralCorto = () => loadLocal('reclutapp.lateral.corto', false) === true;
 // Iniciales de cada sección (navegación lateral del estilo IRIS)
-const INICIALES = { impacto: 'IP', postulaciones: 'PW', parte: 'PD', sillas: 'PO', novedades: 'NV', mapa: 'MA', posiciones: 'PO', candidatos: 'CA', misentrevistas: 'ME', missillas: 'MS', miagenda: 'AG', entrevistas: 'EN', dashboardpj: 'PJ', examenes: 'EX', ingresos: 'IN', legajos: 'LE', nomina: 'NO', importar: 'IM', revisar: 'RD', usuarios: 'US' };
+const INICIALES = { impacto: 'IP', dotacion: 'DO', postulaciones: 'PW', parte: 'PD', sillas: 'PO', novedades: 'NV', mapa: 'MA', posiciones: 'PO', candidatos: 'CA', misentrevistas: 'ME', missillas: 'MS', miagenda: 'AG', entrevistas: 'EN', dashboardpj: 'PJ', examenes: 'EX', ingresos: 'IN', legajos: 'LE', nomina: 'NO', importar: 'IM', revisar: 'RD', usuarios: 'US' };
 let current = { name: null, container: null };
 initFolds(app, () => current.name);
 initModerno(() => draw());
