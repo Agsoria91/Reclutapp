@@ -7,12 +7,14 @@ const path = require('path');
 const { chromium } = require('playwright');
 const { datos, STAGES, VAC } = require('./datos-demo.cjs');
 const { novedades } = require('./datos-novedades.cjs');
+const { dotacion } = require('./datos-dotacion.cjs');
 
 const OUT = path.resolve(process.argv[2] || 'tests/visual/.nuevo') + '/';
 const PUERTO = 5179;
 const URL = `http://localhost:${PUERTO}`;
 const demo = datos();
 const NOV = novedades(demo.nomina);
+const DOT = dotacion(demo.nomina);
 
 async function servidor() {
   const raiz = path.resolve(__dirname, '../..');
@@ -165,6 +167,24 @@ const POST = [
       s.set({});
     });
     await p.waitForTimeout(500); await snap(p, '105-impacto');
+  }
+  { // Evolución de la dotación (nóminas mensuales ficticias)
+    const json = (r, b) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(b) });
+    await p.context().route(/rpc\/dotacion_resumen/, (r) => json(r, DOT.resumen));
+    await p.context().route(/rest\/v1\/nomina_mensual/, (r) => {
+      const u = decodeURIComponent(r.request().url());
+      const mes = /mes=eq\.(\d{4}-\d{2}-\d{2})/.exec(u)?.[1]; const dni = /dni=eq\.(\d+)/.exec(u)?.[1];
+      const off = Number(/offset=(\d+)/.exec(u)?.[1] || 0);
+      return json(r, off ? [] : DOT.filas.filter((f) => (!mes || f.mes === mes) && (!dni || f.dni === dni)));
+    });
+    await go(p, 'dotacion', 1200); await snap(p, '113-dotacion');
+    await p.click('.dt-meses [data-mes="2026-06-01"]'); await p.waitForTimeout(600);
+    await p.click('[data-div="LT2E"]'); await p.waitForTimeout(300); await snap(p, '113b-dotacion-junio');
+    await p.click('[data-mov="rotacion"]'); await p.waitForTimeout(300); await p.click('[data-hist]'); await p.waitForTimeout(800); await snap(p, '113c-dotacion-historial');
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+    await go(p, 'nomina'); await tab(p, 'listado'); await p.evaluate(() => document.querySelector('.tbl tbody tr')?.click()); await p.waitForTimeout(900);
+    await p.evaluate(() => document.querySelector('#nom-est')?.scrollIntoView({ block: 'center' })); await p.waitForTimeout(300); await snap(p, '113d-nomina-historial');
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300);
   }
   await go(p, 'presentar', 1200); await snap(p, '46-presentar');
   await go(p, 'historial?id=p1', 1200); await snap(p, '47-historial');
@@ -338,6 +358,7 @@ const POST = [
   await go(p, 'agenda'); await snap(p, '66-movil-agenda');
   await go(p, 'candidatos'); await tab(p, 'listado'); await snap(p, '24-movil-candidatos');
   await go(p, 'nomina'); await tab(p, 'resumen'); await snap(p, '25-movil-nomina');
+  await go(p, 'dotacion', 1000); await snap(p, '113e-movil-dotacion');
   await p.click('[data-menu-abrir]'); await p.waitForTimeout(500); await snap(p, '26-movil-menu');
   } finally {
     await b.close();

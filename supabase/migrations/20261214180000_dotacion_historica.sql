@@ -70,11 +70,12 @@ returns jsonb language sql stable security definer set search_path = '' as $$
     from meses m)
   select case when public.puede_leer() then jsonb_build_object(
     'cecos', (select coalesce(jsonb_agg(x order by x.mes, x.ceco), '[]'::jsonb) from (
-      select n.mes, n.ceco, count(*) posiciones, count(*) filter (where n.aprobada) aprobadas,
-        (select count(*) from p where p.mes = n.mes and p.ceco is not distinct from n.ceco) personas
-      from public.nomina_mensual n group by n.mes, n.ceco) x),
+      select n.mes, n.ceco, count(*) posiciones, count(*) filter (where n.aprobada) aprobadas, coalesce(max(pc.personas), 0) personas
+      from public.nomina_mensual n
+      left join (select mes, ceco, count(*) personas from p group by mes, ceco) pc on pc.mes = n.mes and pc.ceco is not distinct from n.ceco
+      group by n.mes, n.ceco) x),
     'pedido', (select coalesce(jsonb_agg(x order by x.mes, x.ceco), '[]'::jsonb) from (
-      select mes, ceco, max(division) division, sum(cantidad) cantidad from public.dotacion_requerida group by mes, ceco) x),
+      select mes, ceco, division, sum(cantidad) cantidad from public.dotacion_requerida group by mes, ceco, division) x),
     'movimientos', (select coalesce(jsonb_agg(jsonb_build_object('mes', mes,
         'ingresos', case when hay_anterior then ingresos end, 'bajas', case when hay_anterior then bajas end,
         'rotaciones', case when hay_anterior then rotaciones end) order by mes), '[]'::jsonb) from mv)

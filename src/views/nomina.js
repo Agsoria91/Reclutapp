@@ -206,8 +206,13 @@ function openPersona(id) {
         <button type="submit" class="btn btn--primary">Guardar</button>
       </div>
     </form>
+    ${n.id ? html`<section class="nv-nom" id="nom-est"><h3 class="nv-sub">Historial en la estructura (SAP)</h3><div class="muted small">Cargando…</div></section>` : ''}
     ${n.id ? html`<section class="nv-nom" id="nom-nov"><h3 class="nv-sub">Historial de novedades</h3><div class="muted small">Cargando…</div></section>` : ''}`, { title: n.id ? n.nombre : 'Alta en nómina', sub: n.id ? [n.puesto || n.funcion, n.sector, n.yacimiento].filter(Boolean).join(' · ') : '', wide: true, modificado: n.id ? n : null });
   if (n.id) {
+    import('../components/historialDotacion.js').then(async ({ historialDe }) => {
+      const box = root.querySelector('#nom-est div'); if (!box) return;
+      try { box.outerHTML = String(await historialDe(n.dni)); } catch (err) { box.textContent = err.message; }
+    });
     Promise.all([import('../lib/novedadesDatos.js'), import('../components/historialNov.js')]).then(async ([d, h]) => {
       const box = root.querySelector('#nom-nov div'); if (!box) return;
       try { box.outerHTML = String(h.historialNovHtml(await d.historialPersona({ nominaId: n.id, nroPers: n.nro_pers || null }), { compacto: true })); }
