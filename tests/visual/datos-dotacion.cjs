@@ -51,4 +51,26 @@ function dotacion(nomina) {
   return { filas, resumen: { cecos, pedido, movimientos }, revisar };
 }
 
-module.exports = { dotacion };
+// Capacitaciones ficticias sobre las mismas personas demo
+function capacitaciones(nomina) {
+  const gente = nomina.filter((n) => n.dni).slice(0, 40).map((n) => ({ dni: String(n.dni).replace(/\D/g, ''), nombre: n.nombre }));
+  const cursos = [
+    { id: 'c1', programa: 'Operador Integral de Planta Pre-PEM', area: 'Operaciones', nivel: 1, edicion: 1, fecha_inicio: '2026-11-03', fecha_fin: '2026-12-04', nota_min: 70, asistencia_min: 100 },
+    { id: 'c2', programa: 'Mantenimiento Mecánico', area: 'Mantenimiento', nivel: 1, edicion: 1, fecha_inicio: '2026-10-30', fecha_fin: '2026-12-02' },
+    { id: 'c3', programa: 'Recorredor de Producción', area: 'Producción', nivel: 1, edicion: 2, fecha_inicio: '2026-11-17', fecha_fin: '2027-12-16', nota_min: 60 },
+    { id: 'c4', programa: 'Instrumentos y Sistemas de Control', area: 'Mantenimiento', nivel: 1, edicion: 1, fecha_inicio: '2026-10-19', fecha_fin: '2026-11-05' },
+  ];
+  const cursantes = []; let id = 1;
+  gente.forEach((g, i) => {
+    const en = [i < 14 && 'c1', i >= 10 && i < 18 && 'c2', i >= 18 && i < 30 && 'c3', i % 5 === 0 && 'c4'].filter(Boolean);
+    for (const c of en) {
+      const nota = 60 + ((i * 7 + c.length) % 38);
+      const asistencia = i % 6 === 1 ? 88.9 : 100;
+      const estado = c === 'c3' ? null : nota >= 70 && asistencia === 100 ? 'aprobado' : c === 'c1' ? 'desaprobado' : null;
+      cursantes.push({ id: id++, capacitacion_id: c, dni: g.dni, nombre: g.nombre, asistencia, nota: c === 'c3' ? null : nota, estado });
+    }
+  });
+  return { cursos, cursantes };
+}
+
+module.exports = { dotacion, capacitaciones };

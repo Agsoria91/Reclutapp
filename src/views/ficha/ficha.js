@@ -13,7 +13,7 @@ import { avisoBar, openAvisoDrawer } from '../../components/avisos.js';
 import { bindExamen } from '../../components/examen.js';
 import { openAssignFromCandidate } from '../asignar.js';
 import { cabeceraFicha, proximoPasoBar } from './cabecera.js';
-import { PESTANAS, paneProceso, paneEvaluacion, paneMedico, paneDatos, marcarEtapas } from './panes.js';
+import { PESTANAS, paneProceso, paneEvaluacion, paneMedico, paneDatos, marcarEtapas, nominaDe } from './panes.js';
 import { bindGuardar } from './guardar.js';
 
 // `volver`: si se abrió desde otra pantalla (p. ej. la silla), a dónde volver al terminar.
@@ -48,6 +48,14 @@ export function openCandidate(id, { volver, pane, lista } = {}) {
     </form>
   `, { title: c.id ? c.nombre : 'Nuevo candidato', cabecera: c.id ? cabeceraFicha(c, nav) : null, wide: true, modificado: c.id ? c : null });
 
+  const enNomina = nominaDe(c);
+  if (enNomina) {
+    import('../../components/historialDotacion.js').then(async ({ historialDe }) => {
+      const box = root.querySelector('#cand-est div'); if (!box) return;
+      try { box.outerHTML = String(await historialDe(enNomina.dni)); } catch (err) { box.textContent = err.message; }
+    });
+    import('../../components/capacitacionesPersona.js').then(({ llenarCapacitaciones }) => llenarCapacitaciones(root.querySelector('#cand-cap div'), enNomina.dni));
+  }
   const form = root.querySelector('#cand-form');
   const verPane = (k) => {
     root.querySelectorAll('.ficha-pane').forEach((p) => { p.hidden = p.dataset.pane !== k; });

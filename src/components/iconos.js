@@ -22,6 +22,7 @@ const P = {
   usuarios: '<path d="M12 3l7.5 3v5.5c0 4.4-3.1 8-7.5 9.5-4.4-1.5-7.5-5.1-7.5-9.5V6z"/><circle cx="12" cy="10.5" r="2.3"/><path d="M8.6 16c.6-1.5 1.8-2.3 3.4-2.3s2.8.8 3.4 2.3"/>',
   personas: '<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c.7-4 3.7-6.2 7.5-6.2s6.8 2.2 7.5 6.2"/>',
   dotacion: '<path d="M4 20h16"/><path d="M4 16l4.5-4.5 3.5 2.5 7.5-7.5"/><circle cx="8" cy="6" r="2.2"/><path d="M4.5 11.5c.4-1.8 1.8-2.8 3.5-2.8"/>',
+  capacitaciones: '<path d="M2.5 9 12 4.5 21.5 9 12 13.5z"/><path d="M6.5 11v4.5c1.4 1.6 3.3 2.5 5.5 2.5s4.1-.9 5.5-2.5V11"/><path d="M21.5 9v5"/>',
   impacto: '<path d="M4 20h16"/><path d="M6.5 16.5v-4M11 16.5V9M15.5 16.5v-6"/><path d="M5 9.5l4.5-4 4 2.5L19.5 3.5M16 3.5h3.5V7"/>',
   cobertura: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8" fill="currentColor"/>',
   alta: '<circle cx="10" cy="8" r="3.6"/><path d="M3 20c.7-3.8 3.4-5.8 7-5.8 1.6 0 3 .4 4.1 1.1M18.5 14v6M15.5 17h6"/>',

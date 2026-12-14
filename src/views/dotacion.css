@@ -28,10 +28,6 @@
 .dt-ceco td:first-child { padding-left: 26px; font-family: var(--font-mono); font-stretch: 87.5%; }
 .dt-bar { display: block; height: 5px; margin: 5px 0 1px 16px; background: var(--ir-chip, var(--surface-2)); border-radius: 3px; overflow: hidden; }
 .dt-bar span { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
-.dt-tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.dt-ok { background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent-text); }
-.dt-sobra { background: color-mix(in srgb, var(--st-orange) 18%, transparent); color: var(--text); }
-.dt-falta { background: color-mix(in srgb, var(--st-red) 14%, transparent); color: var(--st-red); }
 .dt-minis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
 .dt-minis > div { background: var(--surface-2); border-radius: var(--radius-sm, 8px); padding: 10px 12px; }
 .dt-minis b { display: block; font: 600 22px/1.2 var(--font-mono); font-stretch: 87.5%; }
@@ -53,3 +49,11 @@
 .dt-rev-g ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
 .dt-rev-g li { font-size: 13px; }
 .dt-rev-acc { display: flex; justify-content: flex-end; padding-top: 8px; border-top: 1px solid var(--line); }
+/* Corregir en la Evolución (RRHH) */
+.dt-aj-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px 10px; align-items: end; margin-bottom: 10px; }
+.dt-aj-form label { display: grid; gap: 4px; font-size: 12.5px; color: var(--text-2); }
+.dt-aj-form .dt-aj-nota { grid-column: span 2; }
+.dt-aj-form select, .dt-aj-form input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); min-width: 0; }
+.dt-aj-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.dt-aj-lista li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 10px; background: var(--surface-2); border-radius: 8px; }
+.dt-aj-lista small { display: block; }

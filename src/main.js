@@ -45,6 +45,7 @@ const ROUTES = {
   ingresos: { load: () => import('./views/ingresos.js'), label: 'Ingresos', staff: true },
   legajos: { load: () => import('./views/legajos.js'), label: 'Legajos', staff: true },
   nomina: { load: () => import('./views/nomina.js'), label: 'Nómina', dot: true },
+  capacitaciones: { load: () => import('./views/capacitaciones.js'), label: 'Capacitaciones', dot: true },
   importar: { load: () => import('./views/importar.js'), label: 'Importar', staff: true },
   usuarios: { load: () => import('./views/usuarios.js'), label: 'Usuarios', staff: true },
   revisar: { load: () => import('./views/revisar.js'), label: 'Revisar datos', staff: true },
@@ -102,13 +103,13 @@ const app = $('#app');
 const GRUPOS = [
   ['Cobertura', ['posiciones', 'mapa', 'candidatos', 'postulaciones', 'impacto']],
   ['Proceso', ['misentrevistas', 'missillas', 'miagenda', 'agenda', 'entrevistas', 'examenes', 'ingresos']],
-  ['Dotación', ['dotacion', 'nomina', 'legajos', 'dashboardpj']],
+  ['Dotación', ['dotacion', 'nomina', 'capacitaciones', 'legajos', 'dashboardpj']],
   ['Novedades', ['parte', 'sillas', 'novedades']],
   ['Administración', ['importar', 'revisar', 'usuarios']],
 ];
 const lateralCorto = () => loadLocal('reclutapp.lateral.corto', false) === true;
 // Iniciales de cada sección (navegación lateral del estilo IRIS)
-const INICIALES = { impacto: 'IP', dotacion: 'DO', postulaciones: 'PW', parte: 'PD', sillas: 'PO', novedades: 'NV', mapa: 'MA', posiciones: 'PO', candidatos: 'CA', misentrevistas: 'ME', missillas: 'MS', miagenda: 'AG', entrevistas: 'EN', dashboardpj: 'PJ', examenes: 'EX', ingresos: 'IN', legajos: 'LE', nomina: 'NO', importar: 'IM', revisar: 'RD', usuarios: 'US' };
+const INICIALES = { impacto: 'IP', dotacion: 'DO', postulaciones: 'PW', parte: 'PD', sillas: 'PO', novedades: 'NV', mapa: 'MA', posiciones: 'PO', candidatos: 'CA', misentrevistas: 'ME', missillas: 'MS', miagenda: 'AG', entrevistas: 'EN', dashboardpj: 'PJ', examenes: 'EX', ingresos: 'IN', legajos: 'LE', nomina: 'NO', capacitaciones: 'CP', importar: 'IM', revisar: 'RD', usuarios: 'US' };
 let current = { name: null, container: null };
 initFolds(app, () => current.name);
 initModerno(() => draw());
