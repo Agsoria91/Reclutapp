@@ -66,6 +66,7 @@ Triggers relevantes: `tg_candidates_hitos` (las fechas adelantan la etapa salvo 
 
 - Unitarias: `npm test` (`tests/*.test.js`).
 - Visuales: `npm run visual:base` (antes) → `npm run visual:nuevo` (después) → `npm run visual:comparar`. 114 pantallas con datos ficticios; ver `tests/visual/README.md`. Al agregar una pantalla, sumarla en `tests/visual/pantallas.cjs`.
+- Lección aprendida (14/12/2026): las pruebas visuales usan pocos datos ficticios y no detectan lentitud. Toda función nueva de la base que recorra tablas grandes se prueba con los datos reales y una sesión de RRHH con `statement_timeout = '8s'` (el límite de la API): `dotacion_resumen()` pasaba en las capturas y en línea daba "No se pudo leer la dotación" por comparar persona contra persona (se reescribió con cruces directos: de más de 8 s a 0,14 s).
 - Lección aprendida: al "limpiar" CSS no basta con las capturas (hay elementos transitorios: avisos, estados vacíos, diálogos). Solo quitar reglas que nombran clases inexistentes en el código.
 
 ## Historial de decisiones
