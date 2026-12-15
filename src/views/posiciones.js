@@ -123,6 +123,8 @@ export function render(el) {
   ${mHead({ titulo: desdeMapa ? `Posiciones · ${[...posFilters.area].join(', ')}` : 'Posiciones', sub: `${k.total} sillas · ${pct(k.cubiertas, k.total)}% cubiertas`, acciones: html`
     ${desdeMapa ? html`<button class="btn btn--ghost" data-act="volver-mapa">← Volver al mapa</button>` : ''}
     ${staff ? html`<button class="btn btn--ghost" data-act="new">+ Nueva silla</button>` : ''}
+    ${state.soloLectura ? html`<span data-ot><button class="btn btn--ghost" data-act="ot-abrir">Pedir nueva silla</button></span>` : ''}
+    ${staff && (state.solicitudesOT || []).length ? html`<span data-ot><button class="btn btn--ghost" data-act="ot-pedidos">Pedidos de OT${pendOT() ? ` (${pendOT()})` : ''}</button></span>` : ''}
     <a class="btn btn--primary" href="#/reunion${linkReunion()}">Modo reunión</a>` })}
   ${desdeMapa ? '' : resumenDiaRRHH()}
   ${paraHoy()}
@@ -332,6 +334,7 @@ function linkReunion() {
   return q.length ? '?' + q.join('&') : '';
 }
 
+const pendOT = () => (state.solicitudesOT || []).filter((x) => x.estado === 'pendiente').length;
 function persist() { saveLocal(KEY, { ...serializeFilters(posFilters), soloPendientes }); }
 
 export const mesLabel = (m) => (m === 'sin-fecha' ? 'Sin fecha' : fmtMonth(m));
@@ -370,6 +373,8 @@ function onClick(e) {
   if (f) { toggleFilter(posFilters, f.dataset.filter, f.dataset.value); persist(); render(el); return; }
   const act = e.target.closest('[data-act]')?.dataset.act;
   if (act === 'new') { openEditor(null); return; }
+  if (act === 'ot-abrir') { import('../components/solicitudesOT.js').then((m) => m.pedirAbrirSilla()); return; }
+  if (act === 'ot-pedidos') { import('../components/solicitudesOT.js').then((m) => m.abrirSolicitudes()); return; }
   if (act === 'volver-mapa') {
     const v = loadLocal('reclutapp.desdeMapa', null);
     posFilters.area = new Set(v?.prev || []); persist(); saveLocal('reclutapp.desdeMapa', null);
@@ -431,6 +436,10 @@ export function openEditor(id) {
       ${p.id ? html`<div class="seat-actions">
         <button type="button" class="btn btn--primary" data-act="assign">${p.candidato_nombre ? 'Cambiar candidato' : 'Sentar candidato'}</button>
         ${p.candidato_nombre ? html`<button type="button" class="btn btn--ghost" data-act="free">Liberar silla</button>` : html`<button type="button" class="btn btn--ghost" data-act="mov-interno">Cubrir con movimiento interno</button>`}
+      </div>` : ''}
+      ${p.id && state.soloLectura ? html`<div class="seat-actions" data-ot>
+        ${p.candidato_nombre ? '' : html`<button type="button" class="btn btn--primary" data-act="ot-mov">Proponer movimiento interno</button>`}
+        <button type="button" class="btn btn--ghost" data-act="ot-cerrar">Pedir cierre de la silla</button>
       </div>` : ''}
     </div>
     ${p.id ? ternaBox(p) : ''}
@@ -513,6 +522,12 @@ export function openEditor(id) {
   root.addEventListener('click', async (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'assign') { closeDrawer(); openAssignFromPosition(p); }
+    if (act === 'ot-mov') {
+      closeDrawer();
+      (await import('../components/movimientoInterno.js')).cubrirConMovimiento(p, { solicitud: true });
+      return;
+    }
+    if (act === 'ot-cerrar') { closeDrawer(); (await import('../components/solicitudesOT.js')).pedirCerrarSilla(p); return; }
     if (act === 'mov-interno') {
       closeDrawer();
       const { cubrirConMovimiento } = await import('../components/movimientoInterno.js');

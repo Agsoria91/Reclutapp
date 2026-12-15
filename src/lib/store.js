@@ -34,6 +34,9 @@ export const state = {
   isLiquidador: false,  // RRHH con permiso para la liquidación estimada
   isSeguimiento: false, // lector que abre el caso de cada persona (solo lectura, sin datos sensibles)
   isDotacion: false,    // lector que ve la Nómina y la Evolución con nombres (sin DNI, contacto ni sueldo)
+  isOT: false,          // OT: ve todo lo de RRHH en solo lectura y pide abrir/cerrar sillas y movimientos
+  soloLectura: false,   // pantallas de RRHH sin edición (OT); la base igual rechaza cualquier cambio
+  solicitudesOT: [],    // RRHH y OT: pedidos de abrir/cerrar sillas y movimientos internos
   loadedAt: null,
 };
 
@@ -51,8 +54,10 @@ export async function refreshAuth() {
   let isLiquidador = false;
   let isSeguimiento = false;
   let isDotacion = false;
+  let isOT = false;
   if (session) {
-    const [st, rd, en, fa, li, sg, dt] = await Promise.all([sb.rpc('is_staff'), sb.rpc('puede_leer'), sb.rpc('es_entrevistador'), sb.rpc('es_facilitador'), sb.rpc('is_liquidador'), sb.rpc('es_seguimiento'), sb.rpc('es_dotacion')]);
+    const [st, rd, en, fa, li, sg, dt, ot] = await Promise.all([sb.rpc('is_staff'), sb.rpc('puede_leer'), sb.rpc('es_entrevistador'), sb.rpc('es_facilitador'), sb.rpc('is_liquidador'), sb.rpc('es_seguimiento'), sb.rpc('es_dotacion'), sb.rpc('es_ot')]);
+    isOT = !ot.error && ot.data === true;
     isStaff = !st.error && st.data === true;
     canRead = isStaff || (!rd.error && rd.data === true);
     isEntrevistador = !isStaff && !en.error && en.data === true;
@@ -62,13 +67,16 @@ export async function refreshAuth() {
     isDotacion = !isStaff && canRead && !dt.error && dt.data === true;
   }
   state.session = session;
-  state.isStaff = isStaff;
+  // OT recorre las mismas pantallas que RRHH (lee lo mismo), pero en solo lectura
+  state.isStaff = isStaff || isOT;
+  state.isOT = isOT;
+  state.soloLectura = isOT;
   state.canRead = canRead;
   state.isEntrevistador = isEntrevistador;
   state.isFacilitador = isFacilitador;
   state.isLiquidador = isLiquidador;
-  state.isSeguimiento = isSeguimiento;
-  state.isDotacion = isDotacion;
+  state.isSeguimiento = isSeguimiento || isOT;
+  state.isDotacion = isDotacion || isOT;
   state.authChecked = true;
 }
 
@@ -101,10 +109,11 @@ export async function loadAll({ silent = false } = {}) {
   if (!silent) set({ loading: true, error: null });
   try {
     const staff = state.isStaff;
-    const [stages, positions, candidates, terna, nomina, historial, avisos, plantillas, sap, evaluaciones, misEntrevistas, entrevistadores, tablaSalarial, puestosConvenio, resumenPost, movPendientes, sapPendientes] = await Promise.all([
+    const [stages, positions, candidates, terna, nomina, historial, avisos, plantillas, sap, evaluaciones, misEntrevistas, entrevistadores, tablaSalarial, puestosConvenio, resumenPost, movPendientes, sapPendientes, solicitudesOT] = await Promise.all([
       fetchAll('stages', '*', 'orden'),
       fetchAll(staff ? 'positions' : 'positions_public'),
-      fetchAll(staff ? 'candidates' : 'candidates_public'),
+      // OT: todo menos las observaciones médicas (vista candidates_ot)
+      fetchAll(state.isOT ? 'candidates_ot' : staff ? 'candidates' : 'candidates_public'),
       staff ? fetchAll('position_candidates', '*', 'added_at') : Promise.resolve([]),
       // lector con permiso Dotación: la nómina sin datos personales (vista nomina_dotacion)
       staff ? fetchAll('nomina', '*', 'nombre') : state.isDotacion ? fetchAll('nomina_dotacion', '*', 'nombre').catch(() => []) : Promise.resolve([]),
@@ -125,6 +134,8 @@ export async function loadAll({ silent = false } = {}) {
       staff ? sb.from('nov_movimientos').select('id', { count: 'exact', head: true }).eq('avisar', true).is('visto_at', null).then((r) => r.count || 0, () => 0) : Promise.resolve(0),
       // cambios de la nómina SAP que esperan el OK de RRHH
       staff ? sb.from('nomina_sap_cambios').select('id', { count: 'exact', head: true }).eq('estado', 'pendiente').then((r) => r.count || 0, () => 0) : Promise.resolve(0),
+      // pedidos de OT (pendientes y últimos resueltos)
+      staff ? sb.from('solicitudes_ot').select('*').order('created_at', { ascending: false }).limit(200).then((r) => r.data || [], () => []) : Promise.resolve([]),
     ]);
     const stageMap = Object.fromEntries(stages.map((s) => [s.code, s]));
     // Legajos = la nómina filtrada a quienes ingresaron por una silla (mismo registro)
@@ -149,7 +160,7 @@ export async function loadAll({ silent = false } = {}) {
       for (const ev of evaluaciones) { if (!porCand.has(ev.candidate_id)) porCand.set(ev.candidate_id, []); porCand.get(ev.candidate_id).push(ev); }
       candidates.forEach((c) => { c._evals = porCand.get(c.id) || []; });
     }
-    set({ stages, stageMap, positions, candidates, hires, nomina, historial, avisos, plantillas, sap, evaluaciones, misEntrevistas, entrevistadores, tablaSalarial, puestosConvenio, resumenPost, movPendientes, sapPendientes, loading: false, error: null, loadedAt: new Date() });
+    set({ stages, stageMap, positions, candidates, hires, nomina, historial, avisos, plantillas, sap, evaluaciones, misEntrevistas, entrevistadores, tablaSalarial, puestosConvenio, resumenPost, movPendientes, sapPendientes, solicitudesOT, loading: false, error: null, loadedAt: new Date() });
   } catch (e) {
     console.error(e);
     set({ loading: false, error: e.message || String(e) });

@@ -41,6 +41,7 @@ export function items() {
   return [
     ['espacio', (state.resumenPost?.bytes || 0) >= ESPACIO_TOTAL * ESPACIO_AVISO ? Math.round((state.resumenPost.bytes / ESPACIO_TOTAL) * 100) : 0, (n) => `Archivos: ${n} % del espacio usado`, 'alerta'],
     ['postulaciones', state.resumenPost?.nuevas || 0, (n) => `${n} ${n === 1 ? 'postulación web nueva' : 'postulaciones web nuevas'}`, 'aviso'],
+    ['ot', state.soloLectura ? 0 : (state.solicitudesOT || []).filter((x) => x.estado === 'pendiente').length, (n) => `${n} ${n === 1 ? 'pedido de OT' : 'pedidos de OT'} para aprobar`, 'alerta'],
     ['sap', state.sapPendientes || 0, (n) => `${n} ${n === 1 ? 'cambio de la nómina SAP' : 'cambios de la nómina SAP'} para aprobar`, 'alerta'],
     ['movimientos', state.movPendientes || 0, (n) => `${n} ${n === 1 ? 'movimiento de personal informado' : 'movimientos de personal informados'} por facilitadores`, 'aviso'],
     ['sintitular', sinTitular().length, (n) => `${n} ${n === 1 ? 'silla quedó' : 'sillas quedaron'} sin titular por baja`, 'alerta'],
@@ -54,8 +55,10 @@ export function items() {
     ['plazos', state.nomina.filter((n) => n.estado === 'activo' && n.fin_pf && n.fin_pf <= semana30).length,
       (n) => `${n} ${n === 1 ? 'plazo fijo vence' : 'plazos fijos vencen'} en 30 días`, state.nomina.some((n) => n.estado === 'activo' && n.fin_pf && n.fin_pf < hoy) ? 'alerta' : 'aviso'],
     ['vencen', state.positions.filter((p) => !isCovered(p) && monthKey(p.fecha_objetivo) === mes).length, (n) => `${n} ${n === 1 ? 'silla vence' : 'sillas vencen'} este mes`, 'neutro'],
-  ].filter(([, n]) => n > 0);
+  ].filter(([k, n]) => n > 0 && !(state.soloLectura && SOLO_RRHH.has(k)));
 }
+// tareas que solo hace RRHH: OT (solo lectura) no las ve en la campanita
+const SOLO_RRHH = new Set(['avisar', 'espacio', 'movimientos']);
 
 export function paraHoy() {
   if (!state.isStaff) return '';
@@ -76,6 +79,7 @@ export async function irA(k) {
     return;
   }
   if (k === 'postulaciones' || k === 'espacio') { location.hash = '#/postulaciones'; return; }
+  if (k === 'ot') { (await import('./solicitudesOT.js')).abrirSolicitudes(); return; }
   if (k === 'sap') {
     (await import('../views/nomina.js')).elegirTab('sap');
     if (location.hash.startsWith('#/nomina')) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#/nomina';

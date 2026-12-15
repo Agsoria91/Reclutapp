@@ -40,7 +40,7 @@ async function cargar(el) {
   el = vista || el;
   if (p.error || b.error) { el.innerHTML = String(mascot('error', { text: (p.error || b.error).message })); return; }
   datos = { post: p.data || [], busq: b.data || [] };
-  if (!limpio) { limpio = true; limpiar(); }
+  if (!limpio && !state.soloLectura) { limpio = true; limpiar(); }
   dibujar(el);
 }
 

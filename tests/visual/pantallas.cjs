@@ -128,6 +128,26 @@ const POST = [
     inp.dispatchEvent(new Event('input', { bubbles: true }));
     const rb = r.querySelector('input[value="nueva_silla"]'); rb.checked = true; rb.dispatchEvent(new Event('change', { bubbles: true }));
   }, '117-silla-movimiento-interno');
+  // OT: pedidos de abrir/cerrar sillas y movimientos (vista de RRHH para aprobar)
+  await abrir(async () => {
+    const st = (await import('/src/lib/store.js')).state;
+    const v = st.positions.filter((x) => !x.candidato_nombre);
+    const n = st.nomina.find((x) => x.estado === 'activo');
+    const hace = (d) => new Date(Date.now() - d * 864e5).toISOString();
+    st.solicitudesOT = [
+      { id: 's1', tipo: 'movimiento', estado: 'pendiente', position_id: v[0].id, nomina_id: n.id, motivo: 'Cubre la vacante con experiencia en la operación', creado_email: 'ot@ejemplo.com', created_at: hace(1),
+        datos: { persona: n.nombre, silla: [v[0].puesto, v[0].sector, v[0].yacimiento].join(' · '), deja: [n.puesto, n.yacimiento].join(' · '), decision: 'nueva_silla', fecha: '2026-12-20', nueva: { puesto: n.puesto, yacimiento: n.yacimiento } } },
+      { id: 's2', tipo: 'abrir', estado: 'pendiente', motivo: 'Nuevo pozo en producción', creado_email: 'ot@ejemplo.com', created_at: hace(2), datos: { puesto: 'Operador de producción', yacimiento: 'LT2E', sector: 'Producción', diagrama: '14x14', encuadre: 'PP' } },
+      { id: 's3', tipo: 'cerrar', estado: 'aprobada', position_id: v[1].id, motivo: 'Se reorganizó la cuadrilla', creado_email: 'ot@ejemplo.com', created_at: hace(6), resuelto_at: hace(5), resuelto_por: 'RRHH Demo', datos: { puesto: v[1].puesto, yacimiento: v[1].yacimiento, sector: v[1].sector } },
+    ];
+    (await import('/src/components/solicitudesOT.js')).abrirSolicitudes();
+  }, '118-pedidos-ot');
+  // OT: solo lectura en la silla y en la ficha del candidato
+  await p.evaluate(async () => { const st = await import('/src/lib/store.js'); st.state.isOT = true; st.state.soloLectura = true; st.set({}); });
+  await go(p, 'posiciones', 900); await snap(p, '118b-ot-posiciones');
+  await abrir(async () => { const st = (await import('/src/lib/store.js')).state; (await import('/src/views/posiciones.js')).openEditor(st.positions.find((x) => !x.candidato_nombre).id); }, '118c-ot-silla');
+  await abrir(async () => { (await import('/src/views/candidatos.js')).openCandidate('c1'); }, '118d-ot-ficha');
+  await p.evaluate(async () => { const st = await import('/src/lib/store.js'); st.state.isOT = false; st.state.soloLectura = false; (await import('/src/components/soloLectura.js')).activarSoloLectura(false); st.state.solicitudesOT = []; st.set({}); });
   await go(p, 'candidatos'); await abrir(async () => { (await import('/src/components/avisos.js')).openAvisoDrawer('c1'); }, '31-aviso');
   await abrir(async () => { (await import('/src/components/avisos.js')).openPlantillas(); }, '32-plantillas');
   await abrir(async () => { (await import('/src/views/candidatos.js')).openCandidate(null); }, '33-nuevo-candidato');
