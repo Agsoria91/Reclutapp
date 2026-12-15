@@ -12,16 +12,20 @@ import { toast, confirmDialog, openDrawer, closeDrawer, loadLocal, saveLocal, fi
 import { icono } from '../components/iconos.js';
 import { norm, fmtDate } from '../lib/format.js';
 import { PROGRAMAS, reglaDe, aplicarRegla, estadoVisible, ESTADO_TXT, personasCapacitadas, resumenCursantes, nombreCurso } from '../lib/capacitaciones.js';
+import { ESPECIALIDADES, nombreEsp, TIPOS, ESTADOS_SEG, SEG_TXT, RESULTADO_TXT, YAC_PLAN, estadoCurso, estadoMatriz } from '../lib/capacitacionesPlan.js';
+import { cargarCapacitaciones, capDatos, calcularPlan as calcPlan } from '../lib/capacitacionesDatos.js';
+const calcularPlan = () => calcPlan({ cursos, cursantes, matriz, participantes, seguimiento });
 
 const K = 'reclutapp.capacitaciones.';
 const DIMS = ['programa', 'yacimiento', 'estado'];
-let cursos = null; let cursantes = null; let cargando = false; let error = null;
+let cursos = null; let cursantes = null; let matriz = []; let participantes = []; let seguimiento = []; let error = null;
 const filtros = Object.fromEntries(DIMS.map((d) => [d, new Set(loadLocal(K + 'f.' + d, []))]));
-let tab = loadLocal(K + 'tab', 'cursos');
+let tab = loadLocal(K + 'tab', 'plan');
 let buscar = ''; let filtrosAbiertos = false;
 const abiertos = new Set();
 let vista = null;
 const redibujar = () => { if (vista?.isConnected) render(vista); };
+const nFiltrosAct = () => DIMS.reduce((a, d) => a + filtros[d].size, 0);
 const guardarFiltros = () => DIMS.forEach((d) => saveLocal(K + 'f.' + d, [...filtros[d]]));
 const dig = (v) => String(v || '').replace(/\D/g, '');
 const TONO = { aprobado: 'dt-ok', desaprobado: 'dt-falta', 'en curso': 'dt-sobra' };
@@ -29,19 +33,14 @@ const pct = (v) => (v == null ? '—' : `${String(v).replace('.', ',')} %`);
 const nro = (v) => (v == null ? '—' : String(v).replace('.', ','));
 const fechas = (c) => [c.fecha_inicio && fmtDate(c.fecha_inicio), c.fecha_fin && fmtDate(c.fecha_fin)].filter(Boolean).join(' a ');
 
+function tomar(d) {
+  if (!d) return;
+  ({ cursos, cursantes, matriz, participantes, seguimiento } = d); error = d.error;
+}
 function cargar(forzar = false) {
-  if ((cursos && !forzar) || cargando) return;
-  cargando = true;
-  const staff = state.isStaff;
-  Promise.all([
-    sb.from('capacitaciones').select('*').order('fecha_inicio', { ascending: false }),
-    sb.from(staff ? 'capacitacion_cursantes' : 'capacitacion_cursantes_dotacion')
-      .select(`id, capacitacion_id, nombre, asistencia, nota, estado, ${staff ? 'dni' : 'clave'}`).order('id').limit(10000),
-  ]).then(([a, b]) => {
-    error = a.error || b.error || null;
-    cursos = a.data || [];
-    cursantes = (b.data || []).map((c) => (staff ? c : { ...c, dni: c.clave }));
-  }).finally(() => { cargando = false; redibujar(); });
+  if (cursos && !forzar) return;
+  if (!forzar && capDatos()) { tomar(capDatos()); return; }
+  cargarCapacitaciones(forzar).then((d) => { tomar(d); redibujar(); });
 }
 
 // La persona en la Nómina: RRHH por DNI, el lector por la clave.
@@ -57,12 +56,45 @@ function indiceNomina() {
 // ---------------------------------------------------------------- importar
 async function importar(archivos) {
   const [{ leerXlsx }, { leerCapacitacion }] = await Promise.all([import('../lib/xlsxRead.js'), import('../lib/capacitaciones.js')]);
-  const leidos = []; const errores = [];
+  const leidos = []; const errores = []; const segs = [];
   for (const f of archivos) {
-    try { leidos.push(leerCapacitacion(leerXlsx(await f.arrayBuffer()), f.name)); } catch (e) { errores.push(e.message); }
+    try {
+      const hojas = leerXlsx(await f.arrayBuffer());
+      if (hojas.some((h) => /^(participantes|seguimiento_cursos)$/i.test(h.nombre))) {
+        const { leerSeguimiento } = await import('../lib/capacitacionesSeguimiento.js');
+        segs.push({ archivo: f.name, ...leerSeguimiento(hojas, matriz) });
+      } else leidos.push(leerCapacitacion(hojas, f.name));
+    } catch (e) { errores.push(e.message); }
   }
+  if (segs.length) { revisarSeguimiento(segs); if (!leidos.length) return; }
   if (!leidos.length) { toast(errores[0] || 'No se pudo leer ningún archivo.', 'error'); return; }
   revisarCarga(leidos, errores);
+}
+
+// Planilla "Seguimiento de participantes": personas del programa y estado por curso de la matriz.
+// Actualiza lo que trae y no borra lo que no trae.
+function revisarSeguimiento(segs) {
+  const nom = indiceNomina();
+  const part = new Map(); const seg = new Map(); const sinM = new Set();
+  for (const s of segs) { s.participantes.forEach((p) => part.set(p.dni, p)); s.seguimiento.forEach((g) => seg.set(`${g.dni}|${g.matriz_id}`, g)); s.sinMatriz.forEach((x) => sinM.add(x)); }
+  const ps = [...part.values()]; const gs = [...seg.values()];
+  const enNom = ps.filter((p) => nom.has(p.dni)).length;
+  const porEsp = ESPECIALIDADES.map((e) => [e.nombre, ps.filter((p) => p.especialidad === e.clave).length]).filter(([, n]) => n);
+  const root = openDrawer(html`<div class="cap-carga">
+      <p><b>${ps.length}</b> participantes · ${enNom} en la Nómina${ps.length - enNom ? ` · ${ps.length - enNom} no figuran` : ''}</p>
+      <p class="small muted">${porEsp.map(([n, k]) => `${n}: ${k}`).join(' · ')}</p>
+      <p><b>${gs.length}</b> registros de cursos de la matriz</p>
+      ${sinM.size ? html`<p class="note small">No están en la matriz y no se cargan: ${[...sinM].join(' · ')}</p>` : ''}
+      <div class="form-actions"><span class="spacer"></span>
+        <button type="button" class="btn btn--ghost" data-close>Cancelar</button>
+        <button type="button" class="btn btn--primary" data-act="guardar-seg">Guardar</button></div></div>`,
+  { title: 'Seguimiento de participantes', sub: segs.map((s) => s.archivo).join(' · ') });
+  root.querySelector('[data-act="guardar-seg"]').addEventListener('click', async () => {
+    const r1 = ps.length ? await sb.from('capacitacion_participantes').upsert(ps.map((p) => ({ ...p, updated_at: new Date().toISOString() })), { onConflict: 'dni' }) : {};
+    const r2 = gs.length ? await sb.from('capacitacion_seguimiento').upsert(gs.map((g) => ({ ...g, updated_at: new Date().toISOString() })), { onConflict: 'dni,matriz_id' }) : {};
+    if (r1.error || r2.error) { toast(r1.error || r2.error, 'error'); return; }
+    toast('Seguimiento cargado.', 'ok'); closeDrawer(); tab = 'personas'; cargar(true);
+  });
 }
 
 function revisarCarga(leidos, errores) {
@@ -125,34 +157,74 @@ function revisarCarga(leidos, errores) {
 
 // ---------------------------------------------------------------- edición (RRHH)
 function editarCurso(c = null) {
+  let tipo = c?.tipo || 'competencias';
+  const opcMatriz = (esp) => matriz.filter((m) => m.especialidad === esp).sort((x, y) => x.nivel - y.nivel || x.orden - y.orden)
+    .map((m) => [m.id, `Nivel ${m.nivel} · ${m.capacitacion}`]);
+  const esp0 = c?.especialidad && ESPECIALIDADES.some((e) => e.clave === c.especialidad) ? c.especialidad : ESPECIALIDADES[0].clave;
   const root = openDrawer(html`<form id="cap-curso" class="form-grid">
-      ${field('Programa', 'programa', c?.programa, { required: true, span: 2, list: 'cap-programas2' })}
-      ${field('Área', 'area', c?.area)}
+      <div class="field field--wide"><span>Tipo</span><div class="cap-seg" role="group" aria-label="Tipo de curso">
+        ${TIPOS.map(([k, l]) => html`<button type="button" class="${tipo === k ? 'is-on' : ''}" data-tipo="${k}" aria-pressed="${tipo === k}">${l}</button>`)}</div></div>
+      <div class="field--wide form-grid cap-solo-comp">
+        ${field('Especialidad', 'especialidad', esp0, { options: ESPECIALIDADES.map((e) => [e.clave, e.nombre]) })}
+        ${field('Programa (de la matriz)', 'matriz_id', c?.matriz_id ?? '', { options: opcMatriz(esp0), span: 2 })}
+      </div>
+      <div class="field--wide form-grid cap-solo-otros">
+        ${field('Programa', 'programa', c?.programa, { list: 'cap-programas2' })}
+        ${field('Área', 'area', c?.area)}
+      </div>
       ${field('Nivel', 'nivel', c?.nivel ?? 1, { type: 'number', required: true })}
       ${field('Edición', 'edicion', c?.edicion ?? 1, { type: 'number', required: true })}
+      ${field('Cantidad de horas', 'horas', c?.horas ?? '', { type: 'number', step: 'any' })}
+      ${field('Lugar', 'lugar', c?.lugar)}
       ${field('Inicio', 'fecha_inicio', c?.fecha_inicio, { type: 'date' })}
       ${field('Fin', 'fecha_fin', c?.fecha_fin, { type: 'date' })}
       ${field('Aprueba con nota desde', 'nota_min', c?.nota_min ?? '', { type: 'number' })}
       ${field('y asistencia desde (%)', 'asistencia_min', c?.asistencia_min ?? '', { type: 'number' })}
-      <datalist id="cap-programas2">${[...new Set([...PROGRAMAS.map((p) => p.programa), ...(cursos || []).map((x) => x.programa)])].map((p) => html`<option value="${p}"></option>`)}</datalist>
+      <datalist id="cap-programas2">${[...new Set([...PROGRAMAS.map((p) => p.programa), ...(cursos || []).filter((x) => x.tipo === 'otros').map((x) => x.programa)])].map((p) => html`<option value="${p}"></option>`)}</datalist>
       <div class="form-actions field--wide">
         ${c ? html`<button type="button" class="btn btn--danger-ghost" data-act="borrar-curso">Quitar curso</button>` : ''}<span class="spacer"></span>
         <button type="button" class="btn btn--ghost" data-close>Cancelar</button>
         <button type="submit" class="btn btn--primary">Guardar</button></div>
     </form>`, { title: c ? nombreCurso(c) : 'Nuevo curso', sub: c ? 'Datos del curso' : 'Después se suman los cursantes desde la lista del curso' });
   const form = root.querySelector('#cap-curso');
+  const mostrar = () => {
+    form.querySelectorAll('[data-tipo]').forEach((b) => { b.classList.toggle('is-on', b.dataset.tipo === tipo); b.setAttribute('aria-pressed', b.dataset.tipo === tipo); });
+    form.querySelector('.cap-solo-comp').hidden = tipo !== 'competencias';
+    form.querySelector('.cap-solo-otros').hidden = tipo === 'competencias';
+    form.programa.required = tipo !== 'competencias';
+  };
+  const nivelDeMatriz = () => { const m = matriz.find((x) => String(x.id) === form.matriz_id.value); if (m && !c) form.nivel.value = m.nivel; };
+  mostrar();
+  form.addEventListener('click', (e) => { const b = e.target.closest('[data-tipo]'); if (b) { tipo = b.dataset.tipo; mostrar(); } });
+  form.especialidad.addEventListener('change', () => {
+    form.matriz_id.innerHTML = opcMatriz(form.especialidad.value).map(([v, l]) => `<option value="${v}">${l.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</option>`).join('');
+    nivelDeMatriz();
+  });
+  form.matriz_id.addEventListener('change', nivelDeMatriz);
+  if (!c) nivelDeMatriz();
   form.programa.addEventListener('change', () => { const p = PROGRAMAS.find((x) => x.programa === form.programa.value); if (p && !form.area.value) form.area.value = p.area; });
   root.querySelector('[data-act="borrar-curso"]')?.addEventListener('click', () => { closeDrawer(); borrar(c.id); });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const v = (k) => String(form[k].value ?? '').trim();
     const n = (k) => (v(k) === '' ? null : Number(v(k).replace(',', '.')));
-    const dato = { programa: v('programa'), area: v('area') || null, nivel: n('nivel') || 1, edicion: n('edicion') || 1,
+    let base;
+    if (tipo === 'competencias') {
+      const m = matriz.find((x) => String(x.id) === v('matriz_id'));
+      if (!m) { toast('Elegí el programa de la matriz.', 'error'); return; }
+      const ed = (cursos || []).find((x) => x.matriz_id === m.id && x.programa);
+      base = { tipo, especialidad: m.especialidad, matriz_id: m.id, programa: c?.matriz_id === m.id ? c.programa : ed?.programa || m.capacitacion,
+        area: ed?.area || (['Eléctrico', 'Mecánico', 'Instrumentos'].includes(m.especialidad) ? 'Mantenimiento' : m.especialidad === 'Plantas' ? 'Operaciones' : 'Producción') };
+    } else {
+      if (!v('programa')) { toast('Completá el programa.', 'error'); return; }
+      base = { tipo, especialidad: null, matriz_id: null, programa: v('programa'), area: v('area') || null };
+    }
+    const dato = { ...base, nivel: n('nivel') || 1, edicion: n('edicion') || 1, horas: n('horas'), lugar: v('lugar') || null,
       fecha_inicio: v('fecha_inicio') || null, fecha_fin: v('fecha_fin') || null, nota_min: n('nota_min'), asistencia_min: n('asistencia_min') };
     const { data, error: e1 } = c ? await sb.from('capacitaciones').update(dato).eq('id', c.id).select('id').single()
       : await sb.from('capacitaciones').insert(dato).select('id').single();
     if (e1) { toast(/duplicate|unique/i.test(e1.message) ? 'Ya existe ese programa con el mismo nivel y edición.' : e1, 'error'); return; }
-    toast('Curso guardado.', 'ok'); closeDrawer(); abiertos.add(data.id); tab = 'cursos'; cargar(true);
+    toast('Curso guardado.', 'ok'); closeDrawer(); abiertos.add(data.id); if (tab === 'cursantes' || tab === 'personas') tab = 'cursos'; cargar(true);
   });
 }
 
@@ -198,6 +270,119 @@ function editarCursante(x, curso) {
   });
 }
 
+// ---------------------------------------------------------------- plan LT2E
+const hoyISO = () => new Date().toISOString().slice(0, 10);
+const PUNTO = { dictado: 'ok', 'en curso': 'cur', programado: 'prog' };
+const TONO_RES = { apto: 'dt-ok', falta: 'dt-sobra', vencida: 'dt-falta', pendiente: '' };
+const TONO_SEG = { cumplida: 'ok', 'en curso': 'cur', inscripto: 'prog', vencida: 'venc' };
+
+function abrirPersonaPlan(p) {
+  const staff = state.isStaff && !state.soloLectura;
+  const n = indiceNomina().get(p.dni);
+  const root = openDrawer(html`<form id="cap-per" class="cap-per">
+      ${staff ? html`<div class="form-grid">
+        ${field('Especialidad', 'especialidad', p.especialidad, { options: ESPECIALIDADES.map((e) => [e.clave, e.nombre]) })}
+        ${field('Nivel objetivo', 'nivel_objetivo', p.nivel_objetivo, { options: [[1, 'Nivel 1'], [2, 'Nivel 2'], [3, 'Nivel 3']] })}
+        ${field('Estado en el programa', 'estado', p.estado || 'activo', { options: [['activo', 'Activo'], ['pausa', 'Pausa'], ['baja', 'Baja'], ['finalizado', 'Finalizado']] })}
+      </div>` : html`<p>${nombreEsp(p.especialidad)} · Nivel objetivo ${p.nivel_objetivo}</p>`}
+      <p class="cap-per-res"><span class="dt-tag ${TONO_RES[p.resultado]}">${RESULTADO_TXT[p.resultado]}</span> ${p.cumplidos} de ${p.requeridos} cursos cumplidos</p>
+      <table class="tbl tbl--compact" data-no-ordenar><thead><tr><th>Curso de la matriz</th><th>Estado</th>${staff ? html`<th>Fecha</th><th>Vence</th>` : html`<th>Fecha</th>`}</tr></thead>
+      <tbody>${p.items.map((i, k) => html`<tr><td><small class="muted">N${i.m.nivel}</small> ${i.m.capacitacion}</td>
+        <td>${staff ? html`<select name="e_${k}" aria-label="Estado">${ESTADOS_SEG.map((e) => html`<option value="${e}" ${raw(e === i.estado ? 'selected' : '')}>${SEG_TXT[e]}</option>`)}</select>`
+          : html`<span class="cap-seg-e cap-seg-e--${TONO_SEG[i.estado] || ''}">${SEG_TXT[i.estado]}</span>`}</td>
+        ${staff ? html`<td><input type="date" name="f_${k}" value="${i.seg?.fecha || ''}" aria-label="Fecha"></td><td><input type="date" name="v_${k}" value="${i.seg?.vencimiento || ''}" aria-label="Vencimiento"></td>`
+          : html`<td>${i.seg?.fecha ? fmtDate(i.seg.fecha) : ''}</td>`}</tr>`)}</tbody></table>
+      ${staff ? html`<div class="form-actions">
+        ${!p.auto ? html`<button type="button" class="btn btn--danger-ghost" data-act="quitar-part">Quitar del programa</button>` : ''}<span class="spacer"></span>
+        ${n ? html`<button type="button" class="btn btn--ghost" data-act="ver-nom">Ver en la Nómina</button>` : ''}
+        <button type="button" class="btn btn--ghost" data-close>Cancelar</button>
+        <button type="submit" class="btn btn--primary">Guardar</button></div>` : n ? html`<div class="form-actions"><span class="spacer"></span><button type="button" class="btn btn--ghost" data-act="ver-nom">Ver en la Nómina</button></div>` : ''}
+    </form>`, { title: n?.nombre || p.nombre || 'Participante', sub: [n?.yacimiento, n?.sector, n?.puesto || n?.funcion].filter(Boolean).join(' · ') || 'No figura en la Nómina', wide: true });
+  root.querySelector('[data-act="ver-nom"]')?.addEventListener('click', async () => { closeDrawer(); (await import('./nomina.js')).abrirPersona(n.id); });
+  root.querySelector('[data-act="quitar-part"]')?.addEventListener('click', async () => {
+    if (!(await confirmDialog(`¿Quitar a ${p.nombre || 'esta persona'} del programa? Se borra su seguimiento cargado a mano.`, { ok: 'Quitar', danger: true }))) return;
+    await sb.from('capacitacion_seguimiento').delete().eq('dni', p.dni);
+    const { error: e1 } = await sb.from('capacitacion_participantes').delete().eq('dni', p.dni);
+    if (e1) { toast(e1, 'error'); return; }
+    toast('Quitado del programa.', 'ok'); closeDrawer(); cargar(true);
+  });
+  root.querySelector('#cap-per').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target; const ahora = new Date().toISOString();
+    const r1 = await sb.from('capacitacion_participantes').upsert({ dni: p.dni, nombre: n?.nombre || p.nombre || null, especialidad: f.especialidad.value,
+      nivel_objetivo: Number(f.nivel_objetivo.value), estado: f.estado.value, updated_at: ahora }, { onConflict: 'dni' });
+    if (r1.error) { toast(r1.error, 'error'); return; }
+    // se guarda el seguimiento que cambió o que ya estaba cargado (lo que sale de los cursos dictados no se copia)
+    const filas = p.items.map((i, k) => ({ i, estado: f[`e_${k}`].value, fecha: f[`f_${k}`].value || null, vencimiento: f[`v_${k}`].value || null }))
+      .filter((x) => x.i.seg || x.estado !== x.i.estado || x.fecha || x.vencimiento)
+      .map((x) => ({ dni: p.dni, matriz_id: x.i.m.id, estado: x.estado, fecha: x.fecha, vencimiento: x.vencimiento, proveedor: x.i.seg?.proveedor || null, updated_at: ahora }));
+    if (filas.length) { const r2 = await sb.from('capacitacion_seguimiento').upsert(filas, { onConflict: 'dni,matriz_id' }); if (r2.error) { toast(r2.error, 'error'); return; } }
+    toast('Guardado.', 'ok'); closeDrawer(); cargar(true);
+  });
+}
+
+function agregarParticipante() {
+  const ya = new Set(participantes.map((p) => p.dni));
+  const opciones = new Map((state.nomina || []).filter((n) => n.estado === 'activo' && dig(n.dni) && !ya.has(dig(n.dni)))
+    .map((n) => [`${n.nombre} · ${[n.puesto || n.funcion, n.yacimiento].filter(Boolean).join(' · ')}`, n]));
+  const root = openDrawer(html`<form id="cap-np" class="form-grid">
+      ${field('Persona de la Nómina', 'persona', '', { required: true, span: 2, list: 'cap-np-l' })}
+      <datalist id="cap-np-l">${[...opciones.keys()].sort().map((k) => html`<option value="${k}"></option>`)}</datalist>
+      ${field('Especialidad', 'especialidad', ESPECIALIDADES[0].clave, { options: ESPECIALIDADES.map((e) => [e.clave, e.nombre]) })}
+      ${field('Nivel objetivo', 'nivel_objetivo', 1, { options: [[1, 'Nivel 1'], [2, 'Nivel 2'], [3, 'Nivel 3']] })}
+      <div class="form-actions field--wide"><span class="spacer"></span><button type="button" class="btn btn--ghost" data-close>Cancelar</button><button type="submit" class="btn btn--primary">Agregar</button></div>
+    </form>`, { title: 'Agregar al programa', sub: 'Plan de capacitación LT2E' });
+  root.querySelector('#cap-np').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const f = e.target; const n = opciones.get(f.persona.value);
+    if (!n) { toast('Elegí una persona de la lista.', 'error'); return; }
+    const { error: e1 } = await sb.from('capacitacion_participantes').insert({ dni: dig(n.dni), nombre: n.nombre, especialidad: f.especialidad.value, nivel_objetivo: Number(f.nivel_objetivo.value) });
+    if (e1) { toast(e1, 'error'); return; }
+    toast('Agregado al programa.', 'ok'); closeDrawer(); tab = 'personas'; cargar(true);
+  });
+}
+
+function vistaPlan(calc, filtroEsp) {
+  const { hoy, personas, sillas } = calc;
+  const esps = ESPECIALIDADES.filter((e) => !filtroEsp.size || filtroEsp.has(e.nombre));
+  const otros = cursos.filter((c) => c.tipo !== 'competencias');
+  return html`<div class="cap-ley"><span><i class="cap-dot cap-dot--ok"></i>Dictado</span><span><i class="cap-dot cap-dot--cur"></i>En curso</span><span><i class="cap-dot cap-dot--prog"></i>Programado</span><span><i class="cap-dot"></i>Sin programar</span></div>
+    ${esps.map((e) => {
+      const ms = matriz.filter((m) => m.especialidad === e.clave);
+      const g = sillas.get(e.clave);
+      const pers = personas.filter((p) => p.especialidad === e.clave && !['baja', 'finalizado'].includes(p.estado));
+      return html`<section class="card cap-esp">
+        <div class="cap-esp-izq"><h3>${e.nombre}</h3><p class="muted small">${ms.length} cursos en la matriz · ${pers.length} ${pers.length === 1 ? 'persona' : 'personas'} · ${pers.filter((p) => p.apto).length} aptas</p>
+          ${g?.requeridas ? html`<div class="cap-req"><b>${g.cubiertas}</b> <span class="muted">de ${g.requeridas} sillas ${YAC_PLAN} con titular capacitado</span>
+            <span class="cap-bar"><i style="width:${Math.round((g.cubiertas / g.requeridas) * 100)}%"></i></span>
+            <small class="muted">${g.ocupadas} ocupadas · ${g.requeridas - g.ocupadas} sin titular</small></div>` : ''}</div>
+        <div class="cap-niveles">${[1, 2, 3].map((nv) => {
+          const items = ms.filter((m) => m.nivel === nv).map((m) => ({ m, ...estadoMatriz(m, cursos, hoy) }))
+            .sort((a, b) => (b.eds.length ? 1 : 0) - (a.eds.length ? 1 : 0) || a.m.orden - b.m.orden);
+          return html`<div class="cap-nivel"><h4>Nivel ${nv} <span>${items.length} ${items.length === 1 ? 'curso' : 'cursos'}</span></h4>
+            ${items.map(({ m, estado, eds }) => html`<div class="cap-item"><i class="cap-dot ${PUNTO[estado] ? 'cap-dot--' + PUNTO[estado] : ''}" title="${estado}"></i><div>${m.capacitacion}
+              ${eds.map((c) => { const cs = cursantes.filter((x) => x.capacitacion_id === c.id); const ap = cs.filter((x) => estadoVisible(x, c, hoy) === 'aprobado').length;
+                return html`<button type="button" class="cap-ed" data-ir-curso="${c.id}">${c.edicion > 1 ? `Ed. ${c.edicion} · ` : ''}${fechas(c) || 'sin fechas'}${cs.length ? ` · ${estadoCurso(c, hoy) === 'dictado' ? `${ap} aprobados de ${cs.length}` : `${cs.length} cursantes`}` : ''}${c.lugar ? ` · ${c.lugar}` : ''}</button>`; })}</div></div>`)}</div>`;
+        })}</div></section>`;
+    })}
+    ${!filtroEsp.size && otros.length ? html`<section class="card"><h3 class="cap-otros-t">Otros cursos</h3>
+      <ul class="cap-otros">${otros.map((c) => html`<li><button type="button" class="cap-ed" data-ir-curso="${c.id}"><b>${nombreCurso(c)}</b> · ${fechas(c) || 'sin fechas'}${c.lugar ? ` · ${c.lugar}` : ''} · ${cursantes.filter((x) => x.capacitacion_id === c.id).length} cursantes</button></li>`)}</ul></section>` : ''}`;
+}
+
+function vistaPersonas(lista, nom, staff) {
+  return html`<section class="card m-lista">
+    ${staff ? html`<div class="cap-per-acc"><button type="button" class="btn btn--ghost btn--sm" data-act="agregar-part">+ Agregar al programa</button></div>` : ''}
+    ${lista.length ? html`<div class="table-wrap"><table class="tbl tbl--tarjetas is-clickable">
+      <thead><tr><th>Persona</th><th>Especialidad</th><th class="num">Nivel objetivo</th><th>Cursos de su nivel</th><th class="num">Cumplidos</th><th>Adicional</th></tr></thead>
+      <tbody>${lista.map((p) => { const n = nom.get(p.dni); return html`<tr data-persona="${p.dni}" tabindex="0">
+        <td data-th="Persona"><strong>${n?.nombre || p.nombre || '—'}</strong> <small class="muted">${n ? [n.yacimiento, n.sector].filter(Boolean).join(' · ') : 'no figura en la Nómina'}${p.estado && p.estado !== 'activo' ? ` · ${p.estado}` : ''}</small></td>
+        <td data-th="Especialidad">${nombreEsp(p.especialidad)}</td><td data-th="Nivel objetivo" class="num">${p.nivel_objetivo}</td>
+        <td data-th="Cursos de su nivel"><span class="cap-mini" title="${p.items.map((i) => `${i.m.capacitacion}: ${SEG_TXT[i.estado]}`).join('\n')}">${p.items.map((i) => html`<i class="${TONO_SEG[i.estado] || ''} ${i.estado === 'no aplica' ? 'na' : ''}"></i>`)}</span></td>
+        <td data-th="Cumplidos" class="num">${p.cumplidos} de ${p.requeridos}</td>
+        <td data-th="Adicional"><span class="dt-tag ${TONO_RES[p.resultado]}">${RESULTADO_TXT[p.resultado]}</span></td></tr>`; })}</tbody></table></div>`
+      : html`<p class="vacio">Sin participantes para mostrar.</p>`}</section>`;
+}
+
 async function borrar(id) {
   const c = cursos.find((x) => x.id === id);
   if (!c || !(await confirmDialog(`¿Quitar ${nombreCurso(c)} y sus cursantes?`, { ok: 'Quitar', danger: true }))) return;
@@ -213,7 +398,7 @@ export function render(el) {
   cargar();
   if (!cursos) { el.innerHTML = String(mascot('loading')); return; }
   const staff = state.isStaff;
-  const acciones = staff ? html`<button type="button" class="btn btn--ghost" data-act="nuevo">Nuevo curso</button><label class="btn btn--ghost">Subir planillas<input type="file" id="cap-archivos" accept=".xlsx" multiple hidden></label>` : '';
+  const acciones = staff ? html`<button type="button" class="btn btn--ghost" data-act="nuevo">Nuevo curso</button><label class="btn btn--ghost" title="Planillas de asistencia y notas o de seguimiento de participantes">Subir planillas<input type="file" id="cap-archivos" accept=".xlsx" multiple hidden></label>` : '';
   if (error || !cursos.length) {
     el.innerHTML = String(html`${mHead({ titulo: 'Capacitaciones', acciones })}<p class="vacio">${error ? 'No se pudieron leer las capacitaciones.' : 'Todavía no hay capacitaciones cargadas.'}</p>`);
     enlazar(el); return;
@@ -237,10 +422,15 @@ export function render(el) {
     }
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   };
+  const calc = calcularPlan();
+  const sillasTot = [...calc.sillas.values()].reduce((a, g) => ({ requeridas: a.requeridas + g.requeridas, cubiertas: a.cubiertas + g.cubiertas }), { requeridas: 0, cubiertas: 0 });
   const res = resumenCursantes(vis.map((c) => ({ ...c, estado: c.visible === 'aprobado' ? 'aprobado' : c.visible === 'desaprobado' ? 'desaprobado' : null })));
   const conResultado = res.aprobados + res.desaprobados;
   const personas = personasCapacitadas(vis, cursos);
-  const cursosVis = cursos.filter((c) => vis.some((x) => x.capacitacion_id === c.id));
+  const sinFiltro = !nFiltrosAct() && !q;
+  const ordenEsp = (c) => (c.tipo === 'competencias' ? ESPECIALIDADES.findIndex((e) => e.clave === c.especialidad) : 99);
+  const cursosVis = cursos.filter((c) => vis.some((x) => x.capacitacion_id === c.id) || (sinFiltro && !cursantes.some((x) => x.capacitacion_id === c.id)))
+    .sort((a, b) => ordenEsp(a) - ordenEsp(b) || String(a.fecha_inicio || '9').localeCompare(String(b.fecha_inicio || '9')));
   const nFiltros = DIMS.reduce((a, d) => a + filtros[d].size, 0);
   const chips = DIMS.flatMap((d) => [...filtros[d]].map((v) => [d, v]));
 
@@ -257,25 +447,35 @@ export function render(el) {
       ${filterGroup({ dim: 'yacimiento', label: 'Yacimiento', options: opciones('yacimiento'), selected: filtros.yacimiento, allLabel: 'Todos' })}
       ${filterGroup({ dim: 'estado', label: 'Resultado', options: opciones('estado'), selected: filtros.estado, allLabel: 'Todos' })}
     </section>
-    ${mKpis([
+    ${tab === 'plan' || tab === 'personas' ? mKpis([
+      { id: 'cap-avance', icono: 'cobertura', label: 'Avance del plan', valor: calc.plan.pct, sufijo: ' %', sub: `${calc.plan.terminados} de ${calc.plan.total} cursos terminados` },
+      { id: 'cap-prog', icono: 'personas', label: 'Personas en programa', valor: calc.activos.length, sub: `${calc.activos.filter((p) => p.algunoCumplido).length} con algún curso cumplido` },
+      { id: 'cap-aptos', icono: 'capacitaciones', label: 'Aptas para adicional', valor: calc.activos.filter((p) => p.apto).length, sub: 'todo su nivel cumplido' },
+      { id: 'cap-horas', icono: 'reloj', label: 'Horas hombre', valor: Math.round(calc.horas.total).toLocaleString('es-AR'), sub: calc.horas.total ? `${Math.round(calc.horas.competencias).toLocaleString('es-AR')} competencias · ${Math.round(calc.horas.otros).toLocaleString('es-AR')} otros` : 'cargá las horas de cada curso' },
+      ...(sillasTot.requeridas ? [{ id: 'cap-sillas', icono: 'posiciones', label: `Sillas ${YAC_PLAN} capacitadas`, valor: sillasTot.cubiertas, sub: `de ${sillasTot.requeridas} · titular con curso cumplido` }] : []),
+    ]) : mKpis([
       { id: 'cap-cursos', icono: 'capacitaciones', label: 'Cursos', valor: cursosVis.length, sub: `${new Set(cursosVis.map((c) => c.programa)).size} programas` },
       { id: 'cap-pers', icono: 'personas', label: 'Personas capacitadas', valor: personas.length, sub: `${personas.filter((p) => p.cursos.length > 1).length} con más de un curso` },
       { id: 'cap-aprob', icono: 'cobertura', label: 'Aprobados', valor: conResultado ? Math.round((res.aprobados / conResultado) * 100) : '—', sufijo: conResultado ? ' %' : '', sub: `${res.aprobados} de ${conResultado} con resultado` },
       { id: 'cap-asis', icono: 'reloj', label: 'Asistencia promedio', valor: res.asistencia == null ? '—' : pct(res.asistencia), sub: res.nota == null ? '' : `Nota promedio ${nro(res.nota)}` },
     ])}
     <nav class="m-tabs" aria-label="Vistas de capacitaciones">
-      ${[['cursos', 'Cursos'], ['cursantes', 'Cursantes']].map(([k, l]) => html`<button type="button" class="m-tab ${tab === k ? 'is-on' : ''}" data-act="tab" data-tab="${k}" aria-pressed="${tab === k}">${l}</button>`)}
+      ${[['plan', `Plan ${YAC_PLAN}`], ['cursos', 'Cursos'], ['personas', 'Avance por persona'], ['cursantes', 'Cursantes']].map(([k, l]) => html`<button type="button" class="m-tab ${tab === k ? 'is-on' : ''}" data-act="tab" data-tab="${k}" aria-pressed="${tab === k}">${l}</button>`)}
     </nav>
     <div class="m-cuerpo">
+    ${tab === 'plan' ? vistaPlan(calc, new Set()) : ''}
+    ${tab === 'personas' ? vistaPersonas(calc.personas.filter((p) => !q || norm([p.nombre, nom.get(p.dni)?.nombre, nom.get(p.dni)?.sector, nombreEsp(p.especialidad)].join(' ')).includes(q)), nom, staff) : ''}
     ${tab === 'cursos' ? html`<section class="card"><div class="table-wrap"><table class="tbl tbl--compact cap-cursos" data-no-ordenar>
       <thead><tr><th>Curso</th><th class="hide-sm">Fechas</th><th class="num">Cursantes</th><th class="num">Aprobados</th><th class="num hide-sm">Asistencia</th><th class="num hide-sm">Nota</th>${staff ? html`<th></th>` : ''}</tr></thead>
-      <tbody>${cursosVis.map((c) => {
+      <tbody>${cursosVis.map((c, i) => {
+        const grupo = c.tipo === 'competencias' ? nombreEsp(c.especialidad) : 'Otros cursos';
+        const prev = i ? (cursosVis[i - 1].tipo === 'competencias' ? nombreEsp(cursosVis[i - 1].especialidad) : 'Otros cursos') : null;
         const cs = vis.filter((x) => x.capacitacion_id === c.id);
         const r = resumenCursantes(cs.map((x) => ({ ...x, estado: ['aprobado', 'desaprobado'].includes(x.visible) ? x.visible : null })));
         const ab = abiertos.has(c.id);
         const enCurso = cs.some((x) => x.visible === 'en curso');
-        return html`<tr class="cap-fila ${ab ? 'is-open' : ''}" data-curso="${c.id}" tabindex="0" aria-expanded="${ab}">
-            <td><span class="cap-caret">▸</span> <b>${nombreCurso(c)}</b>${c.area ? html`<small class="muted cap-nota">${c.area}${enCurso ? ' · en marcha' : ''}</small>` : ''}</td>
+        return html`${grupo !== prev ? html`<tr class="cap-grupo"><th colspan="7">${grupo}</th></tr>` : ''}<tr class="cap-fila ${ab ? 'is-open' : ''}" data-curso="${c.id}" tabindex="0" aria-expanded="${ab}">
+            <td><span class="cap-caret">▸</span> <b>${nombreCurso(c)}</b><small class="muted cap-nota">${[c.lugar || c.area, c.horas != null ? `${nro(c.horas)} h` : '', estadoCurso(c, hoyISO()) === 'programado' ? 'programado' : enCurso ? 'en marcha' : ''].filter(Boolean).join(' · ')}</small></td>
             <td class="hide-sm">${fechas(c)}</td><td class="num">${r.n}</td>
             <td class="num">${r.aprobados + r.desaprobados ? `${r.aprobados} de ${r.aprobados + r.desaprobados}` : '—'}</td>
             <td class="num hide-sm">${pct(r.asistencia)}</td><td class="num hide-sm">${nro(r.nota)}</td>
@@ -311,6 +511,11 @@ function enlazar(el) {
     if (act === 'limpiar') { DIMS.forEach((d) => filtros[d].clear()); guardarFiltros(); render(el); return; }
     if (act === 'tab') { tab = e.target.closest('[data-tab]').dataset.tab; saveLocal(K + 'tab', tab); render(el); return; }
     if (act === 'nuevo') { editarCurso(); return; }
+    if (act === 'agregar-part') { agregarParticipante(); return; }
+    const per = e.target.closest('[data-persona]')?.dataset.persona;
+    if (per) { const p = calcularPlan().personas.find((x) => x.dni === per); if (p) abrirPersonaPlan(p); return; }
+    const ir = e.target.closest('[data-ir-curso]')?.dataset.irCurso;
+    if (ir) { tab = 'cursos'; saveLocal(K + 'tab', tab); abiertos.add(ir); render(el); el.querySelector(`[data-curso="${ir}"]`)?.scrollIntoView({ block: 'center' }); return; }
     const ed = e.target.closest('[data-editar]')?.dataset.editar;
     if (ed) { editarCurso(cursos.find((x) => x.id === ed)); return; }
     const ag = e.target.closest('[data-agregar]')?.dataset.agregar;
@@ -322,5 +527,5 @@ function enlazar(el) {
     const c = e.target.closest('[data-curso]')?.dataset.curso;
     if (c) { if (abiertos.has(c)) abiertos.delete(c); else abiertos.add(c); render(el); }
   };
-  el.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-curso], tr[data-nom]')) { e.preventDefault(); e.target.click(); } };
+  el.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-curso], tr[data-nom], tr[data-persona]')) { e.preventDefault(); e.target.click(); } };
 }

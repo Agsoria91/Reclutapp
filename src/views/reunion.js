@@ -9,6 +9,8 @@ import { fmtMonth, fmtDate, todayISO, pct } from '../lib/format.js';
 import { positionKpis, pendingByTarget, isCovered, interviewStats, monthKey, avancePeriodo } from '../lib/kpis.js';
 import { mascot } from '../components/mascot.js';
 import { estadoMedico, esApto, clinicaCanon } from '../components/examen.js';
+import { capDatos, cargarCapacitaciones, alCambiar, calcularPlan, puedeVerCapacitaciones } from '../lib/capacitacionesDatos.js';
+import { ESPECIALIDADES, YAC_PLAN, avanceCurso, estadoCurso } from '../lib/capacitacionesPlan.js';
 
 let idx = 0;
 let keysBound = false;
@@ -33,10 +35,12 @@ const SECCIONES = [
   { id: 'reclutamiento', label: 'Reclutamiento', slide: slideReclutamiento },
   { id: 'ingresos', label: 'Ingresos', slide: slideIngresos },
   { id: 'examenes', label: 'Exámenes médicos', slide: slideExamenes, staff: true },
+  { id: 'capacitacion', label: `Capacitación ${YAC_PLAN}`, slide: slideCapacitacion, ver: puedeVerCapacitaciones },
 ];
+const visible = (s) => (!s.staff || state.isStaff) && (!s.ver || s.ver());
 
 function header(activo) {
-  const secs = SECCIONES.filter((s) => !s.staff || state.isStaff);
+  const secs = SECCIONES.filter(visible);
   return html`<header class="dk-head">
     <span class="dk-head-title">Reclutamiento EFiS</span>
     <img src="./brand/efis-isologo-negativo.svg" alt="EFiS" class="dk-head-logo">
@@ -245,6 +249,52 @@ function slideExamenes({ cands }) {
     </div></section>`;
 }
 
+// Plan de capacitación: horas hombre, personas, avance por curso (por fechas) y sillas capacitadas.
+const MES_C = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+function slideCapacitacion() {
+  const d = capDatos();
+  if (!d) return html`<section class="dk-slide">${header('capacitacion')}<div class="dk-body"><p class="dk-empty">Cargando capacitaciones…</p></div></section>`;
+  const c = calcularPlan(d);
+  const cursos = d.cursos.filter((x) => x.tipo === 'competencias' && x.fecha_inicio && x.fecha_fin)
+    .sort((a, b) => ESPECIALIDADES.findIndex((e) => e.clave === a.especialidad) - ESPECIALIDADES.findIndex((e) => e.clave === b.especialidad) || a.fecha_inicio.localeCompare(b.fecha_inicio));
+  const ini = cursos.reduce((m, x) => (x.fecha_inicio < m ? x.fecha_inicio : m), c.hoy).slice(0, 7);
+  const fin = cursos.reduce((m, x) => (x.fecha_fin > m ? x.fecha_fin : m), c.hoy).slice(0, 7);
+  const meses = [];
+  for (let [y, m] = ini.split('-').map(Number); `${y}-${String(m).padStart(2, '0')}` <= fin && meses.length < 8; m === 12 ? (y++, m = 1) : m++) meses.push([y, m]);
+  const t0 = Date.UTC(meses[0][0], meses[0][1] - 1, 1); const [yl, ml] = meses[meses.length - 1]; const t1 = Date.UTC(yl, ml, 1);
+  const x = (iso, extra = 0) => Math.max(0, Math.min(100, ((Date.parse(iso) + extra - t0) / (t1 - t0)) * 100));
+  const hoyX = x(c.hoy, 864e5 / 2);
+  const corto = (cu) => `${ESPECIALIDADES.find((e) => e.clave === cu.especialidad)?.corto || cu.programa} · N${cu.nivel}${cu.edicion > 1 ? ` · Ed. ${cu.edicion}` : ''}`;
+  const sil = ESPECIALIDADES.map((e) => [e, c.sillas.get(e.clave)]).filter(([, g]) => g?.requeridas);
+  const nCum = c.activos.filter((p) => p.algunoCumplido).length;
+  return html`<section class="dk-slide">${header('capacitacion')}
+    <div class="dk-body dk-cap">
+      <div class="dk-cap-k">
+        <div class="dk-big dk-big--green"><b>${fmtN(Math.round(c.horas.total))}</b><span>Horas hombre<br>de capacitación</span></div>
+        ${dkKpi(c.activos.length, 'Personas en programa', '')}
+        ${dkKpi(nCum, 'Con un curso cumplido', '')}
+        ${dkKpi(c.activos.filter((p) => p.apto).length, 'Aptas para adicional', 'todo su nivel cumplido', 'green')}
+        ${dkKpi(c.plan.terminados, 'Cursos terminados', `de ${c.plan.total} del plan`)}
+      </div>
+      <div class="dk-card dk-cap-g"><h3>Avance por curso <small>${fmtDate(c.hoy)} · según fechas de inicio y fin</small></h3>
+        <div class="dk-g-row dk-g-head"><span></span><div class="dk-g-meses" style="grid-template-columns:repeat(${meses.length},1fr)">${meses.map(([, m]) => html`<span>${MES_C[m - 1]}</span>`)}</div><span></span></div>
+        ${cursos.map((cu) => { const a = avanceCurso(cu, c.hoy); const ia = x(cu.fecha_inicio); const fa = x(cu.fecha_fin, 864e5); const mid = Math.max(ia, Math.min(fa, hoyX));
+          return html`<div class="dk-g-row"><span class="dk-g-n">${corto(cu)}</span><div class="dk-g-track">
+            ${mid > ia ? html`<i class="dk-g-done" style="left:${ia}%;width:${mid - ia}%"></i>` : ''}${fa > mid ? html`<i class="dk-g-pend" style="left:${mid}%;width:${fa - mid}%"></i>` : ''}
+            <b class="dk-g-hoy" style="left:${hoyX}%"></b></div><span class="dk-g-p ${a ? '' : 'is-cero'}">${a}%</span></div>`; })}
+        <p class="dk-legend"><i class="dk-l-cub"></i>Dictado <i class="dk-g-l-pend"></i>Pendiente <i class="dk-l-late"></i>Hoy</p>
+      </div>
+      <div class="dk-card dk-cap-s">
+        <div class="dk-cap-ring"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" class="dk-ring-bg"/><circle cx="50" cy="50" r="40" class="dk-ring-fg" stroke-dasharray="${(c.plan.pct / 100) * 251.3} 251.3" transform="rotate(-90 50 50)"/></svg>
+          <div><b>${c.plan.pct}%</b><span>avance del plan</span></div></div>
+        ${sil.length ? html`<h3>Sillas ${YAC_PLAN} con titular capacitado</h3>
+          <ul class="dk-bars dk-cap-bars">${sil.map(([e, g]) => html`<li><span class="dk-bars-lbl">${e.corto}</span>
+            <span class="dk-bars-track"><span class="dk-bars-fill" style="width:${pct(g.cubiertas, g.requeridas)}%"></span></span>
+            <span class="dk-bars-val"><b>${g.cubiertas}</b> de ${g.requeridas}</span></li>`)}</ul>` : ''}
+      </div>
+    </div></section>`;
+}
+
 function slideCierre() {
   return html`<section class="dk-slide dk-cover dk-cover--end">
     <img src="./brand/efis-isologo-negativo.svg" alt="EFiS Energy Field Services" class="dk-cover-logo">
@@ -264,8 +314,12 @@ export function render(el, params) {
   const pedidos = (params?.get('meses') || '').split(',').filter((m) => disponibles.includes(m));
   const meses = pedidos.length ? pedidos.sort() : periodoPorDefecto();
   const d = { area, meses, ...datos(area) };
-  const slides = [slidePortada(d), ...SECCIONES.filter((s) => !s.staff || state.isStaff).map((s) => s.slide(d)), slideCierre()];
-  const ids = ['portada', ...SECCIONES.filter((s) => !s.staff || state.isStaff).map((s) => s.id), 'cierre'];
+  if (puedeVerCapacitaciones() && !capDatos()) {
+    const off = alCambiar(() => { off(); if (el.isConnected && location.hash.startsWith('#/reunion')) render(el, params); });
+    cargarCapacitaciones();
+  }
+  const slides = [slidePortada(d), ...SECCIONES.filter(visible).map((s) => s.slide(d)), slideCierre()];
+  const ids = ['portada', ...SECCIONES.filter(visible).map((s) => s.id), 'cierre'];
   // ?ir=… abre directamente esa diapositiva (una vez por enlace)
   if (params?.get('ir') && ids.includes(params.get('ir')) && render._ir !== location.hash) { idx = ids.indexOf(params.get('ir')); render._ir = location.hash; }
   idx = Math.min(idx, slides.length - 1);

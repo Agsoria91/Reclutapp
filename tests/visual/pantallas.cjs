@@ -56,6 +56,9 @@ const POST = [
     // nada sale hacia la base real
     await ctx.route(/supabase\.co/, (r) => {
       const u = r.request().url();
+      const cap = [[/rest\/v1\/capacitaciones/, CAP.cursos], [/rest\/v1\/capacitacion_cursantes/, CAP.cursantes], [/rest\/v1\/capacitacion_matriz/, CAP.matriz],
+        [/rest\/v1\/capacitacion_participantes/, CAP.participantes], [/rest\/v1\/capacitacion_seguimiento/, CAP.seguimiento]].find(([re]) => re.test(u));
+      if (cap && !/dni=eq|id=in/.test(decodeURIComponent(u))) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(cap[1]) });
       if (/rpc\/caso_seguimiento/.test(u)) return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(CASO) });
       const nv = nov || fac ? [[/rest\/v1\/nov_periodos/, NOV.periodos], [/rest\/v1\/nov_personal/, NOV.personal], [/rest\/v1\/nov_dias/, NOV.dias], [/rest\/v1\/nov_historial/, NOV.historial],
         [/rest\/v1\/nov_resumen/, NOV.resumen], [/rest\/v1\/nov_envios/, NOV.envios], [/rest\/v1\/liq_parametros/, NOV.params], [/rest\/v1\/facilitadores/, NOV.facilitadores], [/rpc\/mi_parte/, NOV.miParte], [/rpc\/mis_ingresantes/, NOV.ingresantes], [/rpc\/mis_vacantes/, NOV.vacantes], [/rest\/v1\/nov_movimientos/, NOV.movimientos], [/rpc\/sectores_organigrama/, NOV.sectores]].find(([re]) => re.test(u)) : null;
@@ -262,6 +265,11 @@ const POST = [
     await tab(p, 'resumen');
     await p.keyboard.press('Escape'); await p.waitForTimeout(300);
     // Capacitaciones (cursos y cursantes ficticios)
+    await go(p, 'capacitaciones', 900); await tab(p, 'plan'); await snap(p, '114f-capacitaciones-plan');
+    await tab(p, 'personas'); await snap(p, '114g-capacitaciones-personas');
+    await p.click('[data-persona]'); await p.waitForTimeout(500); await snap(p, '114h-capacitaciones-persona');
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+    await go(p, 'reunion?ir=capacitacion', 1200); await snap(p, '114i-reunion-capacitacion');
     await go(p, 'capacitaciones', 900); await tab(p, 'cursos');
     await p.click('[data-curso="c1"]'); await p.waitForTimeout(300); await snap(p, '114-capacitaciones');
     await tab(p, 'cursantes'); await snap(p, '114b-capacitaciones-cursantes');

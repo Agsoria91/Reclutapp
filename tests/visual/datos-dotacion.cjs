@@ -55,11 +55,18 @@ function dotacion(nomina) {
 function capacitaciones(nomina) {
   const gente = nomina.filter((n) => n.dni).slice(0, 40).map((n) => ({ dni: String(n.dni).replace(/\D/g, ''), nombre: n.nombre }));
   const cursos = [
-    { id: 'c1', programa: 'Operador Integral de Planta Pre-PEM', area: 'Operaciones', nivel: 1, edicion: 1, fecha_inicio: '2026-11-03', fecha_fin: '2026-12-04', nota_min: 70, asistencia_min: 100 },
-    { id: 'c2', programa: 'Mantenimiento Mecánico', area: 'Mantenimiento', nivel: 1, edicion: 1, fecha_inicio: '2026-10-30', fecha_fin: '2026-12-02' },
-    { id: 'c3', programa: 'Recorredor de Producción', area: 'Producción', nivel: 1, edicion: 2, fecha_inicio: '2026-11-17', fecha_fin: '2027-12-16', nota_min: 60 },
-    { id: 'c4', programa: 'Instrumentos y Sistemas de Control', area: 'Mantenimiento', nivel: 1, edicion: 1, fecha_inicio: '2026-10-19', fecha_fin: '2026-11-05' },
+    { id: 'c1', programa: 'Operador Integral de Planta Pre-PEM', area: 'Operaciones', nivel: 1, edicion: 1, fecha_inicio: '2026-11-03', fecha_fin: '2026-12-04', nota_min: 70, asistencia_min: 100, tipo: 'competencias', especialidad: 'Plantas', matriz_id: 8, horas: 120, lugar: 'RDLS / Cutral Co' },
+    { id: 'c2', programa: 'Mantenimiento Mecánico', area: 'Mantenimiento', nivel: 1, edicion: 1, fecha_inicio: '2026-10-30', fecha_fin: '2026-12-02', tipo: 'competencias', especialidad: 'Mecánico', matriz_id: 4, horas: 64, lugar: 'RDLS / Cutral Co' },
+    { id: 'c3', programa: 'Recorredor de Producción', area: 'Producción', nivel: 1, edicion: 2, fecha_inicio: '2026-11-17', fecha_fin: '2026-12-16', nota_min: 60, tipo: 'competencias', especialidad: 'Recorredor de Producción', matriz_id: 10, horas: 88, lugar: 'RDLS / Cutral Co' },
+    { id: 'c4', programa: 'Instrumentos y Sistemas de Control', area: 'Mantenimiento', nivel: 1, edicion: 1, fecha_inicio: '2026-10-19', fecha_fin: '2026-11-05', tipo: 'competencias', especialidad: 'Instrumentos', matriz_id: 6, horas: 48, lugar: 'UTN Cutral Co' },
+    { id: 'c5', programa: 'Mantenimiento Eléctrico', area: 'Mantenimiento', nivel: 1, edicion: 1, fecha_inicio: '2026-12-09', fecha_fin: '2027-01-08', tipo: 'competencias', especialidad: 'Eléctrico', matriz_id: 1, horas: 96, lugar: 'RDLS / Cutral Co' },
+    { id: 'c6', programa: 'Mantenimiento Mecánico', area: 'Mantenimiento', nivel: 2, edicion: 1, fecha_inicio: '2027-02-02', fecha_fin: '2027-03-02', tipo: 'competencias', especialidad: 'Mecánico', matriz_id: 5, lugar: 'RDLS / Cutral Co' },
+    { id: 'c7', programa: 'Inducción SAS', area: null, nivel: 1, edicion: 1, fecha_inicio: '2026-11-10', fecha_fin: '2026-11-10', tipo: 'otros', horas: 8, lugar: 'RDLS' },
   ];
+  const M = [['Eléctrico', 1, 'Mantenimiento - Electricidad nivel 1'], ['Eléctrico', 1, 'AEA 95904 (BA4) - Esquema Habilitación Eléctrica'], ['Eléctrico', 2, 'SOLAR: Analytical Troubleshooting'],
+    ['Mecánico', 1, 'Mecánica Nivel 1'], ['Mecánico', 1, 'Mecánica Nivel 2'], ['Instrumentos', 1, 'Instrumento & Sistema de Control - nivel 1'], ['Instrumentos', 2, 'UTN: Instrumentación Avanzada'],
+    ['Plantas', 1, 'Operador Integral de Plantas - Nivel 1'], ['Plantas', 3, 'SCADA'], ['Recorredor de Producción', 1, 'Recorredor de Producción - Nivel 1'], ['Recorredor de Producción', 3, 'Gas Lift']];
+  const matriz = M.map(([especialidad, nivel, capacitacion], i) => ({ id: i + 1, especialidad, nivel, capacitacion, orden: i + 1 }));
   const cursantes = []; let id = 1;
   gente.forEach((g, i) => {
     const en = [i < 14 && 'c1', i >= 10 && i < 18 && 'c2', i >= 18 && i < 30 && 'c3', i % 5 === 0 && 'c4'].filter(Boolean);
@@ -70,7 +77,13 @@ function capacitaciones(nomina) {
       cursantes.push({ id: id++, capacitacion_id: c, dni: g.dni, nombre: g.nombre, asistencia, nota: c === 'c3' ? null : nota, estado });
     }
   });
-  return { cursos, cursantes };
+  // c7 (otros) con algunos cursantes; participantes con nivel objetivo y un seguimiento cargado a mano
+  gente.slice(0, 6).forEach((g) => cursantes.push({ id: id++, capacitacion_id: 'c7', dni: g.dni, nombre: g.nombre, asistencia: 100, nota: null, estado: 'aprobado' }));
+  const participantes = gente.slice(0, 3).map((g, i) => ({ id: i + 1, dni: g.dni, nombre: g.nombre, especialidad: 'Plantas', nivel_objetivo: 1, estado: 'activo' }))
+    .concat([{ id: 9, dni: gente[35].dni, nombre: gente[35].nombre, especialidad: 'Eléctrico', nivel_objetivo: 1, estado: 'activo' }]);
+  const seguimiento = [{ id: 1, dni: gente[35].dni, matriz_id: 2, estado: 'cumplida', fecha: '2026-09-10', vencimiento: null, proveedor: 'Demo' },
+    { id: 2, dni: gente[2].dni, matriz_id: 8, estado: 'vencida', fecha: '2025-09-10', vencimiento: '2026-09-10', proveedor: 'Demo' }];
+  return { cursos, cursantes, matriz, participantes, seguimiento };
 }
 
 module.exports = { dotacion, capacitaciones };

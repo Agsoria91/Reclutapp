@@ -10,10 +10,12 @@ import { mHead } from '../components/moderno.js';
 import { clinicaCanon } from '../components/examen.js';
 import { feriado } from '../data/feriados.js';
 import { avisoCumples } from '../components/cumples.js';
+import { capDatos, cargarCapacitaciones, alCambiar } from '../lib/capacitacionesDatos.js';
+import { nombreCurso } from '../lib/capacitaciones.js';
 
 const TIPOS = [
   ['entrevista', 'Entrevista'], ['examen', 'Examen médico'], ['interconsulta', 'Interconsulta'],
-  ['ingreso', 'Ingreso'], ['previsto', 'Ingreso previsto'], ['plazo', 'Fin de plazo fijo'],
+  ['ingreso', 'Ingreso'], ['previsto', 'Ingreso previsto'], ['plazo', 'Fin de plazo fijo'], ['curso', 'Capacitación'],
 ];
 let semana = 0; // 0 = esta semana; -1 anterior; +1 siguiente
 let mes = 0;    // 0 = este mes
@@ -23,7 +25,7 @@ let ocultos = new Set(loadLocal('reclutapp.agenda.ocultos', []));
 
 const DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
-const PLURAL = { entrevista: ['entrevista', 'entrevistas'], examen: ['examen', 'exámenes'], interconsulta: ['interconsulta', 'interconsultas'], ingreso: ['ingreso', 'ingresos'], previsto: ['previsto', 'previstos'], plazo: ['plazo fijo', 'plazos fijos'] };
+const PLURAL = { entrevista: ['entrevista', 'entrevistas'], examen: ['examen', 'exámenes'], interconsulta: ['interconsulta', 'interconsultas'], ingreso: ['ingreso', 'ingresos'], previsto: ['previsto', 'previstos'], plazo: ['plazo fijo', 'plazos fijos'], curso: ['capacitación', 'capacitaciones'] };
 const iso = (d) => d.toISOString().slice(0, 10);
 function lunes(offset) {
   const d = new Date(todayISO() + 'T00:00:00Z');
@@ -52,6 +54,11 @@ function eventos(desde, hasta) {
   for (const n of state.nomina) {
     if (n.estado === 'activo' && en(n.fin_pf)) ev.push({ tipo: 'plazo', fecha: n.fin_pf, nombre: n.nombre, sub: [n.yacimiento, n.sector].filter(Boolean).join(' · '), nom: n.id });
   }
+  for (const c of capDatos()?.cursos || []) {
+    const sub = [c.lugar, c.horas != null ? `${String(c.horas).replace('.', ',')} h` : ''].filter(Boolean).join(' · ');
+    if (en(c.fecha_inicio)) ev.push({ tipo: 'curso', fecha: c.fecha_inicio, nombre: nombreCurso(c), sub: ['Inicio', sub].filter(Boolean).join(' · '), curso: c.id });
+    if (en(c.fecha_fin) && c.fecha_fin !== c.fecha_inicio) ev.push({ tipo: 'curso', fecha: c.fecha_fin, nombre: nombreCurso(c), sub: ['Fin', sub].filter(Boolean).join(' · '), curso: c.id });
+  }
   return ev.sort((a, b) => TIPOS.findIndex(([t]) => t === a.tipo) - TIPOS.findIndex(([t]) => t === b.tipo) || a.nombre.localeCompare(b.nombre, 'es'));
 }
 
@@ -62,7 +69,7 @@ function primeroDelMes(offset) {
 const nombreTipo = (t) => TIPOS.find(([k]) => k === t)[1];
 
 function eventoHtml(e) {
-  return html`<button type="button" class="ag-ev ag--${e.tipo}" ${e.cand ? html`data-cand="${e.cand}"` : e.silla ? html`data-silla="${e.silla}"` : html`data-nom="${e.nom}"`}>
+  return html`<button type="button" class="ag-ev ag--${e.tipo}" ${e.curso ? html`data-curso="${e.curso}"` : e.cand ? html`data-cand="${e.cand}"` : e.silla ? html`data-silla="${e.silla}"` : html`data-nom="${e.nom}"`}>
     <small>${nombreTipo(e.tipo)}</small><b>${e.nombre}</b>${e.sub ? html`<span>${e.sub}</span>` : ''}</button>`;
 }
 function feriadoHtml(f) {
@@ -131,6 +138,7 @@ function vistaMes(hoy) {
 export function render(el) {
   if (!state.isStaff) { el.innerHTML = String(mascot('empty', { title: 'Solo RRHH', text: 'La agenda requiere iniciar sesión con un usuario de RRHH.' })); return; }
   if (state.loading && !state.candidates.length) { el.innerHTML = String(mascot('loading')); return; }
+  if (!capDatos()) { const off = alCambiar(() => { off(); if (el.isConnected && location.hash.startsWith('#/agenda')) render(el); }); cargarCapacitaciones(); }
   const hoy = todayISO();
   const v = vista === 'semana' ? vistaSemana(hoy) : vistaMes(hoy);
   const cuenta = Object.fromEntries(TIPOS.map(([t]) => [t, v.todos.filter((e) => e.tipo === t).length]));
@@ -176,6 +184,7 @@ export function render(el) {
       }
       const t = e.target.closest('[data-tipo]');
       if (t) { const k = t.dataset.tipo; if (ocultos.has(k)) ocultos.delete(k); else ocultos.add(k); saveLocal('reclutapp.agenda.ocultos', [...ocultos]); render(el); return; }
+      if (e.target.closest('[data-curso]')) { location.hash = '#/capacitaciones'; return; }
       const c = e.target.closest('[data-cand]');
       if (c) { (await import('./candidatos.js')).openCandidate(c.dataset.cand); return; }
       const sil = e.target.closest('[data-silla]');
