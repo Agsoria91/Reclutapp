@@ -1,0 +1,6 @@
+.mi-form .mi-origen { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 10px 12px; border: 1px solid var(--line); border-left: 3px solid var(--brand, #1f8a5b); border-radius: 10px; }
+.mi-form .mi-decision { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 8px; }
+.mi-form .mi-decision legend { padding: 0 4px; font-weight: 600; }
+.mi-form .mi-decision label { display: flex; gap: 8px; align-items: center; cursor: pointer; }
+.mi-form .mi-titulo { margin: 4px 0 0; }
+.mi-form .mi-nueva { padding: 0; }
