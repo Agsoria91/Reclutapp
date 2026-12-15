@@ -161,3 +161,18 @@ export function diasCurso(c, desde, hasta, esFeriado = () => false) {
   return dias.map((f, i) => ({ fecha: f, n: i + 1, total, marca: f === ini ? 'inicio' : f === fin ? 'fin' : '' }))
     .filter((x) => x.fecha >= desde && x.fecha <= hasta);
 }
+
+/**
+ * Curso de competencias de otra especialidad que la del programa de la persona.
+ * No es un error: solo se marca para verlo. Sin programa asignado o en cursos "Otros" no aplica.
+ */
+export function fueraDePrograma(curso, participante) {
+  return !!(curso?.tipo === 'competencias' && curso.especialidad && participante?.especialidad
+    && participante.especialidad !== curso.especialidad);
+}
+/** Valor del filtro "Programa de la persona". */
+export function situacionPrograma(curso, participante) {
+  if (curso?.tipo !== 'competencias') return 'Curso fuera del plan';
+  if (!participante?.especialidad) return 'Sin programa asignado';
+  return fueraDePrograma(curso, participante) ? 'Fuera de su programa' : 'Dentro de su programa';
+}

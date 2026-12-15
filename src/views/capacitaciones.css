@@ -64,3 +64,13 @@
   .cap-esp { grid-template-columns: 1fr; }
   .cap-niveles { grid-template-columns: 1fr; }
 }
+
+/* Nombre del cursante como acceso a la Nómina y marca "fuera de su programa" */
+.cap-nom { all: unset; cursor: pointer; color: var(--text, inherit); text-decoration: underline; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); text-underline-offset: 3px; }
+.cap-nom:hover { color: var(--primary, #00875A); text-decoration-color: currentColor; }
+.cap-nom:focus-visible { outline: 2px solid var(--primary, #00875A); outline-offset: 2px; border-radius: 3px; }
+.cap-fuera { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; line-height: 1.6;
+  color: #6B3FA0; background: #F3EDFA; border: 1px dashed #B79AD9; vertical-align: 1px; }
+.cap-chip-fuera { outline: 1px dashed #B79AD9; outline-offset: 1px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cap-fuera { color: #D6C2F0; background: #2E2340; border-color: #7E62A8; } }
+:root[data-theme="dark"] .cap-fuera { color: #D6C2F0; background: #2E2340; border-color: #7E62A8; }

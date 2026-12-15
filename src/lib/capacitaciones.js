@@ -120,7 +120,7 @@ export function resumenCursantes(cs) {
   return { n, aprobados: aprob, desaprobados: desap, sinResultado: n - aprob - desap, asistencia: prom(con('asistencia')), nota: prom(con('nota')) };
 }
 
-export const nombreCurso = (c) => `${c.programa}${c.nivel ? ` · Nivel ${c.nivel}` : ''}${c.edicion > 1 ? ` · Ed. ${c.edicion}` : ''}`;
+export const nombreCurso = (c) => `${c.programa}${c.nivel && !(c.tipo === 'otros' && c.nivel === 1) ? ` · Nivel ${c.nivel}` : ''}${c.edicion > 1 ? ` · Ed. ${c.edicion}` : ''}`;
 
 // Estado de quien no trae resultado en la planilla, con la regla del programa; solo si el curso terminó.
 export function aplicarRegla(cursantes, { notaMin = null, asisMin = null } = {}, terminado = true) {

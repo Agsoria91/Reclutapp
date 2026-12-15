@@ -91,3 +91,15 @@ test('diasCurso: hábiles de inicio a fin, sin fines de semana ni feriados', asy
   assert.deepEqual(diasCurso({ fecha_inicio: '2026-12-04', fecha_fin: '2026-12-09' }, '2026-12-07', '2026-12-07').map((x) => x.n), [2]);
   assert.deepEqual(diasCurso({ fecha_inicio: '2026-12-04' }, '2026-12-01', '2026-12-31').length, 1);
 });
+
+test('fueraDePrograma: otra especialidad que la de su programa', async () => {
+  const { fueraDePrograma, situacionPrograma } = await import('../src/lib/capacitacionesPlan.js');
+  const solar = { tipo: 'competencias', especialidad: 'Eléctrico' };
+  assert.equal(fueraDePrograma(solar, { especialidad: 'Mecánico' }), true);
+  assert.equal(fueraDePrograma(solar, { especialidad: 'Eléctrico' }), false);
+  assert.equal(fueraDePrograma(solar, null), false);
+  assert.equal(fueraDePrograma({ tipo: 'otros' }, { especialidad: 'Mecánico' }), false);
+  assert.equal(situacionPrograma(solar, { especialidad: 'Mecánico' }), 'Fuera de su programa');
+  assert.equal(situacionPrograma(solar, null), 'Sin programa asignado');
+  assert.equal(situacionPrograma({ tipo: 'otros' }, null), 'Curso fuera del plan');
+});
