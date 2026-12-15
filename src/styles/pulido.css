@@ -229,3 +229,10 @@ button.rd-it:focus-visible { outline: 2px solid var(--ir-pri); outline-offset: 2
   .m-head--barra > .m-barra { order: 2; flex: 1 1 100%; }
   .m-head--compacta > .cumples { order: 0; flex: 1 1 100%; }
 }
+
+/* Ingresos: los botones secundarios en un renglón y "Confirmar ingreso" a lo
+   ancho debajo, alineado al pie en todas las tarjetas (15/12/2026) */
+.ing-card { display: flex; flex-direction: column; gap: 10px; }
+.ing-card > .form-actions { margin-top: auto; display: flex; flex-wrap: wrap; gap: 6px; padding-top: 2px; }
+.ing-card > .form-actions .spacer { display: none; }
+.ing-card > .form-actions .btn--primary { flex: 1 1 100%; justify-content: center; }
