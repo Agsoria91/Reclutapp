@@ -124,7 +124,14 @@ const TIPOS = { rotacion: 'Rotación', baja: 'Baja', ingreso: 'Ingreso', funcion
 const CAMPO_MOV = { yacimiento: 'Yacimiento', sector: 'Sector', encuadre: 'Encuadre' };
 const LECTURA = { optimizacion: ['Optimización', 'dt-ok'], hueco: ['Hueco a cubrir', 'dt-falta'] };
 const SITUACION = { ingreso: ['Ingresó en el período', 'dt-sobra'], salida: ['Salió en el período', 'dt-falta'], sigue: ['En nómina', 'dt-ok'] };
-const donde = (d) => (d ? [d.yacimiento, d.ceco].filter(Boolean).join(' · ') : '');
+const yacDe = (d) => d?.yacimiento || 'Sin yacimiento';
+// Rotación, ingreso o baja: de qué yacimiento a qué yacimiento; el CECO queda como dato secundario.
+function origenDestino(m) {
+  const ceco = [m.de?.ceco, m.a?.ceco].filter(Boolean).join(' → ');
+  const yac = m.de && m.a ? (yacDe(m.de) === yacDe(m.a) ? `${yacDe(m.a)} (mismo yacimiento)` : `${yacDe(m.de)} → ${yacDe(m.a)}`)
+    : m.de ? `${yacDe(m.de)} →` : `→ ${yacDe(m.a)}`;
+  return html`<b>${yac}</b>${ceco ? html` <small class="muted">· CECO ${ceco}</small>` : ''}`;
+}
 const coincide = (q, ...xs) => !q || norm(xs.filter(Boolean).join(' ')).includes(q);
 
 function tablaDivision(filasDiv, hayPedido) {
@@ -182,7 +189,7 @@ function listaMovimientos(mv, varios) {
         <td><button type="button" class="linklike" data-hist="${m.dni}" data-nombre="${m.nombre}">${m.nombre}</button></td>
         <td>${TIPOS[m.tipo]}</td>
         <td class="dt-od">${m.tipo === 'manual' ? html`${CAMPO_MOV[m.campo]}: ${m.previo || 'sin dato'} → ${m.valor}${m.nota ? html` <small class="muted">· ${m.nota}</small>` : ''}`
-          : m.tipo === 'funcion' ? `${m.de.funcion} → ${m.a.funcion}` : `${donde(m.de)}${m.de && m.a ? ' → ' : m.de ? ' →' : '→ '}${donde(m.a)}`}</td>
+          : m.tipo === 'funcion' ? `${m.de.funcion} → ${m.a.funcion}` : origenDestino(m)}</td>
         <td>${m.lectura ? html`<span class="dt-tag ${LECTURA[m.lectura][1]}">${LECTURA[m.lectura][0]}</span>` : ''}</td></tr>`)}</tbody></table></div>`
       : html`<p class="vacio">Sin movimientos para mostrar.</p>`}
     <p class="dt-sub dt-pie"><b>Optimización</b>: el CECO de origen bajó lo pedido ese mismo mes, así que el movimiento no deja una silla libre. <b>Hueco a cubrir</b>: el origen siguió pidiendo lo mismo.</p>`;
@@ -239,10 +246,12 @@ function revision() {
     ['sin_dni', 'Activos sin DNI', (x) => x.yacimiento || ''],
   ].map(([k, t, sub]) => [k, t, sub, revisarSap[k] || []]);
   const total = grupos.reduce((a, g) => a + g[3].length, 0);
-  return html`<p class="dt-sub">La Nómina toma de SAP el CECO, la POS y el Nº de personal, suma a quien está en SAP y no en la app, da de baja a quien dejó de figurar y reactiva a quien vuelve${revisarSap.mes ? ` (última nómina: ${mesLargo(revisarSap.mes)})` : ''}. ${total ? 'Queda para revisar:' : 'No queda nada para revisar.'}</p>
+  const pend = state.sapPendientes || 0;
+  return html`<p class="dt-sub">Cada nómina de SAP que se sube propone sus cambios (CECO, POS, Nº de personal, altas, bajas y reingresos) y se aplican en la Nómina recién cuando RRHH los aprueba${revisarSap.mes ? ` (última nómina: ${mesLargo(revisarSap.mes)})` : ''}. ${total ? 'Queda para revisar:' : 'No queda nada para revisar.'}</p>
+    ${pend ? html`<p><a class="btn btn--primary btn--sm" href="#/nomina" data-ir-sap>${pend} ${pend === 1 ? 'cambio' : 'cambios'} de SAP para aprobar</a></p>` : ''}
     ${grupos.filter((g) => g[3].length).map(([k, t, sub, xs]) => html`<details class="dt-rev-g" open><summary><span>${t}</span><b>${xs.length}</b></summary>
       <ul>${xs.map((x) => html`<li><button type="button" class="linklike" data-nom="${x.id}"><b>${x.nombre}</b></button> <small class="muted">${sub(x)}</small></li>`)}</ul></details>`)}
-    <div class="dt-rev-acc"><button type="button" class="btn btn--ghost btn--sm" data-act="sync">Sincronizar con SAP</button></div>`;
+    <div class="dt-rev-acc"><button type="button" class="btn btn--ghost btn--sm" data-act="sync">Buscar cambios en SAP</button></div>`;
 }
 
 // ---------------------------------------------------------------- importar (meses nuevos)
@@ -258,7 +267,7 @@ async function importar(archivos) {
   const reemplaza = lista.filter((m) => cargados.has(m)).length;
   const ok = await confirmDialog(`Se van a cargar ${lista.length} ${lista.length === 1 ? 'mes' : 'meses'} (${etiquetaMes(lista[0])}${lista.length > 1 ? ` a ${etiquetaMes(lista.at(-1))}` : ''}).`
     + `${reemplaza ? ` ${reemplaza} ya ${reemplaza === 1 ? 'estaba cargado y se reemplaza' : 'estaban cargados y se reemplazan'}.` : ''}`
-    + ' Después se actualiza la Nómina con SAP: altas, bajas de quien ya no figura y reingresos.'
+    + ' Los cambios que impliquen en la Nómina (altas, bajas, reingresos, CECO, POS) quedan para tu aprobación en Nómina › Cambios de SAP.'
     + `${errores.length ? ` No se pudieron leer ${errores.length}: ${errores.join(' ')}` : ''}`, { ok: 'Cargar' });
   if (!ok) return;
   let hechos = 0;
@@ -275,20 +284,19 @@ async function importar(archivos) {
     if (fallo) { toast(`${etiquetaMes(mes)}: ${fallo.message}`, 'error'); break; }
     hechos++;
   }
-  if (hechos) await sincronizar(false);
   toast(`${hechos} ${hechos === 1 ? 'mes cargado' : 'meses cargados'}.`, hechos === lista.length ? 'ok' : 'error');
+  if (hechos) await sincronizar(false);
   olvidarMeses(); filas = null; res = null; revisarSap = null;
   pedirResumen(true);
 }
 
+// Busca las diferencias entre la última nómina SAP y la Nómina: quedan para aprobar en Nómina › Cambios de SAP.
 async function sincronizar(avisar = true) {
-  const { data, error: e } = await sb.rpc('sincronizar_nomina_sap');
+  const { data, error: e } = await sb.rpc('detectar_cambios_sap');
   if (e) { toast(e, 'error'); return; }
-  if (avisar) {
-    const d = data || {};
-    const partes = [d.ceco && `${d.ceco} CECO`, d.pos && `${d.pos} POS`, d.nro_pers && `${d.nro_pers} Nº de personal`, d.altas && `${d.altas} altas`, d.historial && `${d.historial} personas del historial (bajas)`, d.bajas && `${d.bajas} bajas`, d.reingresos && `${d.reingresos} reingresos`, d.movidos && `${d.movidos} movidos de yacimiento por CECO`, d.yac_completado && `${d.yac_completado} yacimientos completados`].filter(Boolean);
-    toast(partes.length ? `Nómina actualizada con SAP: ${partes.join(', ')}.` : 'La Nómina ya coincide con SAP.', 'ok');
-  }
+  (await import('./cambiosSap.js')).olvidarCambiosSap();
+  const n = data?.total || 0;
+  if (n || avisar) toast(n ? `${n} ${n === 1 ? 'cambio' : 'cambios'} de SAP para aprobar en Nómina › Cambios de SAP.` : 'La Nómina ya coincide con SAP.', 'ok');
   filas = null; res = null; revisarSap = null;
   loadAll({ silent: true }); pedirResumen(true);
 }
@@ -440,6 +448,7 @@ function enlazar(el) {
     if (mov) { filtroMov = mov; render(el); return; }
     const nom = e.target.closest('[data-nom]')?.dataset.nom;
     if (nom) { (await import('./nomina.js')).abrirPersona(nom); return; }
+    if (e.target.closest('[data-ir-sap]')) { e.preventDefault(); (await import('./nomina.js')).elegirTab('sap'); location.hash = '#/nomina'; return; }
     const h = e.target.closest('[data-hist]');
     if (h && h.dataset.hist) verHistorial(h.dataset.hist, h.dataset.nombre);
   };
