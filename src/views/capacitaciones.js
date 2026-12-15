@@ -12,15 +12,17 @@ import { toast, confirmDialog, openDrawer, closeDrawer, loadLocal, saveLocal, fi
 import { icono } from '../components/iconos.js';
 import { norm, fmtDate } from '../lib/format.js';
 import { PROGRAMAS, reglaDe, aplicarRegla, estadoVisible, ESTADO_TXT, personasCapacitadas, resumenCursantes, nombreCurso } from '../lib/capacitaciones.js';
-import { ESPECIALIDADES, nombreEsp, TIPOS, ESTADOS_SEG, SEG_TXT, RESULTADO_TXT, YAC_PLAN, estadoCurso, estadoMatriz } from '../lib/capacitacionesPlan.js';
+import { ESPECIALIDADES, nombreEsp, TIPOS, ESTADOS_SEG, SEG_TXT, RESULTADO_TXT, YAC_PLAN, estadoCurso, estadoMatriz, fueraDePrograma, situacionPrograma } from '../lib/capacitacionesPlan.js';
 import { cargarCapacitaciones, capDatos, calcularPlan as calcPlan } from '../lib/capacitacionesDatos.js';
 const calcularPlan = () => calcPlan({ cursos, cursantes, matriz, participantes, seguimiento });
 
 /** Función de la persona en la Nómina (si falta, el título o el puesto). */
+/** Valor de un cursante para cada filtro. */
+const valorDim = (c, d) => (d === 'programa' ? c.curso.programa : d === 'estado' ? ESTADO_TXT[c.visible] : d === 'situacion' ? c.situacion : c.yacimiento);
 const funcionDe = (n) => n?.funcion || n?.titling || n?.puesto || '';
 
 const K = 'reclutapp.capacitaciones.';
-const DIMS = ['programa', 'yacimiento', 'estado'];
+const DIMS = ['programa', 'yacimiento', 'estado', 'situacion'];
 let cursos = null; let cursantes = null; let matriz = []; let participantes = []; let seguimiento = []; let error = null;
 const filtros = Object.fromEntries(DIMS.map((d) => [d, new Set(loadLocal(K + 'f.' + d, []))]));
 let tab = loadLocal(K + 'tab', 'plan');
@@ -172,7 +174,7 @@ function editarCurso(c = null) {
         ${field('Programa (de la matriz)', 'matriz_id', c?.matriz_id ?? '', { options: opcMatriz(esp0), span: 2 })}
       </div>
       <div class="field--wide form-grid cap-solo-otros">
-        ${field('Programa', 'programa', c?.programa, { list: 'cap-programas2' })}
+        ${field('Nombre del curso', 'programa', c?.tipo === 'otros' ? c?.programa : '', { list: 'cap-programas2' })}
         ${field('Área', 'area', c?.area)}
       </div>
       ${field('Nivel', 'nivel', c?.nivel ?? 1, { type: 'number', required: true })}
@@ -183,7 +185,7 @@ function editarCurso(c = null) {
       ${field('Fin', 'fecha_fin', c?.fecha_fin, { type: 'date' })}
       ${field('Aprueba con nota desde', 'nota_min', c?.nota_min ?? '', { type: 'number' })}
       ${field('y asistencia desde (%)', 'asistencia_min', c?.asistencia_min ?? '', { type: 'number' })}
-      <datalist id="cap-programas2">${[...new Set([...PROGRAMAS.map((p) => p.programa), ...(cursos || []).filter((x) => x.tipo === 'otros').map((x) => x.programa)])].map((p) => html`<option value="${p}"></option>`)}</datalist>
+      <datalist id="cap-programas2">${[...new Set((cursos || []).filter((x) => x.tipo === 'otros').map((x) => x.programa))].map((p) => html`<option value="${p}"></option>`)}</datalist>
       <div class="form-actions field--wide">
         ${c ? html`<button type="button" class="btn btn--danger-ghost" data-act="borrar-curso">Quitar curso</button>` : ''}<span class="spacer"></span>
         <button type="button" class="btn btn--ghost" data-close>Cancelar</button>
@@ -408,19 +410,22 @@ export function render(el) {
   }
   const nom = indiceNomina();
   const porId = new Map(cursos.map((c) => [c.id, c]));
+  const partPorDni = new Map(participantes.map((p) => [p.dni, p]));
   const q = norm(buscar);
   // cursante con su curso, su estado visible y su lugar en la Nómina
   const filas = cursantes.map((c) => {
     const curso = porId.get(c.capacitacion_id); const n = nom.get(c.dni);
-    return { ...c, curso, visible: estadoVisible(c, curso), n, yacimiento: n?.yacimiento || 'Sin dato' };
+    const part = partPorDni.get(c.dni);
+    return { ...c, curso, visible: estadoVisible(c, curso), n, yacimiento: n?.yacimiento || 'Sin dato', part,
+      fuera: fueraDePrograma(curso, part), situacion: situacionPrograma(curso, part) };
   }).filter((c) => c.curso);
   const pasa = (c, salvo) => DIMS.every((d) => d === salvo || !filtros[d].size
-    || filtros[d].has(d === 'programa' ? c.curso.programa : d === 'estado' ? ESTADO_TXT[c.visible] : c.yacimiento));
+    || filtros[d].has(valorDim(c, d)));
   const vis = filas.filter((c) => pasa(c) && (!q || norm([c.nombre, c.n?.sector, c.n?.yacimiento, funcionDe(c.n)].join(' ')).includes(q)));
   const opciones = (d) => {
     const m = new Map();
     for (const c of filas.filter((x) => pasa(x, d))) {
-      const v = d === 'programa' ? c.curso.programa : d === 'estado' ? ESTADO_TXT[c.visible] : c.yacimiento;
+      const v = valorDim(c, d);
       m.set(v, (m.get(v) || 0) + 1);
     }
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
@@ -449,6 +454,7 @@ export function render(el) {
       ${filterGroup({ dim: 'programa', label: 'Programa', options: opciones('programa'), selected: filtros.programa, allLabel: 'Todos' })}
       ${filterGroup({ dim: 'yacimiento', label: 'Yacimiento', options: opciones('yacimiento'), selected: filtros.yacimiento, allLabel: 'Todos' })}
       ${filterGroup({ dim: 'estado', label: 'Resultado', options: opciones('estado'), selected: filtros.estado, allLabel: 'Todos' })}
+      ${filterGroup({ dim: 'situacion', label: 'Programa de la persona', options: opciones('situacion'), selected: filtros.situacion, allLabel: 'Todos' })}
     </section>
     ${tab === 'plan' || tab === 'personas' ? mKpis([
       { id: 'cap-avance', icono: 'cobertura', label: 'Avance del plan', valor: calc.plan.pct, sufijo: ' %', sub: `${calc.plan.terminados} de ${calc.plan.total} cursos terminados` },
@@ -483,7 +489,7 @@ export function render(el) {
             <td class="num">${r.aprobados + r.desaprobados ? `${r.aprobados} de ${r.aprobados + r.desaprobados}` : '—'}</td>
             <td class="num hide-sm">${pct(r.asistencia)}</td><td class="num hide-sm">${nro(r.nota)}</td>
             ${staff ? html`<td class="cap-acc"><button type="button" class="btn btn--ghost btn--sm" data-editar="${c.id}">Editar</button></td>` : ''}</tr>
-          ${ab ? cs.map((x) => html`<tr class="cap-cursante" ${staff ? raw(`data-cursante="${x.id}"`) : ''} data-nom="${x.n?.id || ''}"><td>${x.nombre}${x.n ? html` <small class="muted">${[funcionDe(x.n), x.n.yacimiento, x.n.sector].filter(Boolean).join(' · ')}</small>` : html` <small class="muted">no figura en la Nómina</small>`}</td>
+          ${ab ? cs.map((x) => html`<tr class="cap-cursante" ${staff ? raw(`data-cursante="${x.id}"`) : ''} data-nom="${x.n?.id || ''}"><td>${x.n ? html`<button type="button" class="cap-nom" data-ir-nom="${x.n.id}" title="Ver en la Nómina">${x.nombre}</button>` : x.nombre}${x.fuera ? html` <span class="cap-fuera" title="Su programa: ${nombreEsp(x.part.especialidad)}">Fuera de su programa</span>` : ''}${x.n ? html` <small class="muted">${[funcionDe(x.n), x.n.yacimiento, x.n.sector].filter(Boolean).join(' · ')}</small>` : html` <small class="muted">no figura en la Nómina</small>`}</td>
             <td class="hide-sm"></td><td></td><td class="num"><span class="dt-tag ${TONO[x.visible] || ''}">${ESTADO_TXT[x.visible]}</span></td>
             <td class="num hide-sm">${pct(x.asistencia)}</td><td class="num hide-sm">${nro(x.nota)}</td>${staff ? html`<td></td>` : ''}</tr>`) : ''}
           ${ab && staff ? html`<tr class="cap-cursante cap-agregar"><td colspan="7"><button type="button" class="btn btn--ghost btn--sm" data-agregar="${c.id}">+ Agregar cursante</button></td></tr>` : ''}`;
@@ -492,10 +498,10 @@ export function render(el) {
       ${personas.length ? html`<div class="table-wrap"><table class="tbl tbl--tarjetas is-clickable">
         <thead><tr><th>Nombre</th><th>Función</th><th>Yac. · Sector</th><th>Cursos</th><th>Situación</th></tr></thead>
         <tbody>${personas.map((p) => { const n = nom.get(p.key); return html`<tr data-nom="${n?.id || ''}" tabindex="0">
-          <td data-th="Nombre"><strong>${n?.nombre || p.nombre}</strong></td>
+          <td data-th="Nombre"><strong>${n?.nombre || p.nombre}</strong>${p.cursos.some((x) => x.fuera) ? html` <span class="cap-fuera">Fuera de su programa</span>` : ''}</td>
           <td data-th="Función">${funcionDe(n)}</td>
           <td data-th="Yac. · Sector">${n ? [n.yacimiento, n.sector].filter(Boolean).join(' · ') : ''}</td>
-          <td data-th="Cursos"><div class="cap-chips">${p.cursos.map((x) => html`<span class="dt-tag ${TONO[x.visible] || ''}" title="${ESTADO_TXT[x.visible]}">${nombreCurso(x.curso)}</span>`)}</div></td>
+          <td data-th="Cursos"><div class="cap-chips">${p.cursos.map((x) => html`<span class="dt-tag ${TONO[x.visible] || ''} ${x.fuera ? 'cap-chip-fuera' : ''}" title="${ESTADO_TXT[x.visible]}${x.fuera ? ' · fuera de su programa' : ''}">${nombreCurso(x.curso)}</span>`)}</div></td>
           <td data-th="Situación">${!n ? html`<span class="muted">No figura en la Nómina</span>` : n.estado === 'baja' ? html`<span class="dt-tag dt-falta">Baja</span>` : 'En nómina'}</td></tr>`; })}</tbody></table></div>`
         : html`<p class="vacio">Sin cursantes para mostrar.</p>`}</section>` : ''}
     </div>`);
@@ -524,6 +530,8 @@ function enlazar(el) {
     if (ed) { editarCurso(cursos.find((x) => x.id === ed)); return; }
     const ag = e.target.closest('[data-agregar]')?.dataset.agregar;
     if (ag) { editarCursante(null, cursos.find((x) => x.id === ag)); return; }
+    const irNom = e.target.closest('[data-ir-nom]')?.dataset.irNom;
+    if (irNom) { (await import('./nomina.js')).abrirPersona(irNom); return; }
     const cu = e.target.closest('[data-cursante]')?.dataset.cursante;
     if (cu) { const x = cursantes.find((y) => String(y.id) === cu); if (x) editarCursante(x, cursos.find((y) => y.id === x.capacitacion_id)); return; }
     const nomId = e.target.closest('[data-nom]')?.dataset.nom;

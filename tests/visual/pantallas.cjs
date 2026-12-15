@@ -277,6 +277,7 @@ const POST = [
     await p.click('[data-cursante]'); await p.waitForTimeout(500); await snap(p, '114d-capacitaciones-cursante');
     await p.keyboard.press('Escape'); await p.waitForTimeout(300);
     await p.click('[data-act="nuevo"]'); await p.waitForTimeout(500); await snap(p, '114e-capacitaciones-nuevo');
+    await p.click('[data-tipo="otros"]'); await p.waitForTimeout(200); await snap(p, '114j-capacitaciones-nuevo-otros');
     await p.keyboard.press('Escape'); await p.waitForTimeout(300);
     // lector con permiso Dotación: Nómina en solo lectura
     await p.evaluate(async () => { const st = await import('/src/lib/store.js'); st.state.isStaff = false; st.state.isDotacion = true; st.set({}); });
