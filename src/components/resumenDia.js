@@ -18,7 +18,7 @@ const DESTINOS = {
   'sup-ingresos': async () => (await import('./paraHoy.js')).irA('sup-ingresos'),
 };
 
-function franja(items, { chico = false } = {}) {
+function franja(items, { chico = false, extra = '' } = {}) {
   const hoy = todayISO();
   const nombre = nombreCorto(state.session?.user?.email);
   return html`<section class="rd ${chico ? 'rd--chico' : ''}" aria-label="Resumen del día">
@@ -27,13 +27,14 @@ function franja(items, { chico = false } = {}) {
       const cuerpo = html`<i class="rd-ico">${icono(it.icono)}</i><span class="rd-txt"><b class="rd-n">${it.n}</b><span class="rd-t">${it.titulo}</span><small>${it.sub}</small></span>`;
       const cls = `rd-it ${it.tono ? `rd-it--${it.tono}` : ''}`;
       return DESTINOS[it.k] ? html`<button type="button" class="${cls}" data-resumen="${it.k}">${cuerpo}</button>` : html`<div class="${cls}">${cuerpo}</div>`;
-    })}</div></section>`;
+    })}</div>${extra}</section>`;
 }
 
-export function resumenDiaRRHH() {
+// extra: lo que se suma debajo de las tarjetas (en Posiciones, los pendientes de "Para hoy")
+export function resumenDiaRRHH({ extra = '' } = {}) {
   if (!state.isStaff) return '';
   return franja(resumenRRHH({ candidates: state.candidates, positions: state.positions, evaluaciones: state.evaluaciones || [], hoy: todayISO(),
-    faltaPre: (c) => preingresoProgress(c).missing.length > 0, clinica: clinicaCanon }));
+    faltaPre: (c) => preingresoProgress(c).missing.length > 0, clinica: clinicaCanon }), { extra });
 }
 export function resumenDiaSupervisor() {
   return franja(resumenSupervisor({ mis: state.misEntrevistas || [], sillas: state.misSillas || [], hoy: todayISO() }), { chico: true });

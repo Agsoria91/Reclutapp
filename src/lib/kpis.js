@@ -1,5 +1,6 @@
 // Cálculos puros (sin DOM) para Posiciones y Candidatos PP.
 import { daysBetween, norm } from './format.js';
+import { inicioProceso } from './impacto.js';
 
 export const countBy = (rows, fn) => {
   const m = new Map();
@@ -76,18 +77,19 @@ export function sectorMatches(servicio, sector) {
   return a === b || b.startsWith(a) || a.startsWith(b) || (a === 'tlm' && b.startsWith('cda'));
 }
 
-export function candidateKpis(cands, stageMap, positions, today) {
+export function candidateKpis(cands, stageMap, positions, today, historial = []) {
   const porEtapa = new Map();
   for (const c of cands) porEtapa.set(c.stage, (porEtapa.get(c.stage) || 0) + 1);
   const activos = cands.filter((c) => isActive(c, stageMap));
   const ingresados = cands.filter((c) => c.stage === 'ingresado');
   const cancelados = cands.filter((c) => c.stage === 'cancelado');
 
+  // El proceso corre desde la entrevista o la primera silla (CV recibido es stock; criterio del usuario, 10/12/2026)
   const diasActivos = activos
-    .map((c) => daysBetween(c.cv_recibido || c.created_origen, today))
+    .map((c) => { const i = inicioProceso(c, historial); return i && i <= today ? daysBetween(i, today) : null; })
     .filter((d) => d != null && d >= 0);
   const diasIngreso = ingresados
-    .map((c) => daysBetween(c.cv_recibido || c.created_origen, c.fecha_ingreso))
+    .map((c) => { const i = inicioProceso(c, historial); return i && c.fecha_ingreso ? daysBetween(i, c.fecha_ingreso) : null; })
     .filter((d) => d != null && d >= 0);
   const avg = (a) => (a.length ? Math.round(a.reduce((s, x) => s + x, 0) / a.length) : null);
 

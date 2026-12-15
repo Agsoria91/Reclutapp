@@ -47,6 +47,7 @@ p.vacio.small { padding: 12px 10px; font-size: 12.5px; }
 /* Resumen del día (franja de saludo con los números del día según el rol) */
 .rd { background: var(--ir-card); border: 1px solid var(--ir-line); border-radius: 14px; padding: 14px 16px; display: grid; grid-template-columns: 210px 1fr; gap: 16px; align-items: center; }
 .rd--chico { grid-template-columns: 190px 1fr; }
+.rd-hoy { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-top: 1px solid var(--ir-line); padding-top: 12px; }
 .rd-hola b { display: block; font: 700 19px/1.2 inherit; color: var(--ir-osc); }
 .rd-hola span { color: var(--text-2); font-size: 13px; }
 .rd-items { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
@@ -67,6 +68,8 @@ button.rd-it:focus-visible { outline: 2px solid var(--ir-pri); outline-offset: 2
   .rd-items { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 2px; }
   .rd-it { flex: 0 0 47%; scroll-snap-align: start; padding: 9px 10px; }
   .rd-ico { display: none; }
+  .rd-hoy { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; }
+  .rd-hoy .hoy, .rd-hoy .para-hoy-tit { flex: none; white-space: nowrap; }
 }
 [data-estilo="iris"][data-theme="dark"] .rd-hola b { color: #A8E0C0; }
 [data-estilo="iris"][data-theme="dark"] .rd-it--aviso .rd-ico { color: #F0B860; }

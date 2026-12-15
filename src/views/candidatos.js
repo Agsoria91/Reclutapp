@@ -89,9 +89,9 @@ export function render(el) {
 
   const today = todayISO();
   const all = filterRows(null);
-  const k = candidateKpis(all, state.stageMap, positionsForFilters(), today);
+  const k = candidateKpis(all, state.stageMap, positionsForFilters(), today, state.historial || []);
   // los cuadros clickeables muestran sus totales sin el filtro de etapa
-  const kg = candidateKpis(filterRows('stage'), state.stageMap, positionsForFilters(), today);
+  const kg = candidateKpis(filterRows('stage'), state.stageMap, positionsForFilters(), today, state.historial || []);
   const grupo = grupoActivo();
   const staff = state.isStaff;
   const pv = pivot(all, repVal[repFilas], repVal[repCols]);
@@ -129,7 +129,7 @@ export function render(el) {
       sub: html`de <b>${fmtInt(kg.total)}</b> candidatos` },
     { icono: 'alta', label: 'Ingresados', valor: kg.ingresados, id: 'c-ing', tono: 'ok', act: 'ingresados', sel: grupo === 'ingresados', sub: `${kg.conversion}% de conversión` },
     { icono: 'cobertura', label: 'Avance vs necesidad', valor: pct(k.cubiertas, k.necesidad), sufijo: '%', id: 'c-av', barra: pct(k.cubiertas, k.necesidad), sub: html`<b>${k.cubiertas}</b> de ${k.necesidad} sillas cubiertas` },
-    { icono: 'reloj', label: 'Días promedio postulado', valor: k.diasPromedioActivos ?? '—', id: 'c-dias', sub: `CV → ingreso: ${k.diasPromedioIngreso ?? '—'} días` },
+    { icono: 'reloj', label: 'Días promedio en proceso', valor: k.diasPromedioActivos ?? '—', id: 'c-dias', sub: `entrevista → ingreso: ${k.diasPromedioIngreso ?? '—'} días` },
   ])}
   ${mTabs('candidatos', [...(staff ? [['listado', 'Listado']] : []), ['graficos', 'Gráficos'], ['reporte', 'Reporte']], tab)}
   <div class="m-cuerpo">
