@@ -118,6 +118,16 @@ const POST = [
   // pantallas y paneles adicionales
   const abrir = async (js, name) => { await p.evaluate(js); await p.waitForTimeout(700); await snap(p, name); await p.keyboard.press('Escape'); await p.waitForTimeout(300); await p.evaluate(async () => { (await import('/src/components/ui.js')).closeDrawer(); document.querySelectorAll('dialog').forEach((d) => d.remove()); }); };
   await go(p, 'posiciones'); await abrir(async () => { (await import('/src/views/posiciones.js')).openEditor('p1'); }, '30-editor-silla');
+  await abrir(async () => {
+    const st = (await import('/src/lib/store.js')).state;
+    const v = st.positions.find((x) => !x.candidato_nombre && x.stage !== 'cancelado');
+    const m = await import('/src/components/movimientoInterno.js');
+    const r = m.cubrirConMovimiento(v);
+    const n = st.nomina.find((x) => x.estado === 'activo');
+    const inp = r.querySelector('#mi-persona'); inp.value = [...r.querySelectorAll('#mi-personas option')].find((o) => o.value.startsWith(n.nombre)).value;
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    const rb = r.querySelector('input[value="nueva_silla"]'); rb.checked = true; rb.dispatchEvent(new Event('change', { bubbles: true }));
+  }, '117-silla-movimiento-interno');
   await go(p, 'candidatos'); await abrir(async () => { (await import('/src/components/avisos.js')).openAvisoDrawer('c1'); }, '31-aviso');
   await abrir(async () => { (await import('/src/components/avisos.js')).openPlantillas(); }, '32-plantillas');
   await abrir(async () => { (await import('/src/views/candidatos.js')).openCandidate(null); }, '33-nuevo-candidato');

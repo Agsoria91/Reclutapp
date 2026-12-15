@@ -430,7 +430,7 @@ export function openEditor(id) {
       </div>
       ${p.id ? html`<div class="seat-actions">
         <button type="button" class="btn btn--primary" data-act="assign">${p.candidato_nombre ? 'Cambiar candidato' : 'Sentar candidato'}</button>
-        ${p.candidato_nombre ? html`<button type="button" class="btn btn--ghost" data-act="free">Liberar silla</button>` : ''}
+        ${p.candidato_nombre ? html`<button type="button" class="btn btn--ghost" data-act="free">Liberar silla</button>` : html`<button type="button" class="btn btn--ghost" data-act="mov-interno">Cubrir con movimiento interno</button>`}
       </div>` : ''}
     </div>
     ${p.id ? ternaBox(p) : ''}
@@ -513,6 +513,12 @@ export function openEditor(id) {
   root.addEventListener('click', async (e) => {
     const act = e.target.closest('[data-act]')?.dataset.act;
     if (act === 'assign') { closeDrawer(); openAssignFromPosition(p); }
+    if (act === 'mov-interno') {
+      closeDrawer();
+      const { cubrirConMovimiento } = await import('../components/movimientoInterno.js');
+      cubrirConMovimiento(p, { alTerminar: (r) => { if (r?.nueva_silla) openEditor(r.nueva_silla); } });
+      return;
+    }
     if (act === 'hist-est' || act === 'hist-real') {
       root.querySelector('.hist-body').innerHTML = String(historialSilla(p, { compacto: true, conEstimados: act === 'hist-est' }));
       return;
