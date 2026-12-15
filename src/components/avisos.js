@@ -196,16 +196,19 @@ export function openAvisoDrawer(id, { tipo, cambio, motivo } = {}) {
 }
 
 // Barra de la ficha del candidato: enviar WhatsApp / mail en cualquier momento
-export function avisoBar(c) {
+// Ficha del candidato: estado del aviso (etiqueta del encabezado) y botones compactos.
+export function avisoEstado(c) {
   const ult = avisosDe(c).sort((a, b) => b.enviado_at.localeCompare(a.enviado_at))[0];
-  const pend = tipoSugerido(c) && !avisosDe(c).some((a) => a.tipo === tipoSugerido(c));
-  return html`<div class="aviso-bar">
-    <button type="button" class="btn btn--primary btn--sm" data-aviso-open="${c.id}" ${raw(telWhatsApp(c.telefono) ? '' : 'title="Sin celular válido: igual podés mandar mail"')}>Enviar WhatsApp</button>
-    <button type="button" class="btn btn--sm" data-aviso-open="${c.id}">Enviar mail</button>
+  const pend = !!tipoSugerido(c) && !avisosDe(c).some((a) => a.tipo === tipoSugerido(c));
+  const ultTxt = ult ? `Último aviso: ${ult.tipo === 'propuesta' ? 'propuesta' : canalTxt(ult.canal).toLowerCase()} · ${fmtDate(ult.enviado_at)}` : 'Todavía no se le envió ningún aviso.';
+  return { pend, ult, ultTxt, fecha: ult ? fmtDate(ult.enviado_at) : '' };
+}
+export function avisoAcciones(c) {
+  return html`<span class="fh-acc">
+    <button type="button" class="btn btn--sm" data-aviso-open="${c.id}" ${raw(telWhatsApp(c.telefono) ? '' : 'title="Sin celular válido: igual podés mandar mail"')}>WhatsApp</button>
+    <button type="button" class="btn btn--sm" data-aviso-open="${c.id}">Mail</button>
     ${c.stage === 'proximo_ingreso' || c._silla?.stage === 'proximo_ingreso' ? html`<button type="button" class="btn btn--sm" data-propuesta="${c.id}">Propuesta</button>` : ''}
-    ${pend ? html`<span class="tag tag--late">aviso pendiente</span>` : ''}
-    <span class="small muted">${ult ? `Último aviso: ${ult.tipo === 'propuesta' ? 'propuesta' : canalTxt(ult.canal).toLowerCase()} · ${fmtDate(ult.enviado_at)}` : 'Todavía no se le envió ningún aviso.'}</span>
-  </div>`;
+  </span>`;
 }
 
 // Después de cambiar la etapa en cualquier pantalla: ofrecer avisar
