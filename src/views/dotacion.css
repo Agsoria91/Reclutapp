@@ -49,11 +49,3 @@
 .dt-rev-g ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
 .dt-rev-g li { font-size: 13px; }
 .dt-rev-acc { display: flex; justify-content: flex-end; padding-top: 8px; border-top: 1px solid var(--line); }
-/* Corregir en la Evolución (RRHH) */
-.dt-aj-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px 10px; align-items: end; margin-bottom: 10px; }
-.dt-aj-form label { display: grid; gap: 4px; font-size: 12.5px; color: var(--text-2); }
-.dt-aj-form .dt-aj-nota { grid-column: span 2; }
-.dt-aj-form select, .dt-aj-form input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); min-width: 0; }
-.dt-aj-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.dt-aj-lista li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 10px; background: var(--surface-2); border-radius: 8px; }
-.dt-aj-lista small { display: block; }

@@ -50,11 +50,13 @@ export function openCandidate(id, { volver, pane, lista } = {}) {
 
   const enNomina = nominaDe(c);
   if (enNomina) {
-    import('../../components/historialDotacion.js').then(async ({ historialDe }) => {
-      const box = root.querySelector('#cand-est div'); if (!box) return;
+    const pintarEst = () => import('../../components/historialDotacion.js').then(async ({ historialDe }) => {
+      const box = root.querySelector('#cand-est > :not(h3)'); if (!box) return;
       try { box.outerHTML = String(await historialDe(enNomina.dni)); } catch (err) { box.textContent = err.message; }
     });
-    import('../../components/capacitacionesPersona.js').then(({ llenarCapacitaciones }) => llenarCapacitaciones(root.querySelector('#cand-cap div'), enNomina.dni));
+    pintarEst();
+    import('../../components/movimientosPersona.js').then(({ montarMovimientos }) => montarMovimientos(root.querySelector('#cand-mov div'), enNomina.dni, { alCambiar: pintarEst }));
+    import('../../components/capacitacionesPersona.js').then(({ llenarCapacitaciones }) => llenarCapacitaciones(root.querySelector('#cand-cap div'), enNomina.dni, { editable: { nombre: enNomina.nombre } }));
   }
   const form = root.querySelector('#cand-form');
   const verPane = (k) => {

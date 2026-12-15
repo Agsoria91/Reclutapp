@@ -19,3 +19,14 @@
 .cap-persona li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; padding: 8px 10px; background: var(--surface-2); border-radius: var(--radius-sm, 8px); }
 .cap-persona li small { display: block; margin-top: 2px; }
 .cap-persona-res { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.dt-tl .dt-tl-ajuste::before { background: var(--st-orange, #E8A33D); border-color: var(--st-orange, #E8A33D); }
+/* Movimientos cargados a mano */
+.mv-lista { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+.mv-lista li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 6px 10px; background: var(--surface-2); border-radius: 8px; }
+.mv-lista small { display: block; }
+.mv-acc { display: flex; gap: 4px; flex-shrink: 0; }
+.mv-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px 10px; align-items: end; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+.mv-form label { display: grid; gap: 4px; font-size: 12.5px; color: var(--text-2); }
+.mv-form .mv-nota { grid-column: span 2; }
+.mv-form select, .mv-form input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); min-width: 0; }
+.mv-botones { display: flex; gap: 6px; justify-content: flex-end; grid-column: 1 / -1; }
