@@ -16,6 +16,9 @@ import { ESPECIALIDADES, nombreEsp, TIPOS, ESTADOS_SEG, SEG_TXT, RESULTADO_TXT, 
 import { cargarCapacitaciones, capDatos, calcularPlan as calcPlan } from '../lib/capacitacionesDatos.js';
 const calcularPlan = () => calcPlan({ cursos, cursantes, matriz, participantes, seguimiento });
 
+/** Función de la persona en la Nómina (si falta, el título o el puesto). */
+const funcionDe = (n) => n?.funcion || n?.titling || n?.puesto || '';
+
 const K = 'reclutapp.capacitaciones.';
 const DIMS = ['programa', 'yacimiento', 'estado'];
 let cursos = null; let cursantes = null; let matriz = []; let participantes = []; let seguimiento = []; let error = null;
@@ -234,7 +237,7 @@ function editarCursante(x, curso) {
   const nuevo = !x;
   const ya = new Set((cursantes || []).filter((y) => y.capacitacion_id === curso.id).map((y) => y.dni));
   const opciones = new Map((state.nomina || []).filter((n) => dig(n.dni) && !ya.has(dig(n.dni)))
-    .map((n) => [`${n.nombre} · ${[n.puesto || n.funcion, n.yacimiento].filter(Boolean).join(' · ')}${n.estado === 'baja' ? ' (baja)' : ''}`, n]));
+    .map((n) => [`${n.nombre} · ${[funcionDe(n), n.yacimiento].filter(Boolean).join(' · ')}${n.estado === 'baja' ? ' (baja)' : ''}`, n]));
   const root = openDrawer(html`<form id="cap-cs" class="form-grid">
       ${nuevo ? html`${field('Persona de la Nómina', 'persona', '', { required: true, span: 2, list: 'cap-personas' })}
         <datalist id="cap-personas">${[...opciones.keys()].sort().map((k) => html`<option value="${k}"></option>`)}</datalist>` : ''}
@@ -297,7 +300,7 @@ function abrirPersonaPlan(p) {
         ${n ? html`<button type="button" class="btn btn--ghost" data-act="ver-nom">Ver en la Nómina</button>` : ''}
         <button type="button" class="btn btn--ghost" data-close>Cancelar</button>
         <button type="submit" class="btn btn--primary">Guardar</button></div>` : n ? html`<div class="form-actions"><span class="spacer"></span><button type="button" class="btn btn--ghost" data-act="ver-nom">Ver en la Nómina</button></div>` : ''}
-    </form>`, { title: n?.nombre || p.nombre || 'Participante', sub: [n?.yacimiento, n?.sector, n?.puesto || n?.funcion].filter(Boolean).join(' · ') || 'No figura en la Nómina', wide: true });
+    </form>`, { title: n?.nombre || p.nombre || 'Participante', sub: [n?.yacimiento, n?.sector, funcionDe(n)].filter(Boolean).join(' · ') || 'No figura en la Nómina', wide: true });
   root.querySelector('[data-act="ver-nom"]')?.addEventListener('click', async () => { closeDrawer(); (await import('./nomina.js')).abrirPersona(n.id); });
   root.querySelector('[data-act="quitar-part"]')?.addEventListener('click', async () => {
     if (!(await confirmDialog(`¿Quitar a ${p.nombre || 'esta persona'} del programa? Se borra su seguimiento cargado a mano.`, { ok: 'Quitar', danger: true }))) return;
@@ -324,7 +327,7 @@ function abrirPersonaPlan(p) {
 function agregarParticipante() {
   const ya = new Set(participantes.map((p) => p.dni));
   const opciones = new Map((state.nomina || []).filter((n) => n.estado === 'activo' && dig(n.dni) && !ya.has(dig(n.dni)))
-    .map((n) => [`${n.nombre} · ${[n.puesto || n.funcion, n.yacimiento].filter(Boolean).join(' · ')}`, n]));
+    .map((n) => [`${n.nombre} · ${[funcionDe(n), n.yacimiento].filter(Boolean).join(' · ')}`, n]));
   const root = openDrawer(html`<form id="cap-np" class="form-grid">
       ${field('Persona de la Nómina', 'persona', '', { required: true, span: 2, list: 'cap-np-l' })}
       <datalist id="cap-np-l">${[...opciones.keys()].sort().map((k) => html`<option value="${k}"></option>`)}</datalist>
@@ -375,7 +378,7 @@ function vistaPersonas(lista, nom, staff) {
     ${lista.length ? html`<div class="table-wrap"><table class="tbl tbl--tarjetas is-clickable">
       <thead><tr><th>Persona</th><th>Especialidad</th><th class="num">Nivel objetivo</th><th>Cursos de su nivel</th><th class="num">Cumplidos</th><th>Adicional</th></tr></thead>
       <tbody>${lista.map((p) => { const n = nom.get(p.dni); return html`<tr data-persona="${p.dni}" tabindex="0">
-        <td data-th="Persona"><strong>${n?.nombre || p.nombre || '—'}</strong> <small class="muted">${n ? [n.yacimiento, n.sector].filter(Boolean).join(' · ') : 'no figura en la Nómina'}${p.estado && p.estado !== 'activo' ? ` · ${p.estado}` : ''}</small></td>
+        <td data-th="Persona"><strong>${n?.nombre || p.nombre || '—'}</strong> <small class="muted">${n ? [funcionDe(n), n.yacimiento, n.sector].filter(Boolean).join(' · ') : 'no figura en la Nómina'}${p.estado && p.estado !== 'activo' ? ` · ${p.estado}` : ''}</small></td>
         <td data-th="Especialidad">${nombreEsp(p.especialidad)}</td><td data-th="Nivel objetivo" class="num">${p.nivel_objetivo}</td>
         <td data-th="Cursos de su nivel"><span class="cap-mini" title="${p.items.map((i) => `${i.m.capacitacion}: ${SEG_TXT[i.estado]}`).join('\n')}">${p.items.map((i) => html`<i class="${TONO_SEG[i.estado] || ''} ${i.estado === 'no aplica' ? 'na' : ''}"></i>`)}</span></td>
         <td data-th="Cumplidos" class="num">${p.cumplidos} de ${p.requeridos}</td>
@@ -413,7 +416,7 @@ export function render(el) {
   }).filter((c) => c.curso);
   const pasa = (c, salvo) => DIMS.every((d) => d === salvo || !filtros[d].size
     || filtros[d].has(d === 'programa' ? c.curso.programa : d === 'estado' ? ESTADO_TXT[c.visible] : c.yacimiento));
-  const vis = filas.filter((c) => pasa(c) && (!q || norm([c.nombre, c.n?.sector, c.n?.yacimiento].join(' ')).includes(q)));
+  const vis = filas.filter((c) => pasa(c) && (!q || norm([c.nombre, c.n?.sector, c.n?.yacimiento, funcionDe(c.n)].join(' ')).includes(q)));
   const opciones = (d) => {
     const m = new Map();
     for (const c of filas.filter((x) => pasa(x, d))) {
@@ -480,16 +483,17 @@ export function render(el) {
             <td class="num">${r.aprobados + r.desaprobados ? `${r.aprobados} de ${r.aprobados + r.desaprobados}` : '—'}</td>
             <td class="num hide-sm">${pct(r.asistencia)}</td><td class="num hide-sm">${nro(r.nota)}</td>
             ${staff ? html`<td class="cap-acc"><button type="button" class="btn btn--ghost btn--sm" data-editar="${c.id}">Editar</button></td>` : ''}</tr>
-          ${ab ? cs.map((x) => html`<tr class="cap-cursante" ${staff ? raw(`data-cursante="${x.id}"`) : ''} data-nom="${x.n?.id || ''}"><td>${x.nombre}${x.n ? html` <small class="muted">${[x.n.yacimiento, x.n.sector].filter(Boolean).join(' · ')}</small>` : html` <small class="muted">no figura en la Nómina</small>`}</td>
+          ${ab ? cs.map((x) => html`<tr class="cap-cursante" ${staff ? raw(`data-cursante="${x.id}"`) : ''} data-nom="${x.n?.id || ''}"><td>${x.nombre}${x.n ? html` <small class="muted">${[funcionDe(x.n), x.n.yacimiento, x.n.sector].filter(Boolean).join(' · ')}</small>` : html` <small class="muted">no figura en la Nómina</small>`}</td>
             <td class="hide-sm"></td><td></td><td class="num"><span class="dt-tag ${TONO[x.visible] || ''}">${ESTADO_TXT[x.visible]}</span></td>
             <td class="num hide-sm">${pct(x.asistencia)}</td><td class="num hide-sm">${nro(x.nota)}</td>${staff ? html`<td></td>` : ''}</tr>`) : ''}
           ${ab && staff ? html`<tr class="cap-cursante cap-agregar"><td colspan="7"><button type="button" class="btn btn--ghost btn--sm" data-agregar="${c.id}">+ Agregar cursante</button></td></tr>` : ''}`;
       })}</tbody></table></div></section>` : ''}
     ${tab === 'cursantes' ? html`<section class="card m-lista">
       ${personas.length ? html`<div class="table-wrap"><table class="tbl tbl--tarjetas is-clickable">
-        <thead><tr><th>Nombre</th><th>Yac. · Sector</th><th>Cursos</th><th>Situación</th></tr></thead>
+        <thead><tr><th>Nombre</th><th>Función</th><th>Yac. · Sector</th><th>Cursos</th><th>Situación</th></tr></thead>
         <tbody>${personas.map((p) => { const n = nom.get(p.key); return html`<tr data-nom="${n?.id || ''}" tabindex="0">
           <td data-th="Nombre"><strong>${n?.nombre || p.nombre}</strong></td>
+          <td data-th="Función">${funcionDe(n)}</td>
           <td data-th="Yac. · Sector">${n ? [n.yacimiento, n.sector].filter(Boolean).join(' · ') : ''}</td>
           <td data-th="Cursos"><div class="cap-chips">${p.cursos.map((x) => html`<span class="dt-tag ${TONO[x.visible] || ''}" title="${ESTADO_TXT[x.visible]}">${nombreCurso(x.curso)}</span>`)}</div></td>
           <td data-th="Situación">${!n ? html`<span class="muted">No figura en la Nómina</span>` : n.estado === 'baja' ? html`<span class="dt-tag dt-falta">Baja</span>` : 'En nómina'}</td></tr>`; })}</tbody></table></div>`
