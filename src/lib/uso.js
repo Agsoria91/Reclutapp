@@ -2,7 +2,7 @@
 // "Consultas" = visitas de quienes no son RRHH (Dirección, supervisores, facilitadores):
 // cada una es una consulta que no tuvo que pasar por RRHH.
 
-export const ROL_USO = { rrhh: 'RRHH', lectura: 'Lectura', supervisor: 'Supervisor', facilitador: 'Facilitador' };
+export const ROL_USO = { rrhh: 'RRHH', lectura: 'Lectura', supervisor: 'Supervisor', facilitador: 'Facilitador', ot: 'OT' };
 
 export const PANTALLA_USO = {
   mapa: 'Mapa', impacto: 'Impacto', posiciones: 'Posiciones', candidatos: 'Candidatos', cargacv: 'Carga rápida de CVs', misentrevistas: 'Mis entrevistas', missillas: 'Mis sillas',

@@ -9,7 +9,8 @@ import { openDrawer, closeDrawer, toast, confirmDialog, field, pickField, formDa
 
 const etiqueta = (n) => [n.nombre, n.puesto || n.funcion, n.yacimiento].filter(Boolean).join(' · ');
 
-export function cubrirConMovimiento(p, { alTerminar } = {}) {
+// solicitud = true (OT): no se aplica; queda como pedido para que RRHH lo apruebe
+export function cubrirConMovimiento(p, { alTerminar, solicitud = false } = {}) {
   const activos = (state.nomina || []).filter((n) => n.estado === 'activo')
     .sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), 'es'));
   const usadas = new Map();
@@ -24,7 +25,7 @@ export function cubrirConMovimiento(p, { alTerminar } = {}) {
   const mesObj = (d) => (d ? String(d).slice(0, 7) : '');
 
   const root = openDrawer(html`
-    <form id="mi-form" class="form-grid mi-form">
+    <form id="mi-form" class="form-grid mi-form" ${solicitud ? html`data-ot` : ''}>
       <label class="field field--wide" for="mi-persona"><span>Persona de la Nómina</span>
         <input id="mi-persona" list="mi-personas" required autocomplete="off" placeholder="Buscar por nombre, puesto o yacimiento">
         <datalist id="mi-personas">${[...porEtiqueta.keys()].map((e) => html`<option value="${e}"></option>`)}</datalist>
@@ -37,13 +38,13 @@ export function cubrirConMovimiento(p, { alTerminar } = {}) {
         <label><input type="radio" name="decision" value="optimiza"> Se optimiza (no se repone)</label>
       </fieldset>
       <div class="mi-nueva field--wide form-grid" hidden></div>
-      <div class="mi-opt field--wide" hidden>${field('Motivo / nota', 'nota', '', { type: 'textarea', span: 2 })}</div>
+      ${solicitud ? field('Motivo del pedido', 'motivo', '', { type: 'textarea', span: 2, required: true }) : html`<div class="mi-opt field--wide" hidden>${field('Motivo / nota', 'nota', '', { type: 'textarea', span: 2 })}</div>`}
       <div class="form-actions field--wide">
         <span class="spacer"></span>
         <button type="button" class="btn btn--ghost" data-close>Cancelar</button>
         <button type="submit" class="btn btn--primary" data-mi-ok disabled>Registrar movimiento</button>
       </div>
-    </form>`, { title: 'Cubrir con movimiento interno', sub: [p.puesto, p.sector, p.yacimiento].filter(Boolean).join(' · ') });
+    </form>`, { title: solicitud ? 'Proponer movimiento interno' : 'Cubrir con movimiento interno', sub: [p.puesto, p.sector, p.yacimiento].filter(Boolean).join(' · ') });
 
   const form = root.querySelector('#mi-form');
   const $ = (s) => root.querySelector(s);
@@ -72,11 +73,11 @@ export function cubrirConMovimiento(p, { alTerminar } = {}) {
   const refrescar = () => {
     const d = decision();
     $('.mi-nueva').hidden = d !== 'nueva_silla';
-    $('.mi-opt').hidden = d !== 'optimiza';
+    if ($('.mi-opt')) $('.mi-opt').hidden = d !== 'optimiza';
     for (const el of $('.mi-nueva').querySelectorAll('select, input, textarea')) el.disabled = d !== 'nueva_silla';
     const ok = $('[data-mi-ok]');
     ok.disabled = !persona || !d;
-    ok.textContent = d === 'nueva_silla' ? 'Aprobar y abrir silla' : 'Registrar movimiento';
+    ok.textContent = solicitud ? 'Enviar a RRHH' : d === 'nueva_silla' ? 'Aprobar y abrir silla' : 'Registrar movimiento';
   };
 
   $('#mi-persona').addEventListener('input', (e) => {
@@ -110,6 +111,17 @@ export function cubrirConMovimiento(p, { alTerminar } = {}) {
       nueva = {};
       for (const [k, v] of Object.entries(d)) if (k.startsWith('n_')) nueva[k.slice(2)] = v;
       if (nueva.fecha_objetivo) nueva.fecha_objetivo += '-01';
+    }
+    if (solicitud) {
+      const { error } = await sb.rpc('solicitar_ot', {
+        p_tipo: 'movimiento', p_position: p.id, p_nomina: persona.id, p_motivo: d.motivo,
+        p_datos: { fecha: d.fecha, decision: dec, ...(nueva ? { nueva } : {}) },
+      });
+      if (error) return toast(error.message, 'error');
+      toast('Pedido enviado a RRHH', 'ok');
+      closeDrawer();
+      await loadAll({ silent: true });
+      return;
     }
     const texto = dec === 'nueva_silla'
       ? `${persona.nombre} pasa a "${p.puesto}" (${p.yacimiento || ''}) y se abre una nueva silla de "${nueva.puesto}" en ${nueva.yacimiento} para reemplazarlo. ¿Aprobás?`

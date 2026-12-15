@@ -22,6 +22,7 @@ import { pintarYacimientos } from './lib/coloresYac.js';
 import { initDetalleGrafico } from './components/detalleGrafico.js';
 import { initModerno } from './components/moderno.js';
 import { initAuditoria } from './components/auditoria.js';
+import { activarSoloLectura } from './components/soloLectura.js';
 
 const abrirClave = async () => (await import('./views/usuarios.js')).openChangePassword();
 let tituloBase = document.title; // título de la pestaña sin el contador de pendientes
@@ -33,7 +34,7 @@ const ROUTES = {
   impacto: { load: () => import('./views/impacto.js'), label: 'Impacto' },
   dotacion: { load: () => import('./views/dotacion.js'), label: 'Evolución' },
   postulaciones: { load: () => import('./views/postulaciones.js'), label: 'Postulaciones', staff: true },
-  cargacv: { load: () => import('./views/cargaRapida.js'), label: 'Carga rápida de CVs', staff: true, padre: 'candidatos' },
+  cargacv: { load: () => import('./views/cargaRapida.js'), label: 'Carga rápida de CVs', staff: true, rrhh: true, padre: 'candidatos' },
   postular: { load: () => import('./views/postular.js'), bare: true, publico: true },
   misentrevistas: { load: () => import('./views/misEntrevistas.js'), label: 'Mis entrevistas', entrev: true },
   missillas: { load: () => import('./views/misSillas.js'), label: 'Mis sillas', entrev: true },
@@ -46,13 +47,13 @@ const ROUTES = {
   legajos: { load: () => import('./views/legajos.js'), label: 'Legajos', staff: true },
   nomina: { load: () => import('./views/nomina.js'), label: 'Nómina', dot: true },
   capacitaciones: { load: () => import('./views/capacitaciones.js'), label: 'Capacitaciones', dot: true },
-  importar: { load: () => import('./views/importar.js'), label: 'Importar', staff: true },
-  usuarios: { load: () => import('./views/usuarios.js'), label: 'Usuarios', staff: true },
-  revisar: { load: () => import('./views/revisar.js'), label: 'Revisar datos', staff: true },
+  importar: { load: () => import('./views/importar.js'), label: 'Importar', staff: true, rrhh: true },
+  usuarios: { load: () => import('./views/usuarios.js'), label: 'Usuarios', staff: true, rrhh: true },
+  revisar: { load: () => import('./views/revisar.js'), label: 'Revisar datos', staff: true, rrhh: true },
   presentar: { load: () => import('./views/presentar.js'), bare: true },
   reunion: { load: () => import('./views/reunion.js'), bare: true },
   historial: { load: () => import('./views/historial.js'), bare: true, staff: true },
-  novedades: { load: () => import('./views/novedades.js'), label: 'Novedades', staff: true },
+  novedades: { load: () => import('./views/novedades.js'), label: 'Novedades', staff: true, rrhh: true },
   parte: { load: () => import('./views/parte.js'), label: 'Parte diario', fac: true },
   sillas: { load: () => import('./views/misSillas.js'), label: 'Posiciones', fac: true },
   login: { load: () => import('./views/login.js') },
@@ -135,8 +136,8 @@ new MutationObserver(() => { if (!rotPend) { rotPend = true; queueMicrotask(() =
 const INFERIOR = ['posiciones', 'candidatos', 'entrevistas', 'nomina', 'mapa'];
 
 // Quién puede entrar a cada sección
-const permitida = (r) => (r.publico ? true : r.fac ? state.isFacilitador : r.entrev ? state.isEntrevistador : state.canRead && (r.dot ? state.isStaff || state.isDotacion : !r.staff || state.isStaff));
-const rolTxt = () => (state.isStaff ? (state.isLiquidador ? 'RRHH · Liquidador' : 'RRHH') : state.canRead ? ['Lectura', state.isSeguimiento && 'Seguimiento', state.isDotacion && 'Dotación'].filter(Boolean).join(' · ') : state.isEntrevistador ? 'Entrevistador' : state.isFacilitador ? 'Facilitador' : 'Sin permisos');
+const permitida = (r) => (r.publico ? true : r.fac ? state.isFacilitador : r.entrev ? state.isEntrevistador : state.canRead && !(r.rrhh && state.isOT) && (r.dot ? state.isStaff || state.isDotacion : !r.staff || state.isStaff));
+const rolTxt = () => (state.isOT ? 'OT' : state.isStaff ? (state.isLiquidador ? 'RRHH · Liquidador' : 'RRHH') : state.canRead ? ['Lectura', state.isSeguimiento && 'Seguimiento', state.isDotacion && 'Dotación'].filter(Boolean).join(' · ') : state.isEntrevistador ? 'Entrevistador' : state.isFacilitador ? 'Facilitador' : 'Sin permisos');
 const inicio = () => (state.canRead ? '#/posiciones' : state.isEntrevistador ? '#/misentrevistas' : state.isFacilitador ? '#/parte' : '#/login');
 const habilitado = () => state.canRead || state.isEntrevistador || state.isFacilitador;
 
@@ -187,7 +188,7 @@ function shell(name) {
   </header>
   <div class="menu-velo" data-menu-cerrar></div>
   ${state.canRead && !state.isStaff && name !== 'login' ? html`<div class="public-banner">Vista de lectura · sin datos personales ni sueldos. Uso interno EFiS / Tecpetrol.</div>` : ''}
-  ${state.isStaff && (diasDesdeRespaldo() == null || diasDesdeRespaldo() >= 7) ? html`<div class="backup-banner">
+  ${state.isStaff && !state.soloLectura && (diasDesdeRespaldo() == null || diasDesdeRespaldo() >= 7) ? html`<div class="backup-banner">
     ${diasDesdeRespaldo() == null ? 'Todavía no descargaste un respaldo desde esta computadora.' : `Hace ${diasDesdeRespaldo()} días que no descargás un respaldo.`}
     Conviene guardar uno por semana en el OneDrive/Drive de RRHH.
     <button class="btn btn--sm" data-act="respaldo">Descargar respaldo</button></div>` : ''}
@@ -284,6 +285,7 @@ function route() {
 // público y el ingreso no cargan el código de RRHH).
 function draw() {
   if (!current.container) return;
+  activarSoloLectura(state.soloLectura);
   const r = ROUTES[current.name];
   if (!r.view) {
     const pedido = current;
