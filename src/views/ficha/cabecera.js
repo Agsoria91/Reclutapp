@@ -7,6 +7,7 @@ import { diasEnEtapa } from '../../lib/kpis.js';
 import { puntajeGrupo } from '../../lib/evaluacion.js';
 import { colorYac } from '../../lib/coloresYac.js';
 import { proximoPaso as pasoDe, tieneVinculo } from '../../lib/fichaReglas.js';
+import { avisoEstado, avisoAcciones } from '../../components/avisos.js';
 
 export const proximoPaso = (c, today = todayISO()) => pasoDe(c, today);
 
@@ -35,6 +36,12 @@ function chipVinculo(c) {
     : html`<span class="fh-chip fh-chip--aviso" title="${c.vinculo_interno} · requiere autorización corporativa">Vínculo interno</span>`;
 }
 
+function chipAviso(c) {
+  const a = avisoEstado(c);
+  if (a.pend) return html`<span class="fh-chip fh-chip--aviso" title="${a.ultTxt}">Aviso pendiente</span>`;
+  return a.ult ? html`<span class="fh-chip" title="${a.ultTxt}">Último aviso ${a.fecha}</span>` : '';
+}
+
 export function cabeceraFicha(c, nav) {
   const yac = c._silla?.yacimiento || c.area;
   const d = diasEnEtapa(c, todayISO());
@@ -47,16 +54,17 @@ export function cabeceraFicha(c, nav) {
       <div class="fh-chips"><span class="fh-chip fh-chip--etapa">${state.stageMap[c.stage]?.label || c.stage}</span>
         ${d?.agendado ? html`<span class="fh-chip">Turno ${dmy(d.agendado)}</span>` : d ? html`<span class="fh-chip fh-chip--${d.nivel}" title="Días en la etapa y plazo">${d.dias} ${d.dias === 1 ? 'día' : 'días'} · plazo ${d.plazo}</span>` : ''}
         ${silla ? html`<span class="fh-chip ${c._silla ? '' : 'fh-chip--vacia'}">${silla}</span>` : ''}
-        ${chipVinculo(c)}</div></div>
+        ${chipVinculo(c)}${chipAviso(c)}</div></div>
     ${nav ? html`<div class="fh-nav" role="group" aria-label="Pasar de candidato"><button type="button" class="icon-btn" data-nav="-1" aria-label="Candidato anterior" title="Anterior (←)" ${nav.i === 0 ? 'disabled' : ''}>‹</button><span>${nav.i + 1} de ${nav.n}</span><button type="button" class="icon-btn" data-nav="1" aria-label="Candidato siguiente" title="Siguiente (→)" ${nav.i === nav.n - 1 ? 'disabled' : ''}>›</button></div>` : ''}
     ${pts ? html`<div class="fh-pts fh-pts--${pts.tono}" title="${pts.varias ? `Promedio de ${pts.calificados} evaluaciones` : 'Puntaje de la evaluación'}"><b>${pts.pct} %</b><small>${pts.nivel}</small></div>` : ''}
   </div>`;
 }
 
 const PASO_PANE = { entrevista: ['evaluacion', 'Evaluación'], examen_medico: ['medico', 'Examen médico'] };
+// Línea bajo el encabezado: próximo paso (si hay) y avisos (WhatsApp, Mail, Propuesta)
 export function proximoPasoBar(c) {
   const paso = proximoPaso(c);
-  if (!paso) return '';
-  const ir = paso === 'Pedir autorización corporativa' ? ['proceso', 'Proceso y silla'] : PASO_PANE[c.stage];
-  return html`<div class="fh-prox"><span class="fh-prox-l">Próximo paso</span><span class="fh-prox-t">${paso}</span>${ir ? html`<button type="button" class="btn btn--sm btn--primary" data-ir-pane="${ir[0]}">Ir a ${ir[1]}</button>` : ''}</div>`;
+  const ir = !paso ? null : paso === 'Pedir autorización corporativa' ? ['proceso', 'Proceso y silla'] : PASO_PANE[c.stage];
+  return html`<div class="fh-prox ${paso ? '' : 'fh-prox--solo'}">${paso ? html`<span class="fh-prox-l">Próximo paso</span><span class="fh-prox-t">${paso}</span>${ir ? html`<button type="button" class="btn btn--sm btn--primary" data-ir-pane="${ir[0]}">Ir a ${ir[1]}</button>` : ''}` : ''}
+    ${avisoAcciones(c)}</div>`;
 }

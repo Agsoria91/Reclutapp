@@ -3,7 +3,8 @@
 import { html, raw } from '../../lib/html.js';
 import { state } from '../../lib/store.js';
 import { MOTIVOS } from '../../lib/motivos.js';
-import { lineaTiempoHtml } from '../../components/lineaTiempo.js';
+import { lineaDeTiempo, PASOS } from '../../lib/lineaTiempo.js';
+import { todayISO } from '../../lib/format.js';
 import { inicioProceso } from '../../lib/impacto.js';
 import { SUBSECTORES } from '../../lib/evaluacion.js';
 import { otrasEntrevistas } from '../../lib/entrevistasPersona.js';
@@ -24,7 +25,6 @@ export function nominaDe(c) {
 export function paneProceso(c, stageOpts) {
   return html`<div class="ficha-pane" data-pane="proceso">
     ${c.id ? etapasLinea(c) : ''}
-    ${c.id ? lineaTiempoHtml(c, { inicio: inicioProceso(c, state.historial || []) }) : ''}
     ${c.id ? html`<div class="seat-box">
       <div><span class="muted">Silla</span>
         <div class="seat-name">${c._silla ? html`${c._silla.puesto} <small class="muted">· ${c._silla.yacimiento} · ${c._silla.sector || ''}</small>` : html`<span class="muted">Sin silla asignada</span>`}</div>
@@ -35,8 +35,8 @@ export function paneProceso(c, stageOpts) {
       </div>
       ${(c._ternas || []).filter((p) => p.candidate_id !== c.id).length ? html`<div class="field--wide small muted">También en la terna de:
         ${(c._ternas || []).filter((p) => p.candidate_id !== c.id).map((p) => html`<span class="chip">${p.puesto} · ${p.yacimiento}${p.candidato_nombre ? ` (principal: ${p.candidato_nombre})` : ''}</span>`)}</div>` : ''}
+      ${entrevistasBox(c)}
     </div>
-    ${entrevistasBox(c)}
     ${nominaDe(c) ? html`<section class="nv-nom" id="cand-est"><h3 class="nv-sub">Historial en la estructura (SAP)</h3><div class="muted small">Cargando…</div></section>
       <section class="nv-nom" id="cand-mov"><h3 class="nv-sub">Movimientos</h3><div class="muted small">Cargando…</div></section>
       <section class="nv-nom" id="cand-cap"><h3 class="nv-sub">Capacitaciones</h3><div class="muted small">Cargando…</div></section>` : ''}` : ''}
@@ -92,23 +92,34 @@ export function paneDatos(c) {
 // ---------------------------------------------------------------------------
 function entrevistasBox(c) {
   const otras = otrasEntrevistas(c);
-  return html`<div class="ent-box">
-    <div><span class="muted">Entrevistas de esta persona</span>
-      <div class="ent-lista">
-        <span class="chip is-actual">${[c.area, c.servicio].filter(Boolean).join(' · ') || c.posicion || 'Esta entrevista'} · ${state.stageMap[c.stage]?.label || c.stage}</span>
-        ${otras.map((x) => html`<button type="button" class="chip" data-otra-ent="${x.id}">${[x.area, x.servicio].filter(Boolean).join(' · ') || x.posicion || 'Entrevista'} · ${state.stageMap[x.stage]?.label || x.stage}</button>`)}
-      </div>
-    </div>
-    <button type="button" class="btn" data-act="nueva-ent">＋ Nueva entrevista</button>
+  return html`<div class="ent-fila">
+    <span class="muted">Entrevistas</span>
+    <span class="ent-lista">
+      <span class="chip is-actual">${[c.area, c.servicio].filter(Boolean).join(' · ') || c.posicion || 'Esta entrevista'} · ${state.stageMap[c.stage]?.label || c.stage}</span>
+      ${otras.map((x) => html`<button type="button" class="chip" data-otra-ent="${x.id}">${[x.area, x.servicio].filter(Boolean).join(' · ') || x.posicion || 'Entrevista'} · ${state.stageMap[x.stage]?.label || x.stage}</button>`)}
+    </span>
+    <button type="button" class="btn btn--sm" data-act="nueva-ent">＋ Nueva entrevista</button>
   </div>`;
 }
 
-// Línea de etapas de la ficha: clic en una etapa la elige (se guarda con "Guardar")
+// Línea de etapas de la ficha, con la fecha real de cada paso y los días entre uno y otro
+// (una sola línea: reemplaza a la barra de etapas + línea de tiempo). Clic en una etapa la elige
+// (se guarda con "Guardar"). El total cuenta el proceso desde la entrevista o la primera silla.
 const ETAPAS_LINEA = () => state.stages.filter((x) => !['sin_candidato', 'cancelado'].includes(x.code));
+const dm = (iso) => iso.split('-').reverse().slice(0, 2).join('/');
 function etapasLinea(c) {
-  return html`<ol class="etapas" aria-label="Etapas">${ETAPAS_LINEA().map((x) => html`<li><button type="button" data-etapa="${x.code}" title="Pasar a ${x.label}">
-    <i aria-hidden="true"></i><span>${x.label}</span></button></li>`)}
-    <li class="etapa-cancel"><button type="button" data-etapa="cancelado"><i aria-hidden="true"></i><span>Cancelado</span></button></li></ol>
+  const lt = lineaDeTiempo(c, { hoy: todayISO(), stageMap: state.stageMap, inicio: inicioProceso(c, state.historial || []) });
+  const porEtapa = new Map(PASOS.map(([campo, , etapa]) => [etapa, lt.pasos.find((p) => p.campo === campo)]));
+  const fecha = (p) => (!p?.fecha ? '' : p.estado === 'programado' ? `Prog. ${dm(p.fecha)}` : dm(p.fecha));
+  const cerrado = c.stage === 'cancelado' ? 'hasta la baja' : lt.cerrado ? 'hasta el ingreso' : 'a hoy';
+  return html`<div class="etapas-tit"><span>Proceso</span>${lt.total != null ? html`<small><b>${lt.total} ${lt.total === 1 ? 'día' : 'días'}</b> de proceso ${cerrado}</small>` : ''}</div>
+    <ol class="etapas" aria-label="Etapas">${ETAPAS_LINEA().map((x) => {
+      const p = porEtapa.get(x.code);
+      const d = p?.dias != null && p.campo !== 'en_entrevista' ? p.dias : null; // CV → entrevista no es proceso
+      return html`<li>${d != null ? html`<em class="etapa-dias" title="Días desde el paso anterior">${d} d</em>` : ''}<button type="button" data-etapa="${x.code}" title="Pasar a ${x.label}">
+      <i aria-hidden="true"></i><span>${x.label}</span>${fecha(p) ? html`<small>${fecha(p)}</small>` : ''}</button></li>`;
+    })}
+    <li class="etapa-cancel"><button type="button" data-etapa="cancelado"><i aria-hidden="true"></i><span>Cancelado</span>${c.fecha_baja ? html`<small>${dm(c.fecha_baja)}</small>` : ''}</button></li></ol>
 `;
 }
 export function marcarEtapas(root, code) {

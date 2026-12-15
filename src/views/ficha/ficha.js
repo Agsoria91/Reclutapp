@@ -9,7 +9,7 @@ import { SUBSECTORES } from '../../lib/evaluacion.js';
 import { CAMPOS_PERSONA, cvCompartido, yaCargado } from '../../lib/entrevistasPersona.js';
 import { bindEvaluacion } from '../../components/evaluacion.js';
 import { openDrawer, closeDrawer, toast, formData, field, confirmDialog, toastDeshacer, pickField } from '../../components/ui.js';
-import { avisoBar, openAvisoDrawer } from '../../components/avisos.js';
+import { openAvisoDrawer } from '../../components/avisos.js';
 import { bindExamen } from '../../components/examen.js';
 import { openAssignFromCandidate } from '../asignar.js';
 import { cabeceraFicha, proximoPasoBar } from './cabecera.js';
@@ -28,7 +28,6 @@ export function openCandidate(id, { volver, pane, lista } = {}) {
   const root = openDrawer(html`
     ${volver ? html`<button type="button" class="btn btn--ghost btn--sm volver-silla" data-act="volver">← Volver a la silla</button>` : ''}
     ${c.id ? proximoPasoBar(c) : ''}
-    ${c.id ? avisoBar(c) : ''}
     <nav class="ficha-tabs" role="tablist" aria-label="Secciones de la ficha">
       ${PESTANAS.map(([k, t], i) => html`<button type="button" role="tab" class="ficha-tab ${i === 0 ? 'is-on' : ''}" data-pane-tab="${k}" aria-selected="${i === 0}">${t}</button>`)}
     </nav>

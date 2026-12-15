@@ -157,3 +157,27 @@ button.rd-it:focus-visible { outline: 2px solid var(--ir-pri); outline-offset: 2
 /* Solo lectura (OT): lo oculto no ocupa lugar aunque la clase del botón fije su display */
 .solo-lectura button[hidden], .solo-lectura a.btn[hidden], .solo-lectura label.btn[hidden] { display: none !important; }
 .solo-lectura .drawer :is(input, select, textarea):disabled { background: var(--bg-soft, rgba(127,127,127,.06)); color: inherit; opacity: 1; cursor: default; }
+
+/* Ficha compacta (15/12/2026): una sola línea de proceso con fechas, avisos junto al próximo paso,
+   silla y entrevistas en un recuadro */
+.etapas-tit { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 2px 2px -2px; }
+.etapas-tit span { font: 700 11px/1 var(--font-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); }
+.etapas-tit small { color: var(--text-2); font-size: 12.5px; } .etapas-tit small b { color: var(--text); }
+.etapas { padding-top: 22px; }
+.etapas button small { font: 500 10.5px/1 var(--font-mono, ui-monospace, monospace); color: var(--text-2); }
+.etapas li.is-actual button small { color: var(--ir-osc); font-weight: 700; }
+.etapa-dias { position: absolute; top: -17px; left: -50%; width: 100%; text-align: center; font: 600 10px/1 var(--font-sans); font-style: normal; color: var(--text-2); }
+.fh-prox { flex-wrap: wrap; }
+.fh-prox .btn[data-ir-pane] { margin-left: auto; }
+.fh-acc { display: flex; gap: 6px; flex-wrap: wrap; }
+.fh-prox .btn[data-ir-pane] + .fh-acc { margin-left: 0; padding-left: 10px; border-left: 1px solid var(--ir-line); }
+.fh-prox:not(:has([data-ir-pane])) .fh-acc { margin-left: auto; }
+.fh-prox--solo { background: transparent; border-color: transparent; padding: 0; margin-bottom: 10px; }
+.seat-box .ent-fila { flex-basis: 100%; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--ir-line); padding-top: 10px; }
+.ent-fila .ent-lista { margin-top: 0; flex: 1; }
+@media (max-width: 700px) {
+  .fh-prox { gap: 8px 10px; } .fh-prox-t { flex-basis: 100%; }
+  .fh-prox .btn[data-ir-pane] { margin-left: 0; }
+  .fh-prox .btn[data-ir-pane] + .fh-acc { border-left: 0; padding-left: 0; margin-left: auto; }
+}
+[data-estilo="iris"][data-theme="dark"] .etapas li.is-actual button small { color: #A8E0C0; }
