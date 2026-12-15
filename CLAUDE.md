@@ -140,6 +140,8 @@ Triggers relevantes: `tg_candidates_hitos` (las fechas adelantan la etapa salvo 
 
 - **Postulaciones fuera de la app** (15/12/2026, criterio del usuario: el link en `agsoria91.github.io` genera desconfianza y no se puede difundir). Se quitaron las rutas `postulaciones` y `postular` de `ROUTES` (un comentario en `main.js` dice cómo volver), el ítem de la campanita y `public/postulate/`. La base ya no deja postularse: `20261215160000_postulaciones_pausadas.sql` le quitó al anónimo `busquedas_publicadas`, `postular`, `puede_subir_cv_web` y `confirmar_cv_web` (el archivo dice cómo volver a darlos; `keepalive` sigue). Se conservan tablas, datos, CV y las pantallas (`postulaciones.js`, `postular.js`) para reactivarlo. El aviso de espacio de archivos sigue usando `resumen_postulaciones()`. Hacer el repositorio privado rompería la app (GitHub Pages gratis necesita repositorio público); la alternativa gratis es Cloudflare Pages.
 
+- **Indicador de días y Posiciones más liviana** (15/12/2026, revisión visual con el usuario). En Candidatos, "Días promedio postulado" contaba desde el CV, contra el criterio del 10/12: pasó a "Días promedio en proceso" (desde la entrevista o la primera silla, con `inicioProceso` de `impacto.js`; prueba en `tests/kpisProceso.test.js`). Con los datos reales: en proceso de 50 a 16 días promedio; entrevista → ingreso de 37 a 28. En Posiciones, "Para hoy" quedó dentro de la franja del resumen del día (una sola tarjeta, `resumenDiaRRHH({ extra })`, `paraHoy({ dentro: true })`) sin repetir lo que ya muestran las tarjetas (resultados para revisar e ingresos de la semana); al venir del mapa se ve sola, como antes. En celular los pendientes se deslizan en una fila. Quedan propuestos, a mostrar con maqueta: compactar el encabezado de la ficha (barra de etapas y línea de tiempo repiten el avance) y la lista de Candidatos en celular (aparece después de dos pantallas).
+
 ## Pendientes
 
 - Seguridad (lo hace el usuario en el panel de Supabase): Authentication › Sign In / Providers › desactivar "Allow new users to sign up". La app no usa el registro (las cuentas se crean desde Usuarios) y hoy cualquiera puede crearse una cuenta, aunque sin acceso a nada.
@@ -150,7 +152,7 @@ Triggers relevantes: `tg_candidates_hitos` (las fechas adelantan la etapa salvo 
 - Importar desde Novedades › Importar planilla las planillas de **julio** y **septiembre 2026** (año 2026) y dar de alta a los facilitadores con sus cuadrillas.
 
 - Plantillas de turno para **Santa Cruz** y **Dients** (esperar texto y dirección del usuario).
-- Qué significa **"G"** en el campo sexo de la nómina (hoy se muestra como "Otro" en Perfil).
+- Corregir a mano el sexo de la única persona de la Nómina con "G" (es un dato corrido de la categoría, según el usuario).
 - Días puente (no laborables turísticos) de **2027** en `src/data/feriados.js` cuando se publiquen.
 - Reenviar el **organigrama** para sectorizar a los facilitadores (no llegó) y dar de alta a los facilitadores con su sector.
 - Capacitaciones: Eléctrico e IySC N2 se cargaron sin nota final (fórmulas sin calcular en el Excel): completar a mano o volver a subir guardadas como valores. El cronograma LT2E todavía no se usa.

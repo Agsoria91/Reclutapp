@@ -59,12 +59,15 @@ export function items() {
 // tareas que solo hace RRHH: OT (solo lectura) no las ve en la campanita
 const SOLO_RRHH = new Set(['avisar', 'espacio', 'movimientos']);
 
-export function paraHoy() {
+// dentro: va dentro de la franja del resumen del día, sin los ítems que ya muestran sus tarjetas
+const EN_RESUMEN = new Set(['entrevistas', 'ingresos']);
+export function paraHoy({ dentro = false } = {}) {
   if (!state.isStaff) return '';
-  const xs = items();
+  const xs = items().filter(([k]) => !(dentro && EN_RESUMEN.has(k)));
   if (!xs.length) return '';
-  return html`<section class="para-hoy" aria-label="Para hoy"><span class="para-hoy-tit">Para hoy</span>
-    ${xs.map(([k, n, txt, tono]) => html`<button type="button" class="hoy hoy--${tono}" data-hoy="${k}">${txt(n)}</button>`)}</section>`;
+  const chips = xs.map(([k, n, txt, tono]) => html`<button type="button" class="hoy hoy--${tono}" data-hoy="${k}">${txt(n)}</button>`);
+  if (dentro) return html`<div class="rd-hoy" aria-label="Para hoy"><span class="para-hoy-tit">Para hoy</span>${chips}</div>`;
+  return html`<section class="para-hoy" aria-label="Para hoy"><span class="para-hoy-tit">Para hoy</span>${chips}</section>`;
 }
 
 // Lleva a la pantalla con el filtro aplicado

@@ -126,8 +126,7 @@ export function render(el) {
     ${state.soloLectura ? html`<span data-ot><button class="btn btn--ghost" data-act="ot-abrir">Pedir nueva silla</button></span>` : ''}
     ${staff && (state.solicitudesOT || []).length ? html`<span data-ot><button class="btn btn--ghost" data-act="ot-pedidos">Pedidos de OT${pendOT() ? ` (${pendOT()})` : ''}</button></span>` : ''}
     <a class="btn btn--primary" href="#/reunion${linkReunion()}">Modo reunión</a>` })}
-  ${desdeMapa ? '' : resumenDiaRRHH()}
-  ${paraHoy()}
+  ${desdeMapa ? paraHoy() : resumenDiaRRHH({ extra: paraHoy({ dentro: true }) })}
   ${staff ? avisoPosSap() : ''}
   ${mBarra({ seccion: 'posiciones', buscar: { id: 'pos-search', placeholder: 'Buscar puesto, persona o POS SAP', valor: search },
     nFiltros: ['area', 'sector', 'stage', 'cobertura', 'procedencia'].reduce((n, d) => n + posFilters[d].size, 0) + (soloPendientes ? 1 : 0),
