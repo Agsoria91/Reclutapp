@@ -33,9 +33,9 @@ const ROUTES = {
   candidatos: { load: () => import('./views/candidatos.js'), label: 'Candidatos' },
   impacto: { load: () => import('./views/impacto.js'), label: 'Impacto' },
   dotacion: { load: () => import('./views/dotacion.js'), label: 'Evolución' },
-  postulaciones: { load: () => import('./views/postulaciones.js'), label: 'Postulaciones', staff: true },
+  // Postulaciones y el formulario público: fuera de la app por ahora (15/12/2026). Para volver: restaurar estas dos rutas,
+  // el ítem de la campanita, resumen_postulaciones en store.js y los permisos del anónimo (ver CLAUDE.md).
   cargacv: { load: () => import('./views/cargaRapida.js'), label: 'Carga rápida de CVs', staff: true, rrhh: true, padre: 'candidatos' },
-  postular: { load: () => import('./views/postular.js'), bare: true, publico: true },
   misentrevistas: { load: () => import('./views/misEntrevistas.js'), label: 'Mis entrevistas', entrev: true },
   missillas: { load: () => import('./views/misSillas.js'), label: 'Mis sillas', entrev: true },
   miagenda: { load: () => import('./views/miAgenda.js'), label: 'Mi agenda', entrev: true },
@@ -102,7 +102,7 @@ const ICON = {
 const app = $('#app');
 // Secciones agrupadas en la barra lateral
 const GRUPOS = [
-  ['Cobertura', ['posiciones', 'mapa', 'candidatos', 'postulaciones', 'impacto']],
+  ['Cobertura', ['posiciones', 'mapa', 'candidatos', 'impacto']],
   ['Proceso', ['misentrevistas', 'missillas', 'miagenda', 'agenda', 'entrevistas', 'examenes', 'ingresos']],
   ['Dotación', ['dotacion', 'nomina', 'capacitaciones', 'legajos', 'dashboardpj']],
   ['Novedades', ['parte', 'sillas', 'novedades']],

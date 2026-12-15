@@ -424,25 +424,6 @@ const POST = [
   await p.evaluate(async () => { const m = await import('/src/views/candidatos.js'); m.openCandidate('c-dup'); }); await p.waitForTimeout(700); await snap(p, '97-movil-ficha');
   await p.context().close();
 
-  // formulario de postulación (público, celular) y bandeja de RRHH
-  p = await page({ mobile: true, staff: false });
-  await go(p, 'postular', 1500); await snap(p, '101-movil-postular-paso1');
-  await p.click('input[name="busqueda_id"] >> nth=0', { force: true }); await p.waitForTimeout(300);
-  await p.click('input[name="estudios"][value="sec_completo"]', { force: true }); await p.waitForTimeout(300);
-  await p.selectOption('select[name="provincia"]', 'Neuquén'); await p.waitForTimeout(400);
-  await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await p.waitForTimeout(200); await snap(p, '101b-movil-postular-provincia');
-  await p.click('input[name="residencia"][value="mas2"]', { force: true }); await p.click('[data-pw="seguir"]'); await p.waitForTimeout(400);
-  await p.click('input[name="vinculo"][value="si"]', { force: true }); await p.waitForTimeout(300);
-  await p.evaluate(() => document.querySelector('[name="vinculo_nombre"]')?.scrollIntoView({ block: 'center' })); await p.waitForTimeout(200); await snap(p, '101c-movil-postular-vinculo');
-  await p.click('[data-pw="volver"]'); await p.waitForTimeout(300);
-  await p.click('input[name="estudios"][value="sec_incompleto"]', { force: true }); await p.waitForTimeout(300);
-  await p.click('[data-pw="seguir"]'); await p.waitForTimeout(400); await snap(p, '102-movil-postular-bloqueo');
-  await p.context().close();
-  p = await page();
-  await go(p, 'postulaciones', 1500); await snap(p, '103-postulaciones-bandeja');
-  await p.click('tr[data-post] td:first-child >> nth=0'); await p.waitForTimeout(700); await snap(p, '104-postulaciones-detalle');
-  await p.context().close();
-
   p = await page({ mobile: true });
   await go(p, 'mapa', 5000); await snap(p, '23-movil-mapa');
   await go(p, 'agenda'); await snap(p, '66-movil-agenda');
