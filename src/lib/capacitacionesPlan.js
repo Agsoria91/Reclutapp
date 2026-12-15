@@ -141,3 +141,23 @@ export function estadoMatriz(m, cursos, hoy) {
   const estados = eds.map((c) => estadoCurso(c, hoy));
   return { estado: orden.find((o) => estados.includes(o)), eds };
 }
+
+/**
+ * Días hábiles de un curso (lunes a viernes, sin feriados) entre su inicio y su fin,
+ * recortados a [desde, hasta]. El inicio y el fin se muestran siempre, aunque caigan
+ * en fin de semana o feriado. Devuelve { fecha, n, total, marca } (marca: inicio / fin / '').
+ */
+export function diasCurso(c, desde, hasta, esFeriado = () => false) {
+  const ini = c?.fecha_inicio, fin = c?.fecha_fin || c?.fecha_inicio;
+  if (!ini || fin < ini) return [];
+  const dias = [];
+  for (let d = new Date(ini + 'T00:00:00Z'); ; d.setUTCDate(d.getUTCDate() + 1)) {
+    const f = d.toISOString().slice(0, 10);
+    if (f > fin) break;
+    const dow = d.getUTCDay();
+    if (f === ini || f === fin || (dow !== 0 && dow !== 6 && !esFeriado(f))) dias.push(f);
+  }
+  const total = dias.length;
+  return dias.map((f, i) => ({ fecha: f, n: i + 1, total, marca: f === ini ? 'inicio' : f === fin ? 'fin' : '' }))
+    .filter((x) => x.fecha >= desde && x.fecha <= hasta);
+}

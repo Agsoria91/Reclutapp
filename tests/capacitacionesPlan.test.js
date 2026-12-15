@@ -81,3 +81,13 @@ test('estado del curso de la matriz según sus ediciones', () => {
   assert.equal(estadoMatriz({ id: 1 }, cursos, hoy).estado, 'dictado');
   assert.equal(estadoMatriz({ id: 1 }, [...cursos, { matriz_id: 1, fecha_inicio: '2026-12-01', fecha_fin: '2026-12-30' }], hoy).estado, 'en curso');
 });
+
+test('diasCurso: hábiles de inicio a fin, sin fines de semana ni feriados', async () => {
+  const { diasCurso } = await import('../src/lib/capacitacionesPlan.js');
+  // vie 04/12/2026 a mié 09/12/2026; el 08/12 es feriado
+  const d = diasCurso({ fecha_inicio: '2026-12-04', fecha_fin: '2026-12-09' }, '2026-12-01', '2026-12-31', (f) => f === '2026-12-08');
+  assert.deepEqual(d.map((x) => x.fecha), ['2026-12-04', '2026-12-07', '2026-12-09']);
+  assert.equal(d[0].marca, 'inicio'); assert.equal(d[2].marca, 'fin'); assert.equal(d[1].n, 2); assert.equal(d[1].total, 3);
+  assert.deepEqual(diasCurso({ fecha_inicio: '2026-12-04', fecha_fin: '2026-12-09' }, '2026-12-07', '2026-12-07').map((x) => x.n), [2]);
+  assert.deepEqual(diasCurso({ fecha_inicio: '2026-12-04' }, '2026-12-01', '2026-12-31').length, 1);
+});
