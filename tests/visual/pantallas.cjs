@@ -102,6 +102,7 @@ const POST = [
   await p.click('[data-act="nueva-ent"]'); await p.waitForTimeout(500); await snap(p, '07-nueva-entrevista');
   await p.keyboard.press('Escape'); await p.evaluate(async () => { const u = await import('/src/components/ui.js'); u.closeDrawer?.(); });
   await go(p, 'candidatos'); await tab(p, 'graficos'); await desplegar(p); await snap(p, '08-candidatos-graficos');
+  await go(p, 'posiciones'); await tab(p, 'mapa'); await p.mouse.move(800, 600); await p.mouse.wheel(0, 900); await p.waitForTimeout(500); await snap(p, '03c-pestanas-fijas'); await p.mouse.wheel(0, -3000); await p.waitForTimeout(300);
   await go(p, 'entrevistas'); await tab(p, 'graficos'); await desplegar(p); await snap(p, '09-entrevistas');
   await go(p, 'dashboardpj'); await tab(p, 'busquedas'); await snap(p, '10-dashboardpj');
   await go(p, 'examenes'); await tab(p, 'personas'); await snap(p, '11-examenes');
