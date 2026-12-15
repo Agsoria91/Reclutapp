@@ -100,3 +100,21 @@ test('movimientos y personas del período, con filtros', () => {
   const ps = personasPeriodo(porMes, per, {});
   assert.deepEqual(ps.map((p) => [p.dni, p.situacion]), [['1', 'sigue'], ['2', 'salida'], ['3', 'sigue'], ['4', 'ingreso']]);
 });
+
+test('movimientosManuales: toma el valor previo, ignora SAP y fuera del período', async () => {
+  const { movimientosManuales } = await import('../src/lib/dotacion.js');
+  const porMes = new Map([
+    ['2026-10-01', [{ dni: '1', nombre: 'Persona A', ocupada: true, yacimiento: 'FDP', sector: 'Planta' }]],
+    ['2026-11-01', [{ dni: '1', nombre: 'Persona A', ocupada: true, yacimiento: 'LT2E', sector: 'Planta' }]],
+  ]);
+  const aj = [
+    { dni: '1', campo: 'yacimiento', desde: '2026-11-01', valor: 'LT2E', origen: 'manual', nota: 'Rotación' },
+    { dni: '1', campo: 'sector', desde: '2026-11-01', valor: 'X', origen: 'sap' },
+    { dni: '1', campo: 'sector', desde: '2026-09-01', valor: 'Y', origen: 'manual' },
+  ];
+  const r = movimientosManuales(aj, porMes, ['2026-11-01'], {});
+  assert.equal(r.length, 1);
+  assert.equal(r[0].previo, 'FDP'); assert.equal(r[0].valor, 'LT2E'); assert.equal(r[0].nombre, 'Persona A');
+  const f = { yacimiento: new Set(['TLM']), sector: new Set(), encuadre: new Set(), gerencia: new Set() };
+  assert.equal(movimientosManuales(aj, porMes, ['2026-11-01'], f).length, 0);
+});

@@ -188,7 +188,7 @@ const POST = [
       const dni = /dni=eq\.(\d+)/.exec(decodeURIComponent(r.request().url()))?.[1];
       return json(r, CAP.cursantes.filter((c) => !dni || c.dni === dni));
     });
-    await p.context().route(/rest\/v1\/dotacion_ajustes/, (r) => json(r, [{ id: 1, campo: 'sector', desde: '2026-10-01', valor: 'Mantenimiento', nota: 'Pasó a la cuadrilla de mantenimiento', origen: 'manual' }]));
+    await p.context().route(/rest\/v1\/dotacion_ajustes/, (r) => json(r, [{ id: 1, dni: DOT.filas.find((f) => f.mes === '2026-10-01' && f.ocupada && f.yacimiento === 'LT2E')?.dni, campo: 'sector', desde: '2026-10-01', valor: 'Mantenimiento', nota: 'Pasó a la cuadrilla de mantenimiento', origen: 'manual' }]));
     await go(p, 'dotacion', 1500); await snap(p, '113-dotacion');
     // período de 6 meses, filtro LT2E y división desplegada
     await p.click('.fmulti-box[data-multi="mes"] > summary'); await p.waitForTimeout(200);
@@ -202,10 +202,16 @@ const POST = [
     await tab(p, 'movimientos'); await p.click('[data-mov="rotacion"]'); await p.waitForTimeout(300);
     await p.click('button[data-hist]'); await p.waitForTimeout(800); await snap(p, '113c-dotacion-historial');
     await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+    await p.click('[data-mov="manual"]'); await p.waitForTimeout(300); await snap(p, '115-dotacion-mov-manual');
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300);
     await p.click('[data-act="m-limpiar"]'); await tab(p, 'resumen');
     await go(p, 'nomina'); await tab(p, 'listado'); await p.evaluate(() => document.querySelector('.tbl tbody tr')?.click()); await p.waitForTimeout(900);
     await p.evaluate(() => document.querySelector('#nom-est')?.scrollIntoView({ block: 'center' })); await p.waitForTimeout(300); await snap(p, '113d-nomina-historial');
     await p.evaluate(() => document.querySelector('#nom-cap')?.scrollIntoView({ block: 'center' })); await p.waitForTimeout(600); await snap(p, '114c-nomina-capacitaciones');
+    await p.click('#nom-mov [data-mv="nuevo"]'); await p.waitForTimeout(300);
+    await p.evaluate(() => document.querySelector('#nom-mov')?.scrollIntoView({ block: 'center' })); await snap(p, '115b-nomina-movimientos');
+    await p.click('[data-cp="nuevo"]'); await p.waitForTimeout(300);
+    await p.evaluate(() => document.querySelector('.cp-form')?.scrollIntoView({ block: 'center' })); await snap(p, '115c-nomina-agregar-curso');
     await p.keyboard.press('Escape'); await p.waitForTimeout(300);
     // Capacitaciones (cursos y cursantes ficticios)
     await go(p, 'capacitaciones', 900); await tab(p, 'cursos');

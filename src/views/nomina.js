@@ -215,14 +215,24 @@ function openPersona(id) {
       </div>
     </form>
     ${n.id ? html`<section class="nv-nom" id="nom-est"><h3 class="nv-sub">Historial en la estructura (SAP)</h3><div class="muted small">Cargando…</div></section>` : ''}
+    ${n.id ? html`<section class="nv-nom" id="nom-mov"><h3 class="nv-sub">Movimientos</h3><div class="muted small">Cargando…</div></section>` : ''}
     ${n.id ? html`<section class="nv-nom" id="nom-cap"><h3 class="nv-sub">Capacitaciones</h3><div class="muted small">Cargando…</div></section>` : ''}
     ${n.id ? html`<section class="nv-nom" id="nom-nov"><h3 class="nv-sub">Historial de novedades</h3><div class="muted small">Cargando…</div></section>` : ''}`, { title: n.id ? n.nombre : 'Alta en nómina', sub: n.id ? [n.puesto || n.funcion, n.sector, n.yacimiento].filter(Boolean).join(' · ') : '', wide: true, modificado: n.id ? n : null });
   if (n.id) {
-    import('../components/historialDotacion.js').then(async ({ historialDe }) => {
-      const box = root.querySelector('#nom-est div'); if (!box) return;
+    const pintarEst = () => import('../components/historialDotacion.js').then(async ({ historialDe }) => {
+      const box = root.querySelector('#nom-est > :not(h3)'); if (!box) return;
       try { box.outerHTML = String(await historialDe(n.dni)); } catch (err) { box.textContent = err.message; }
     });
-    import('../components/capacitacionesPersona.js').then(({ llenarCapacitaciones }) => llenarCapacitaciones(root.querySelector('#nom-cap div'), n.dni));
+    pintarEst();
+    import('../components/movimientosPersona.js').then(({ montarMovimientos }) => montarMovimientos(root.querySelector('#nom-mov div'), n.dni, {
+      alCambiar: async () => {
+        pintarEst();
+        const { data } = await sb.from('nomina').select('yacimiento, sector, encuadre').eq('id', n.id).maybeSingle();
+        const f = root.querySelector('#nom-form');
+        if (data && f) for (const k of ['yacimiento', 'sector', 'encuadre']) if (f.elements[k]) { f.elements[k].value = data[k] ?? ''; n[k] = data[k]; }
+      },
+    }));
+    import('../components/capacitacionesPersona.js').then(({ llenarCapacitaciones }) => llenarCapacitaciones(root.querySelector('#nom-cap div'), n.dni, { editable: { nombre: n.nombre } }));
     Promise.all([import('../lib/novedadesDatos.js'), import('../components/historialNov.js')]).then(async ([d, h]) => {
       const box = root.querySelector('#nom-nov div'); if (!box) return;
       try { box.outerHTML = String(h.historialNovHtml(await d.historialPersona({ nominaId: n.id, nroPers: n.nro_pers || null }), { compacto: true })); }

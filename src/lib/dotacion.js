@@ -162,3 +162,22 @@ export function personasPeriodo(porMes, per, f) {
   }
   return out.sort((a, b) => (a.nombre || '').localeCompare(b.nombre || '', 'es'));
 }
+
+// Movimientos cargados por RRHH (correcciones desde un mes; no las de SAP, que ya son rotaciones)
+// dentro de los meses del período. La persona se busca en la nómina de ese mes (o el último anterior);
+// "de" es su fila del mes anterior con el valor previo. Cuenta si el origen o el destino pasa los filtros.
+export function movimientosManuales(ajustes, porMes, meses, f) {
+  const dentro = new Set(meses); const out = [];
+  const fila = (mes, dni) => (porMes.get(mes) || []).find((x) => x.dni === dni && x.ocupada);
+  for (const a of ajustes || []) {
+    const mes = String(a.desde || '').slice(0, 10);
+    if (a.origen === 'sap' || !dentro.has(mes)) continue;
+    const ahora = fila(mes, a.dni); const antes = fila(mesAnterior(mes), a.dni);
+    const de = antes ? { ...antes } : ahora ? { ...ahora } : null;
+    const destino = { ...(ahora || antes || {}), [a.campo]: a.valor };
+    if (hayFiltros(f) && !(de && pasaFiltros(de, f)) && !pasaFiltros(destino, f)) continue;
+    out.push({ tipo: 'manual', mes, dni: a.dni, nombre: ahora?.nombre || antes?.nombre || a.nombre || '', campo: a.campo,
+      previo: antes?.[a.campo] ?? null, valor: a.valor, nota: a.nota || '', origen: a.origen, de, a: destino });
+  }
+  return out;
+}

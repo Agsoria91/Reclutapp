@@ -38,6 +38,7 @@ export function paneProceso(c, stageOpts) {
     </div>
     ${entrevistasBox(c)}
     ${nominaDe(c) ? html`<section class="nv-nom" id="cand-est"><h3 class="nv-sub">Historial en la estructura (SAP)</h3><div class="muted small">Cargando…</div></section>
+      <section class="nv-nom" id="cand-mov"><h3 class="nv-sub">Movimientos</h3><div class="muted small">Cargando…</div></section>
       <section class="nv-nom" id="cand-cap"><h3 class="nv-sub">Capacitaciones</h3><div class="muted small">Cargando…</div></section>` : ''}` : ''}
     <div class="form-grid">
       ${field('Nombre y apellido', 'nombre', c.nombre, { required: true, span: 2 })}
