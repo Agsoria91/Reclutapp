@@ -185,3 +185,32 @@
 .dk-table td { border-bottom-color: #E4E9E6; }
 .dk-mono { font-family: var(--dk-num); font-weight: 600; }
 .dk-kpi:last-child:nth-child(odd) { grid-column: 1 / -1; border-left: 0; }
+
+/* Capacitación */
+.dk-cap { display: grid; grid-template-columns: 1.6fr 1fr; grid-template-rows: auto 1fr; gap: 16px; }
+.dk-cap-k { grid-column: 1 / -1; display: grid; grid-template-columns: 1.5fr repeat(4, 1fr); gap: 12px; }
+.dk-cap-k .dk-big { padding: 14px 20px; }
+.dk-cap-k .dk-big b { font-size: 48px; }
+.dk-cap-k .dk-big span { font-size: 15px; }
+.dk-cap-g { display: flex; flex-direction: column; }
+.dk-cap-g h3 { margin-bottom: 8px; }
+.dk-g-row { display: grid; grid-template-columns: 200px 1fr 48px; align-items: center; gap: 10px; min-height: 26px; flex: 0 1 34px; }
+.dk-g-n { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dk-g-meses { display: grid; font: 700 12.5px Arial, sans-serif; color: var(--dk-gray); text-align: center; }
+.dk-g-track { position: relative; height: 16px; background: #EDF1EF; border-radius: 4px; }
+.dk-g-track i { position: absolute; top: 3px; bottom: 3px; border-radius: 5px; }
+.dk-g-done { background: var(--dk-green); }
+.dk-g-pend { background: #BFE0A3; }
+.dk-g-hoy { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--dk-red); }
+.dk-g-p { font: 700 14px Arial, sans-serif; color: var(--dk-green); text-align: right; }
+.dk-g-p.is-cero { color: var(--dk-gray); font-weight: 400; }
+.dk-g-l-pend { background: #BFE0A3; }
+.dk-cap-ring { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+.dk-cap-ring svg { width: 92px; height: 92px; flex: none; }
+.dk-ring-bg { fill: none; stroke: #E3EBE6; stroke-width: 11; }
+.dk-ring-fg { fill: none; stroke: var(--dk-green); stroke-width: 11; stroke-linecap: round; }
+.dk-cap-ring b { display: block; font: 900 50px/1 Arial, sans-serif; color: var(--dk-green); letter-spacing: -.03em; }
+.dk-cap-ring span { color: var(--dk-gray); font-size: 15px; }
+.dk-cap-bars { gap: 10px; }
+.dk-cap-bars li { grid-template-columns: 110px 1fr 74px; font-size: 14px; }
+.dk-cap-k .dk-kpi, .dk-cap-k .dk-kpi:last-child:nth-child(odd) { grid-column: auto; background: #fff; border: 1px solid var(--dk-line); border-radius: 12px; }
