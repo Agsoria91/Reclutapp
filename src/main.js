@@ -21,6 +21,7 @@ import { campanaHtml, campanaLista, irA, marcarVistos } from './components/paraH
 import { pintarYacimientos } from './lib/coloresYac.js';
 import { initDetalleGrafico } from './components/detalleGrafico.js';
 import { initModerno } from './components/moderno.js';
+import { initEncabezado } from './components/encabezado.js';
 import { initAuditoria } from './components/auditoria.js';
 import { activarSoloLectura } from './components/soloLectura.js';
 
@@ -114,6 +115,7 @@ const INICIALES = { impacto: 'IP', dotacion: 'DO', postulaciones: 'PW', parte: '
 let current = { name: null, container: null };
 initFolds(app, () => current.name);
 initModerno(() => draw());
+initEncabezado(document.getElementById('app') || document.body);
 initBuscador();
 initCumples();
 initOcupado();
@@ -199,8 +201,7 @@ function shell(name) {
     const mas = navItems.length > inf.length;
     return html`<nav class="barra-inf" aria-label="Accesos rápidos">${inf.map(([k, v]) => html`<a href="#/${k}" class="${k === activo ? 'is-on' : ''}" ${k === activo ? html`aria-current="page"` : ''}>${icono(k)}<span>${v.label}</span></a>`)}
       ${mas ? html`<button type="button" data-menu-abrir aria-controls="menu-secciones"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Más</span></button>` : ''}</nav>`;
-  })()}
-  <footer class="foot"><span>EFiS · Energy Field Services — Recursos Humanos</span><span>Cuenca Neuquina · 38°57′S 68°04′O</span></footer>`;
+  })()}`;
 }
 
 // Registro de uso (medición de consultas): una vez por pantalla seguida, sin esperar respuesta.
