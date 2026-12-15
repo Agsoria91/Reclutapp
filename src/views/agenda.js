@@ -12,6 +12,7 @@ import { feriado } from '../data/feriados.js';
 import { avisoCumples } from '../components/cumples.js';
 import { capDatos, cargarCapacitaciones, alCambiar } from '../lib/capacitacionesDatos.js';
 import { nombreCurso } from '../lib/capacitaciones.js';
+import { diasCurso } from '../lib/capacitacionesPlan.js';
 
 const TIPOS = [
   ['entrevista', 'Entrevista'], ['examen', 'Examen médico'], ['interconsulta', 'Interconsulta'],
@@ -56,8 +57,10 @@ function eventos(desde, hasta) {
   }
   for (const c of capDatos()?.cursos || []) {
     const sub = [c.lugar, c.horas != null ? `${String(c.horas).replace('.', ',')} h` : ''].filter(Boolean).join(' · ');
-    if (en(c.fecha_inicio)) ev.push({ tipo: 'curso', fecha: c.fecha_inicio, nombre: nombreCurso(c), sub: ['Inicio', sub].filter(Boolean).join(' · '), curso: c.id });
-    if (en(c.fecha_fin) && c.fecha_fin !== c.fecha_inicio) ev.push({ tipo: 'curso', fecha: c.fecha_fin, nombre: nombreCurso(c), sub: ['Fin', sub].filter(Boolean).join(' · '), curso: c.id });
+    for (const d of diasCurso(c, desde, hasta, (f) => !!feriado(f))) {
+      const cuando = d.marca === 'inicio' ? 'Inicio' : d.marca === 'fin' ? 'Fin' : `Día ${d.n} de ${d.total}`;
+      ev.push({ tipo: 'curso', fecha: d.fecha, nombre: nombreCurso(c), sub: [cuando, sub].filter(Boolean).join(' · '), curso: c.id });
+    }
   }
   return ev.sort((a, b) => TIPOS.findIndex(([t]) => t === a.tipo) - TIPOS.findIndex(([t]) => t === b.tipo) || a.nombre.localeCompare(b.nombre, 'es'));
 }
