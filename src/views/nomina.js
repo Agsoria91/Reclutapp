@@ -87,6 +87,7 @@ const edad = (n) => (n.edad != null ? n.edad : n.fecha_nacimiento ? Math.floor(d
 
 // Plazos fijos a revisar (vencidos o que vencen en los próximos N días)
 let vistaPf = null;
+export function elegirTab(t) { subTab = t; saveLocal('reclutapp.nom.tab', t); }
 export function elegirPlazos(dias) { vistaPf = dias; subTab = 'listado'; saveLocal('reclutapp.nom.tab', 'listado'); }
 const sumarDias = (iso, n) => { const d = new Date(iso + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 export const plazoARevisar = (n, dias, hoy = todayISO()) => n.estado === 'activo' && !!n.fin_pf && n.fin_pf <= sumarDias(hoy, dias);
@@ -163,6 +164,8 @@ export function render(el) {
     });
   }
   el._rows = rows;
+  const sapBox = $('#nom-sap', el);
+  if (sapBox) import('./cambiosSap.js').then((m) => m.montarCambiosSap(sapBox, { alCambiar: () => render(el) }));
   const s = $('#nom-search', el);
   s?.addEventListener('input', () => { search = s.value; page = 1; const p = s.selectionStart; render(el); const n = $('#nom-search', el); n.focus(); n.setSelectionRange(p, p); });
 }
@@ -524,7 +527,7 @@ function vistaModerna({ base, rows, shown, recientes, pfProx }) {
   const pc = porc(cob.personas.length, cob.req);
   const pend = [['DDJJ', base.filter((n) => !okVal(n.ddjj)).length], ['Kit', base.filter((n) => !okVal(n.regalo_kit)).length],
     ['Teléfono', base.filter((n) => !n.telefono).length], ['CUIL', base.filter((n) => !n.cuil).length]];
-  const tab = ['resumen', 'graficos', 'perfil', 'listado'].includes(subTab) ? subTab : 'resumen';
+  const tab = ['resumen', 'graficos', 'perfil', 'listado', ...(lectura() ? [] : ['sap'])].includes(subTab) ? subTab : 'resumen';
   const titulo = meses.size ? (meses.size === 1 ? `Dotación ${fmtMonth([...meses][0])}` : 'Personas en el período') : 'Personas en nómina';
   const num = (v, k) => raw(`<span class="kpi-value mk-num" data-n="${v}" data-k="mk-${k}">${fmtInt(v)}</span>`);
 
@@ -579,7 +582,8 @@ function vistaModerna({ base, rows, shown, recientes, pfProx }) {
   </section>
 
   <nav class="m-tabs" aria-label="Vistas de nómina">
-    ${[['resumen', 'Resumen'], ['graficos', 'Gráficos'], ['perfil', 'Perfil'], ['listado', `Listado · ${fmtInt(rows.length)}`]].map(([k, l]) => html`<button type="button" class="m-tab ${tab === k ? 'is-on' : ''}" data-act="m-tab" data-tab="${k}" aria-pressed="${tab === k}">${l}</button>`)}
+    ${[['resumen', 'Resumen'], ['graficos', 'Gráficos'], ['perfil', 'Perfil'], ['listado', `Listado · ${fmtInt(rows.length)}`],
+      ...(lectura() ? [] : [['sap', `Cambios de SAP${state.sapPendientes ? ` · ${state.sapPendientes}` : ''}`]])].map(([k, l]) => html`<button type="button" class="m-tab ${tab === k ? 'is-on' : ''}" data-act="m-tab" data-tab="${k}" aria-pressed="${tab === k}">${l}</button>`)}
   </nav>
 
   <div class="m-cuerpo">
@@ -603,5 +607,6 @@ function vistaModerna({ base, rows, shown, recientes, pfProx }) {
   ${tab === 'listado' ? html`<section class="card m-lista">
     ${vistaPf ? html`<div class="m-chips"><button type="button" class="m-chip" data-act="m-pf-off">Plazos fijos vencidos o que vencen en ${vistaPf} días <span aria-hidden="true">✕</span></button></div>` : ''}
     ${tablaPersonal(rows, shown)}</section>` : ''}
+  ${tab === 'sap' ? html`<div id="nom-sap"><p class="muted small">Cargando…</p></div>` : ''}
   </div>`;
 }

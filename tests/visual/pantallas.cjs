@@ -188,6 +188,19 @@ const POST = [
       const dni = /dni=eq\.(\d+)/.exec(decodeURIComponent(r.request().url()))?.[1];
       return json(r, CAP.cursantes.filter((c) => !dni || c.dni === dni));
     });
+    const NS = demo.nomina.filter((n) => n.estado === 'activo').slice(0, 6);
+    const CAMBIOS = [
+      { id: 1, mes: '2026-12-01', nomina_id: NS[0].id, nombre: NS[0].nombre, tipo: 'ceco', actual: 'EFF-FP0901', nuevo: 'EFF-2E0921', detalle: { yac_actual: 'FDP', yac_nuevo: 'LT2E' }, estado: 'pendiente' },
+      { id: 2, mes: '2026-12-01', nomina_id: NS[1].id, nombre: NS[1].nombre, tipo: 'ceco', actual: 'EFF-2E0921', nuevo: 'EFF-2E0930', detalle: { yac_actual: 'LT2E', yac_nuevo: 'LT2E' }, estado: 'pendiente' },
+      { id: 3, mes: '2026-12-01', nomina_id: null, nombre: 'Ficticio Alta, Ana', tipo: 'alta', actual: null, nuevo: 'activo', detalle: { primero: '2026-11-01', yacimiento: 'LT2E', funcion: 'Operador de planta', ceco: 'EFF-2E0921' }, estado: 'pendiente' },
+      { id: 4, mes: '2026-12-01', nomina_id: NS[2].id, nombre: NS[2].nombre, tipo: 'baja', actual: 'activo', nuevo: '2026-11-30', detalle: { ultimo: '2026-11-01', fecha_baja: '2026-11-30', yacimiento: 'FDP' }, estado: 'pendiente' },
+      { id: 5, mes: '2026-12-01', nomina_id: NS[3].id, nombre: NS[3].nombre, tipo: 'pos', actual: '3400010', nuevo: '3400099', detalle: {}, estado: 'pendiente' },
+      { id: 6, mes: '2026-11-01', nomina_id: NS[4].id, nombre: NS[4].nombre, tipo: 'yacimiento', actual: 'TLM', nuevo: 'LT2E', detalle: { ceco: 'EFF-2E0921' }, estado: 'aprobado', resuelto_at: '2026-11-05T12:00:00Z' },
+    ];
+    await p.context().route(/rest\/v1\/nomina_sap_cambios/, (r) => {
+      const u = decodeURIComponent(r.request().url());
+      return json(r, CAMBIOS.filter((c) => (u.includes('estado=eq.pendiente') ? c.estado === 'pendiente' : c.estado !== 'pendiente')));
+    });
     await p.context().route(/rest\/v1\/dotacion_ajustes/, (r) => json(r, [{ id: 1, dni: DOT.filas.find((f) => f.mes === '2026-10-01' && f.ocupada && f.yacimiento === 'LT2E')?.dni, campo: 'sector', desde: '2026-10-01', valor: 'Mantenimiento', nota: 'Pasó a la cuadrilla de mantenimiento', origen: 'manual' }]));
     await go(p, 'dotacion', 1500); await snap(p, '113-dotacion');
     // período de 6 meses, filtro LT2E y división desplegada
@@ -212,6 +225,10 @@ const POST = [
     await p.evaluate(() => document.querySelector('#nom-mov')?.scrollIntoView({ block: 'center' })); await snap(p, '115b-nomina-movimientos');
     await p.click('[data-cp="nuevo"]'); await p.waitForTimeout(300);
     await p.evaluate(() => document.querySelector('.cp-form')?.scrollIntoView({ block: 'center' })); await snap(p, '115c-nomina-agregar-curso');
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+    await tab(p, 'sap'); await p.waitForTimeout(600);
+    await p.click('[data-cs-todos="ceco"]'); await p.waitForTimeout(200); await snap(p, '116-nomina-cambios-sap');
+    await tab(p, 'resumen');
     await p.keyboard.press('Escape'); await p.waitForTimeout(300);
     // Capacitaciones (cursos y cursantes ficticios)
     await go(p, 'capacitaciones', 900); await tab(p, 'cursos');

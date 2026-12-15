@@ -24,6 +24,10 @@ const CAMPO = { yacimiento: 'yacimiento', sector: 'sector', encuadre: 'encuadre'
 const ORIG = { manual: 'movimiento cargado a mano', nomina: 'cambio en la Nómina' };
 const TXT = { inicio: 'Primer mes con datos', ingreso: 'Ingresó', regreso: 'Volvió a la nómina', rotacion: 'Rotó de CECO', funcion: 'Cambio de función', salida: 'Dejó de figurar' };
 
+// La rotación se lee por yacimiento: de dónde a dónde; si no cambia, es un cambio de CECO dentro del mismo.
+export const rotacionTxt = (h) => (h.de?.yacimiento && h.a?.yacimiento && h.de.yacimiento !== h.a.yacimiento
+  ? `Rotó de ${h.de.yacimiento} a ${h.a.yacimiento}` : `Cambio de CECO${h.a?.yacimiento ? ` (${h.a.yacimiento})` : ''}`);
+
 export function historialHtml(hitos, ultimoMes) {
   if (!hitos.length) return html`<p class="vacio">No figura en las nóminas mensuales cargadas.</p>`;
   const ultimo = hitos.filter((h) => h.tipo !== 'ajuste').at(-1);
@@ -31,8 +35,8 @@ export function historialHtml(hitos, ultimoMes) {
   return html`<ol class="dt-tl">${hitos.map((h) => (h.tipo === 'ajuste' ? html`<li class="dt-tl-ajuste">
       <span class="dt-tl-mes">${etiquetaMes(h.mes)}</span> <b>Cambio de ${CAMPO[h.campo]}: ${h.valor}</b>
       <div class="dt-tl-det">${[ORIG[h.origen], h.nota].filter(Boolean).join(' · ')}</div></li>` : html`<li class="dt-tl-${h.tipo}">
-      <span class="dt-tl-mes">${etiquetaMes(h.mes)}</span> <b>${h.tipo === 'rotacion' && h.de.yacimiento !== h.a.yacimiento && h.a.yacimiento ? `Rotó a ${h.a.yacimiento}` : TXT[h.tipo]}</b>
-      <div class="dt-tl-det">${h.tipo === 'rotacion' ? `${h.de.ceco} → ${h.a.ceco}${h.a.funcion && h.a.funcion !== h.de.funcion ? ` · ${h.a.funcion}` : ''}`
+      <span class="dt-tl-mes">${etiquetaMes(h.mes)}</span> <b>${h.tipo === 'rotacion' ? rotacionTxt(h) : TXT[h.tipo]}</b>
+      <div class="dt-tl-det">${h.tipo === 'rotacion' ? `CECO ${h.de.ceco} → ${h.a.ceco}${h.a.funcion && h.a.funcion !== h.de.funcion ? ` · ${h.a.funcion}` : ''}`
         : h.tipo === 'funcion' ? `${h.de.funcion} → ${h.a.funcion}`
           : h.tipo === 'salida' ? `Último mes: ${etiquetaMes(h.de.mes)} · ${lugar(h.de)}` : lugar(h.a)}</div></li>`))}
     ${sigue ? html`<li class="dt-tl-hoy"><span class="dt-tl-mes">${etiquetaMes(ultimoMes)}</span> <b>Sigue en la nómina</b></li>` : ''}</ol>`;

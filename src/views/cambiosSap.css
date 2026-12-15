@@ -1,0 +1,13 @@
+.cs-cab { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+.cs-acc { display: flex; gap: 8px; flex-wrap: wrap; }
+.cs-grupo { border-top: 1px solid var(--line); padding: 10px 0; }
+.cs-grupo > summary { cursor: pointer; display: flex; align-items: center; gap: 8px; }
+.cs-todos { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; margin: 8px 0 4px; color: var(--text-2); }
+.cs-lista { list-style: none; margin: 4px 0 0; padding: 0; }
+.cs-lista li { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; border-bottom: 1px dashed var(--line); flex-wrap: wrap; }
+.cs-lista li:last-child { border-bottom: 0; }
+.cs-nombre { min-width: 220px; flex: 0 0 auto; }
+.cs-det { flex: 1 1 280px; }
+.cs-yac { font-weight: 600; }
+.cs-hechos .dt-tag { margin-left: auto; }
+@media (max-width: 640px) { .cs-nombre { min-width: 0; flex: 1 1 100%; } }
