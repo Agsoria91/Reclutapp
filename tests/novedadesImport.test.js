@@ -49,6 +49,8 @@ test('WS es el sector Well Services y LTN 1 es LT1N', async () => {
   assert.deepEqual(yacSector('LTN 1'), { yacimiento: 'LT1N', sector: '' });
   assert.deepEqual(yacSector('9x3'), { yacimiento: '', sector: '', diagrama: '9x3' });
   assert.deepEqual(yacSector('FDP'), { yacimiento: 'FDP', sector: '' });
+  assert.deepEqual(yacSector('La Jarilla'), { yacimiento: 'ASAL', sector: '' });
+  assert.deepEqual(yacSector('ADIS'), { yacimiento: 'ASAL', sector: '' });
 });
 
 test('período 16 al 15: una planilla con diciembre y enero es el período de enero', () => {
