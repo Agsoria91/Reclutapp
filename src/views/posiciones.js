@@ -172,15 +172,16 @@ export function render(el) {
   animateIn(el);
 }
 
-// Por etapa: personas en proceso en las sillas, por sector › puesto y etapa (también para el lector).
+// Por etapa: sillas que faltan cubrir (sin candidato y con personas en proceso), por sector › puesto y etapa
+// (también para el lector). "Sin candidato" entra para contar los puestos que faltan (pedido del usuario, 16/12/2026).
 // Las tarjetas filtran por etapa; cada sector se abre o cierra al tocarlo.
 const etSel = new Set();
 const etAbiertos = new Set();
 function resumenEtapas(base) {
-  const todas = base.filter((p) => p.stage && !['sin_candidato', 'ingresado', 'cancelado'].includes(p.stage));
+  const todas = base.filter((p) => p.stage && !['ingresado', 'cancelado'].includes(p.stage));
   const etapasTodas = state.stages.filter((s) => todas.some((p) => p.stage === s.code)).sort((a, b) => a.orden - b.orden);
   for (const c of [...etSel]) if (!etapasTodas.some((s) => s.code === c)) etSel.delete(c);
-  if (!todas.length) return html`<section class="card"><h2 class="card-title">Personas en proceso por etapa</h2><p class="muted">No hay sillas con personas en proceso con estos filtros.</p></section>`;
+  if (!todas.length) return html`<section class="card"><h2 class="card-title">Sillas pendientes por etapa</h2><p class="muted">No hay sillas pendientes con estos filtros.</p></section>`;
   const xs = etSel.size ? todas.filter((p) => etSel.has(p.stage)) : todas;
   const etapas = etSel.size ? etapasTodas.filter((s) => etSel.has(s.code)) : etapasTodas;
   const color = (s) => `var(--st-${s.color || 'neutral'})`;
@@ -192,7 +193,7 @@ function resumenEtapas(base) {
   <section class="et-cards" role="group" aria-label="Filtrar por etapa">${etapasTodas.map((s) => html`<button type="button" class="et-card ${etSel.has(s.code) ? 'is-sel' : etSel.size ? 'is-dim' : ''}" style="--et:${color(s)}" data-et-card="${s.code}" aria-pressed="${etSel.has(s.code)}"><b>${cuenta(todas, s.code)}</b><span>${s.label}</span></button>`)}</section>
   <section class="card et-tabla-card">
     <header class="list-head">
-      <h2 class="card-title">Personas en proceso por etapa <small class="muted">${xs.length}${etSel.size ? ` · ${etapas.map((s) => s.label).join(', ')}` : ' · por sector y puesto'}</small></h2>
+      <h2 class="card-title">Sillas pendientes por etapa <small class="muted">${xs.length}${etSel.size ? ` · ${etapas.map((s) => s.label).join(', ')}` : ' · por sector y puesto'}</small></h2>
       <div class="et-acciones">
         ${etSel.size ? html`<button type="button" class="btn btn--ghost btn--sm" data-et-limpiar>Ver todas las etapas</button>` : ''}
         <button type="button" class="btn btn--ghost btn--sm" data-et-todo>${todosAbiertos ? 'Contraer todo' : 'Expandir todo'}</button>
