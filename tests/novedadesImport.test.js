@@ -47,6 +47,7 @@ test('WS es el sector Well Services y LTN 1 es LT1N', async () => {
   const { yacSector } = await import('../src/lib/novedadesImport.js');
   assert.deepEqual(yacSector('WS'), { yacimiento: '', sector: 'Well Services' });
   assert.deepEqual(yacSector('LTN 1'), { yacimiento: 'LT1N', sector: '' });
+  assert.deepEqual(yacSector('9x3'), { yacimiento: '', sector: '', diagrama: '9x3' });
   assert.deepEqual(yacSector('FDP'), { yacimiento: 'FDP', sector: '' });
 });
 
