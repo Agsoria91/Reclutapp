@@ -39,3 +39,10 @@ test('compara contra el período anterior', () => {
   assert.equal(h50.pct, 30);
   assert.equal(c.find((x) => x.cod === '1716').pct, null);
 });
+
+test('formato 2026: viandas suman la de paro de planta y campamento sale del desarraigo al 20 %', async () => {
+  const { cantidades } = await import('../src/lib/envioLiquidaciones.js');
+  const c = cantidades([{ vianda: 1, vianda_paro: 1, desarraigo20: 1 }, { vianda: 1, campamento: 1 }]);
+  assert.equal(c['1612'], 3);
+  assert.equal(c['3244'], 2);
+});

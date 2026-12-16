@@ -24,7 +24,7 @@ const CONCEPTOS = {
   'DESARRAIGO AL 20%': 'desarraigo20', 'DESARRAIGO AL 10%': 'desarraigo10', 'AUSENCIA C/A': 'aus_ca', 'AUSENCIA S/A': 'aus_sa',
   'ENFERMEDAD /ART': 'enfermedad', VACACIONES: 'vacaciones', 'ARTICULO 8': 'art8', 'HS MANEJO 50%': 'manejo50', 'HORAS MANEJO 100%': 'manejo100',
   'ESPERA DIAG 8': 'espera8', 'ESPERA DIAG. 8': 'espera8', 'ESPERA DIAG 12': 'espera12', 'ESPERA DIAG. 12': 'espera12', CAMPAMENTO: 'campamento',
-  'LIDER DE BUS': 'lider_bus', 'VIANDA ACUERDO 1,4': 'vianda_acuerdo', 'VIANDA ACUERDO (PP)': 'vianda_acuerdo_pp',
+  'LIDER DE BUS': 'lider_bus', 'VIANDA ACUERDO 1,4': 'vianda_acuerdo', 'VIANDA ACUERDO': 'vianda_acuerdo', 'VIANDA PARO PLANTA': 'vianda_paro', 'VIANDA ACUERDO (PP)': 'vianda_acuerdo_pp',
 };
 
 function columnas(cab) {
@@ -96,7 +96,7 @@ export function leerNovedades(hojas, { anio } = {}) {
     if (!p.turno && turnoLetra(r[c.diag])) p.turno = turnoLetra(r[c.diag]);
     if (!p.diagrama && diagramaLimpio(r[c.diag])) p.diagrama = diagramaLimpio(r[c.diag]);
     const dia = { fecha: fechaDe(r), semana: txt(r[c.semana]),
-      codigo: c.codigo >= 0 ? txt(r[c.codigo]).replace(/^0$/, '') || null : null,
+      codigo: c.codigo >= 0 ? txt(r[c.codigo]).replace(/^0$|^#.*/, '') || null : null,
       ing: aHoras(num(r[c.ing])), egr: aHoras(num(r[c.egr])), ing2: c.ing2 >= 0 ? aHoras(num(r[c.ing2])) : null, egr2: c.egr2 >= 0 ? aHoras(num(r[c.egr2])) : null,
       h_dia: c.h_dia >= 0 ? num(r[c.h_dia]) : null };
     for (const [i, k] of c.conceptos) { const v = num(r[i]); if (v) dia[k] = v; }
@@ -174,6 +174,8 @@ export function vincularNomina(personal, nomina) {
       if (!limpio(n.nro_pers)) res.completarNro.push({ id: n.id, nro_pers: p.nro_pers });
     } else res.sinCruce.push(p);
     p.nomina_id = n?.id || null;
+    // sin proyecto en la planilla (Well Services viene como sector): se toma el yacimiento de la Nómina
+    if (n && !p.yacimiento && n.yacimiento) p.yacimiento = n.yacimiento;
   }
   return res;
 }

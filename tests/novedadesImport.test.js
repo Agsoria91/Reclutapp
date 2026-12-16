@@ -76,3 +76,11 @@ test('cruce con la Nómina: si el Nº de personal lleva a otro DNI, manda el DNI
   assert.equal(pers[0].nomina_id, 'b');
   assert.equal(r.porDni, 1);
 });
+
+test('cruce con la Nómina: sin proyecto en la planilla toma el yacimiento de la Nómina', async () => {
+  const { vincularNomina } = await import('../src/lib/novedadesImport.js');
+  const pers = [{ nro_pers: '7', dni: '', yacimiento: '' }, { nro_pers: '8', dni: '', yacimiento: 'LT2E' }];
+  vincularNomina(pers, [{ id: 'a', nro_pers: '7', yacimiento: 'FDP' }, { id: 'b', nro_pers: '8', yacimiento: 'FDP' }]);
+  assert.equal(pers[0].yacimiento, 'FDP');
+  assert.equal(pers[1].yacimiento, 'LT2E');
+});
