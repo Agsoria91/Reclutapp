@@ -51,6 +51,7 @@ test('WS es el sector Well Services y LTN 1 es LT1N', async () => {
   assert.deepEqual(yacSector('FDP'), { yacimiento: 'FDP', sector: '' });
   assert.deepEqual(yacSector('La Jarilla'), { yacimiento: 'ASAL', sector: '' });
   assert.deepEqual(yacSector('ADIS'), { yacimiento: 'ASAL', sector: '' });
+  assert.deepEqual(yacSector('#N/A'), { yacimiento: '', sector: '' });
 });
 
 test('mes vencido: las novedades de febrero son el período de marzo', () => {
