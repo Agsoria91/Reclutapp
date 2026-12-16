@@ -52,6 +52,8 @@ export function yacSector(yac) {
   if (/^\d+ ?X ?\d+$/.test(y)) return { yacimiento: '', sector: '', diagrama: y.replace(/ /g, '').toLowerCase() };
   if (y === 'WS' || y === 'WELL SERVICES') return { yacimiento: '', sector: 'Well Services' };
   if (/^LT ?N ?1$|^LT1 ?N$/.test(y)) return { yacimiento: 'LT1N', sector: '' };
+  // La Jarilla y ADIS se agrupan en el proyecto ASAL (criterio del usuario, 16/12/2026).
+  if (y === 'LA JARILLA' || y === 'JARILLA' || y === 'ADIS') return { yacimiento: 'ASAL', sector: '' };
   return { yacimiento: txt(yac), sector: '' };
 }
 
