@@ -112,3 +112,32 @@ tr.nv-click { cursor: pointer; } tr.nv-click:hover td { background: color-mix(in
 .pt-side-sub { margin: -6px 0 10px; }
 .pt-aside { min-width: 0; }
 .view > .pt-cols, .view > .mk-fila { min-width: 0; }
+
+/* Período 16 al 15: fila de meses, corte de mes, feriados y no laborables */
+.nv-g thead tr.nv-meses th { top: 0; height: 22px; padding: 3px 6px; font-size: 10.5px; text-transform: none; text-align: left; color: var(--text-2); border-bottom: 0; }
+.nv-g thead tr:not(.nv-meses) th { top: 22px; }
+.nv-g thead th.nv-mes { background: color-mix(in srgb, var(--accent, #00875a) 8%, var(--surface, #fff)); }
+.nv-g .is-corte { border-left: 2px solid var(--text-2, #555); }
+.nv-g thead th.is-feriado { color: #c0392b; background: color-mix(in srgb, #c0392b 10%, var(--surface, #fff)); }
+.nv-g thead th.is-nolab { color: #a86b00; background: color-mix(in srgb, #e0a100 14%, var(--surface, #fff)); }
+
+/* Circuito del período */
+.nv-circ { list-style: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 0 0 12px; padding: 0; counter-reset: none; }
+.nv-circ li { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--rule, #e5e5e5); border-radius: 10px; background: var(--surface, #fff); min-width: 0; }
+.nv-circ li i { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 700; background: var(--rule, #e5e5e5); color: var(--text-2); }
+.nv-circ li b { display: block; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nv-circ li small { display: block; font-size: 11px; color: var(--text-3, #8a908c); }
+.nv-circ li.is-ok i { background: var(--accent, #00875a); color: #fff; }
+.nv-circ li.is-act { border-color: var(--accent, #00875a); box-shadow: inset 0 0 0 1px var(--accent, #00875a); }
+.nv-circ li.is-act i { background: color-mix(in srgb, var(--accent, #00875a) 18%, var(--surface, #fff)); color: var(--accent-text, #00573a); }
+@media (max-width: 1000px) { .nv-circ { display: flex; overflow-x: auto; } .nv-circ li { flex: 0 0 auto; } }
+/* Estado de carga: áreas + para revisar */
+.nv-est { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 12px; align-items: start; }
+.nv-est > .card { margin: 0; }
+@media (max-width: 1000px) { .nv-est { grid-template-columns: 1fr; } }
+.nv-rev { list-style: none; margin: 0 0 8px; padding: 0; }
+.nv-rev li { display: flex; justify-content: space-between; padding: 7px 4px; border-bottom: 1px solid var(--rule, #e5e5e5); font-size: 13px; }
+.nv-rev li.nv-click:hover { background: color-mix(in srgb, var(--accent, #00875a) 6%, transparent); }
+/* Para Liquidaciones */
+.nv-ar44 th small { font-weight: 400; font-size: 10px; color: var(--text-3, #8a908c); white-space: nowrap; }
+.nv-ar44 td { white-space: nowrap; }

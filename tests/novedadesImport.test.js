@@ -49,3 +49,16 @@ test('WS es el sector Well Services y LTN 1 es LT1N', async () => {
   assert.deepEqual(yacSector('LTN 1'), { yacimiento: 'LT1N', sector: '' });
   assert.deepEqual(yacSector('FDP'), { yacimiento: 'FDP', sector: '' });
 });
+
+test('período 16 al 15: una planilla con diciembre y enero es el período de enero', () => {
+  // formato 2025: APELLIDO y NOMBRE por separado, código en DIAGRAMA, sector en "sec"
+  const cab = ['ID', 'APELLIDO', 'NOMBRE', 'DNI', 'YAC', 'sec', 'DIAGRAMA', 'DIA M', 'MES', 'INGRESO', 'EGRESO', 'DIA 50%'];
+  const f = (d, mes, cod) => [201, 'Demo', 'Cuatro', '44444444', 'LT2E', 'Plantas', cod, d, mes, 8, 20, 4];
+  const r = leerNovedades([{ nombre: 'UNIFICADO', filas: [cab, f(16, 'DIC', 'D'), f(31, 'DIC', 'D'), f(1, 'ENE', 'F'), f(15, 'ENE', 'D')] }], { anio: 2025 });
+  assert.equal(r.periodo, '2025-01-01');
+  const p = r.personal[0];
+  assert.equal(p.nombre, 'Demo, Cuatro');
+  assert.equal(p.sector, 'Plantas');
+  assert.deepEqual(p.dias.map((d) => d.fecha), ['2024-12-16', '2024-12-31', '2025-01-01', '2025-01-15']);
+  assert.equal(p.dias[0].codigo, 'D');
+});

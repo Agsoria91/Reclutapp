@@ -14,9 +14,10 @@ import { grilla, leyenda, abrirDia, guardarVarios, hoyISO, diasDelMes } from '..
 import { alertaDia, fmtHora, largoCiclo, tipoCodigo } from '../lib/horas.js';
 import { estadoDia, resumenSector, porCuadrilla, paraResolver, diasParaQuincena } from '../lib/parteSector.js';
 import { nombreMesMay, mesAnterior } from '../lib/novedadesDatos.js';
+import { periodoDe, enPeriodo, quincenaDe, rangoPeriodo, textoQuincena, textoRangoCorto } from '../lib/periodoNov.js';
 
-let datos = null; let cargando = false; let periodo = hoyISO().slice(0, 8) + '01'; let ingresantes = []; let vacantes = null;
-let filtro = { q: '', cuadrilla: '', quincena: Number(hoyISO().slice(8, 10)) > 15 ? 2 : 1 };
+let datos = null; let cargando = false; let periodo = periodoDe(hoyISO()); let ingresantes = []; let vacantes = null;
+let filtro = { q: '', cuadrilla: '', quincena: quincenaDe(hoyISO()) };
 
 async function cargar(el) {
   cargando = true;
@@ -46,19 +47,19 @@ export function render(el) {
   const tab = loadLocal('reclutapp.tab.parte', 'hoy');
   const pers = visibles();
   const cuads = [...new Set((datos.personal || []).map((p) => p.cuadrilla).filter(Boolean))].sort();
-  const hoy = hoyISO(); const enMes = hoy.startsWith(periodo.slice(0, 7));
+  const hoy = hoyISO(); const enMes = enPeriodo(hoy, periodo);
   const alertas = (datos.personal || []).flatMap((p) => p.dias.filter((d) => alertaDia(d)).map((d) => ({ p, d })));
   const cerrado = datos.estado === 'cerrado';
   const env = datos.enviados || [];
-  const meses = [0, 1, 2].map((i) => { let p = hoyISO().slice(0, 8) + '01'; for (let k = 0; k < i; k++) p = mesAnterior(p); return p; });
+  const meses = [0, 1, 2].map((i) => { let p = periodoDe(hoyISO()); for (let k = 0; k < i; k++) p = mesAnterior(p); return p; });
   const q = filtro.quincena;
   const fechaRef = enMes ? hoy : diasDelMes(periodo).at(-1).fecha;
   const r = resumenSector(datos.personal, fechaRef);
   const alc = datos.alcance || {};
   const alcTxt = [...(alc.yacimientos || []), ...(alc.sectores || []), ...(alc.cuadrillas || [])].join(' · ');
   const faltan = diasParaQuincena(hoy);
-  el.innerHTML = String(html`${mHead({ titulo: 'Parte diario', sub: `${alcTxt ? `Mi sector · ${alcTxt} · ` : ''}${nombreMesMay(periodo)}${cerrado ? ' · cerrado' : ''} · ${env.length ? `${env.map((x) => `${x}.ª`).join(' y ')} quincena enviada` : 'sin envíos'}`,
-    acciones: html`<label class="nv-sel"><span>Mes</span><select id="pt-mes">${meses.map((m) => html`<option value="${m}" ${m === periodo ? 'selected' : ''}>${nombreMesMay(m)}</option>`)}</select></label>
+  el.innerHTML = String(html`${mHead({ titulo: 'Parte diario', sub: `${alcTxt ? `Mi sector · ${alcTxt} · ` : ''}${nombreMesMay(periodo)} · ${textoRangoCorto(periodo)}${cerrado ? ' · cerrado' : ''} · ${env.length ? `${env.map((x) => `${x}.ª`).join(' y ')} quincena enviada` : 'sin envíos'}`,
+    acciones: html`<label class="nv-sel"><span>Período</span><select id="pt-mes">${meses.map((m) => html`<option value="${m}" ${m === periodo ? 'selected' : ''}>${nombreMesMay(m)} · ${textoRangoCorto(m)}</option>`)}</select></label>
       ${cerrado || !datos.personal.length ? '' : html`<button class="btn btn--ghost" id="pt-mover">Mover personas</button>`}
       ${cerrado ? '' : html`<button class="btn btn--primary" id="pt-enviar">Enviar ${q}.ª quincena${enMes && !env.includes(q) ? ` · ${faltan ? `faltan ${faltan} ${faltan === 1 ? 'día' : 'días'}` : 'hoy cierra'}` : ''}</button>`}` })}
     ${datos.estado == null ? html`<div class="nv-aviso">RRHH todavía no abrió ${nombreMesMay(periodo)}.</div>` : ''}
@@ -66,7 +67,7 @@ export function render(el) {
       { icono: 'personas', label: 'Trabajando hoy', valor: r.trabaja, sub: `de ${r.total} · según diagrama${r.sinCargar ? ` · ${r.sinCargar} sin cargar` : ''}` },
       { icono: 'agenda', label: 'De franco', valor: r.franco },
       { icono: 'revisar', label: 'Con novedad hoy', valor: r.novedad, sub: 'licencias y vacaciones', tono: r.novedad ? 'aviso' : '' },
-      { icono: 'reloj', label: 'Horas extra del mes', valor: r.horasExtra, sufijo: ' h', sub: 'al 50 % y al 100 %' },
+      { icono: 'reloj', label: 'Horas extra del período', valor: r.horasExtra, sufijo: ' h', sub: 'al 50 % y al 100 %' },
       { icono: 'posiciones', label: 'Sillas vacantes', valor: (vacantes || []).length, sub: 'de mi sector' },
     ]) : mKpis([{ icono: 'personas', label: 'Mi personal', valor: datos.personal.length, sub: `${cuads.length} ${cuads.length === 1 ? 'cuadrilla' : 'cuadrillas'}` },
       { icono: 'revisar', label: 'Alertas', valor: alertas.length, sub: 'código y horario', tono: alertas.length ? 'alerta' : '' }])}</div>
@@ -76,11 +77,11 @@ export function render(el) {
     ${mTabs('parte', [['hoy', 'Hoy'], ['mes', 'Mes']], tab)}
     <section class="m-barra"><label class="m-buscar"><input type="search" id="pt-q" placeholder="Buscar persona" value="${filtro.q}"></label>
       <label class="nv-sel"><span>Cuadrilla</span><select id="pt-cua"><option value="">Todas</option>${cuads.map((c) => html`<option ${c === filtro.cuadrilla ? 'selected' : ''}>${c}</option>`)}</select></label>
-      ${tab === 'mes' ? html`<label class="nv-sel"><span>Ver</span><select id="pt-qui"><option value="1" ${q === 1 ? 'selected' : ''}>1.ª quincena</option><option value="2" ${q === 2 ? 'selected' : ''}>2.ª quincena</option><option value="0" ${q === 0 ? 'selected' : ''}>Todo el mes</option></select></label>` : ''}</section>
+      ${tab === 'mes' ? html`<label class="nv-sel"><span>Ver</span><select id="pt-qui"><option value="1" ${q === 1 ? 'selected' : ''}>1.ª quincena · ${textoQuincena(periodo, 1)}</option><option value="2" ${q === 2 ? 'selected' : ''}>2.ª quincena · ${textoQuincena(periodo, 2)}</option><option value="0" ${q === 0 ? 'selected' : ''}>Todo el período</option></select></label>` : ''}</section>
     ${!datos.personal.length ? mascot('empty', { title: 'Sin personal', text: 'No hay personal de tu sector en este mes.' })
       : tab === 'mes' ? html`${leyendaProy()}${porCuadrilla(pers, fechaRef).map((g) => html`<section class="card pt-cua"><div class="nv-cardh"><h2 class="card-title">${g.cuadrilla || 'Sin cuadrilla'}<small class="muted"> · ${enMes ? `${g.trabajando} de ${g.personas.length} trabajando hoy` : `${g.personas.length} ${g.personas.length === 1 ? 'persona' : 'personas'}`}</small></h2>
           ${cerrado ? '' : html`<button class="btn btn--sm btn--ghost" data-mover-cua="${g.cuadrilla}">Mover cuadrilla</button>`}</div>
-          ${grilla(g.personas, periodo, { edit: true, desde: q === 2 ? 16 : 1, hasta: q === 1 ? 15 : 31, proyectar: true })}</section>`)}`
+          ${grilla(g.personas, periodo, { edit: true, quincena: q, proyectar: true })}</section>`)}`
       : vistaHoy(pers, fechaRef, cerrado)}
     </div>
     <aside class="pt-aside">${enMes ? resolver(datos.personal, hoy) : ''}${vacantesCard()}</aside></div>`);
@@ -153,8 +154,8 @@ function enlazar(el) {
     render(vista);
   }));
   el.querySelector('#pt-enviar')?.addEventListener('click', async () => {
-    const q = filtro.quincena || (Number(hoyISO().slice(8, 10)) > 15 ? 2 : 1);
-    const dias = diasDelMes(periodo).filter((x) => (q === 1 ? x.d <= 15 : x.d > 15));
+    const q = filtro.quincena || quincenaDe(hoyISO());
+    const dias = diasDelMes(periodo).filter((x) => x.quincena === q);
     const faltan = datos.personal.reduce((a, p) => a + dias.filter((x) => !p.dias.some((d) => d.fecha === x.fecha && d.codigo)).length, 0);
     const al = datos.personal.reduce((a, p) => a + p.dias.filter((d) => dias.some((x) => x.fecha === d.fecha) && alertaDia(d)).length, 0);
     const msg = [`¿Enviar la ${q}.ª quincena de ${nombreMesMay(periodo)} a RRHH?`, faltan ? `Quedan ${faltan} días sin código.` : '', al ? `Hay ${al} alertas.` : ''].filter(Boolean).join(' ');
@@ -203,7 +204,7 @@ function mover(preIds = []) {
     <fieldset class="field field--wide u-grupo"><legend>Quiénes *</legend>
       ${grupos.map((g) => html`<div class="pt-mov-g"><label class="check"><input type="checkbox" data-todos="${g.cuadrilla}"> <b>${g.cuadrilla || 'Sin cuadrilla'}</b></label>
         <div class="checks">${g.personas.map((p) => html`<label class="check chip-check"><input type="checkbox" name="pers" value="${p.id}" data-cua="${g.cuadrilla}" ${pre.has(p.id) ? raw('checked') : ''}> ${p.nombre}</label>`)}</div></div>`)}</fieldset>
-    <label class="field"><span>A partir del</span><input type="date" name="desde" required value="${hoy >= periodo && hoy.startsWith(periodo.slice(0, 7)) ? hoy : periodo}" min="${periodo}"></label>
+    <label class="field"><span>A partir del</span><input type="date" name="desde" required value="${enPeriodo(hoy, periodo) ? hoy : rangoPeriodo(periodo).desde}" min="${rangoPeriodo(periodo).desde}"></label>
     <label class="field"><span>Cuadrilla</span><input name="cuadrilla" list="pt-mcua" placeholder="Sin cambio"></label><datalist id="pt-mcua">${cuads.map((c) => html`<option value="${c}">`)}</datalist>
     <label class="field"><span>Diagrama</span><input name="diagrama" list="pt-mdia" placeholder="Sin cambio"></label><datalist id="pt-mdia">${diags.map((c) => html`<option value="${c}">`)}</datalist>
     <label class="field"><span>Sector</span><select name="sector"><option value="">Sin cambio</option>${secs.map((c) => html`<option>${c}</option>`)}</select></label>

@@ -355,6 +355,7 @@ const POST = [
   await tab(p, 'grilla'); await snap(p, '81-novedades-grilla');
   await p.click('[data-nv-dia]'); await p.waitForTimeout(600); await snap(p, '82-novedades-dia'); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
   await tab(p, 'alertas'); await snap(p, '83-novedades-alertas');
+  await tab(p, 'envio'); await p.waitForTimeout(500); await snap(p, '83b-novedades-liquidaciones');
   await tab(p, 'historial'); await p.fill('#nv-q', 'a'); await p.waitForTimeout(500); await p.click('[data-hist]'); await p.waitForTimeout(800); await snap(p, '84-novedades-historial');
   await p.fill('#nv-q', ''); await tab(p, 'liquidacion'); await p.waitForTimeout(800); await p.click('[data-liq]'); await p.waitForTimeout(500); await snap(p, '85-novedades-liquidacion');
   await tab(p, 'movimientos'); await p.waitForTimeout(600); await snap(p, '109-novedades-movimientos');
