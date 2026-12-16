@@ -16,7 +16,9 @@ import { periodoDe, rangoPeriodo, textoRango, textoRangoCorto, textoQuincena } f
 import { CALCULADOS, filasEnvio, totales, comparar, excelAR44 } from '../lib/envioLiquidaciones.js';
 
 let lista = null; let periodo = null; let datos = null; let cargando = false; let error = null;
-let filtro = { q: '', cuadrilla: '', facilitador: '', quincena: 0, limite: 60 };
+let filtro = { q: '', cuadrilla: '', facilitador: '', proyecto: '', quincena: 0, limite: 60 };
+const SIN_PROY = 'Sin proyecto';
+const proyDe = (p) => p.yacimiento || SIN_PROY;
 let histSel = null; let histDatos = null;
 let facs = [];
 let movs = null; // movimientos de personal informados por los facilitadores
@@ -48,7 +50,10 @@ export function render(el) {
   const nMov = state.movPendientes || 0;
   const tabs = [['estado', 'Estado de carga'], ['grilla', 'Grilla del período'], ['alertas', 'Alertas'], ['envio', 'Para Liquidaciones'], ['movimientos', nMov ? `Movimientos (${nMov})` : 'Movimientos'], ['historial', 'Historial por persona'], ...(state.isLiquidador ? [['liquidacion', 'Liquidación']] : [])];
   let tab = loadLocal('reclutapp.tab.novedades', 'estado'); if (!tabs.some(([k]) => k === tab)) tab = 'estado';
-  const pers = datos?.personal || [];
+  const todos = datos?.personal || [];
+  const proys = [...new Set(todos.map(proyDe))].sort((a, b) => (a === SIN_PROY) - (b === SIN_PROY) || a.localeCompare(b, 'es'));
+  if (filtro.proyecto && !proys.includes(filtro.proyecto)) filtro.proyecto = '';
+  const pers = filtro.proyecto ? todos.filter((p) => proyDe(p) === filtro.proyecto) : todos;
   const alertas = pers.flatMap((p) => p.dias.filter((d) => alertaDia(d)).map((d) => ({ p, d, al: alertaDia(d) })));
   const sig = lista.length ? mesSiguiente(lista[0].periodo) : periodoDe(hoyISO());
   const c = carga(pers);
@@ -56,8 +61,9 @@ export function render(el) {
   const enc = (k) => pers.filter((p) => nom.get(p.nomina_id)?.encuadre === k).length;
   const hx = pers.reduce((a, p) => a + p.dias.reduce((b, d) => b + (Number(d.h50) || 0) + (Number(d.h100) || 0), 0), 0);
   const aus = pers.reduce((a, p) => a + p.dias.filter((d) => tipoCodigo(d.codigo) === 'lic').length, 0);
-  el.innerHTML = String(html`${mHead({ titulo: 'Novedades', sub: per ? `${nombreMesMay(periodo)} · cierre ${textoRango(periodo)} · ${cerrado ? 'cerrado' : 'abierto'}${per.archivo ? ` · planilla ${per.archivo}` : ''}` : 'Sin períodos cargados',
+  el.innerHTML = String(html`${mHead({ titulo: 'Novedades', sub: per ? `${nombreMesMay(periodo)}${filtro.proyecto ? ` · ${filtro.proyecto}` : ''} · cierre ${textoRango(periodo)} · ${cerrado ? 'cerrado' : 'abierto'}${per.archivo ? ` · planilla ${per.archivo}` : ''}` : 'Sin períodos cargados',
     acciones: html`${lista.length ? html`<label class="nv-sel"><span>Período</span><select id="nv-mes">${lista.map((x) => html`<option value="${x.periodo}" ${x.periodo === periodo ? 'selected' : ''}>${nombreMesMay(x.periodo)} · ${textoRangoCorto(x.periodo)}${x.estado === 'cerrado' ? ' · cerrado' : ''}</option>`)}</select></label>` : ''}
+      ${proys.length > 1 ? html`<label class="nv-sel"><span>Proyecto</span><select id="nv-proy"><option value="">Todos</option>${proys.map((x) => html`<option ${x === filtro.proyecto ? 'selected' : ''}>${x}</option>`)}</select></label>` : ''}
       <button class="btn btn--ghost" id="nv-importar">Importar planilla</button>
       <button class="btn btn--ghost" id="nv-abrir" data-per="${sig}">Abrir ${nombreMesMay(sig)}</button>
       ${per ? html`<button class="btn ${cerrado ? 'btn--ghost' : 'btn--primary'}" id="nv-cerrar">${cerrado ? 'Reabrir período' : 'Cerrar período'}</button>` : ''}` })}
@@ -174,9 +180,9 @@ function vistaEnvio(el, pers, per) {
   const tot = totales(filas);
   const cols = CALCULADOS.filter(([, cod]) => tot[cod]);
   const vis = filas.filter((f) => !filtro.q || norm(`${f.apellido} ${f.nombres} ${f.id}`).includes(norm(filtro.q)));
-  const ctrl = envio.anterior ? comparar(tot, totales(filasEnvio(envio.anterior.personal, nom))) : null;
+  const ctrl = envio.anterior ? comparar(tot, totales(filasEnvio(envio.anterior.personal.filter((p) => !filtro.proyecto || proyDe(p) === filtro.proyecto), nom))) : null;
   return html`<section class="m-barra"><label class="m-buscar"><input type="search" id="nv-q" placeholder="Buscar persona o Nº de personal" value="${filtro.q}"></label></section>
-    <section class="card"><div class="nv-cardh"><h2 class="card-title">Para Liquidaciones · ${nombreMesMay(periodo)} <small class="muted">· ${filas.length} personas · ${textoRango(periodo)}</small></h2>
+    <section class="card"><div class="nv-cardh"><h2 class="card-title">Para Liquidaciones · ${nombreMesMay(periodo)}${filtro.proyecto ? ` · ${filtro.proyecto}` : ''} <small class="muted">· ${filas.length} personas · ${textoRango(periodo)}</small></h2>
       <div class="nv-acc">${per.liq_enviado_at ? html`<span class="tag tag--match">Enviado ${dmy(per.liq_enviado_at)}</span>` : ''}<button class="btn btn--sm btn--primary" id="nv-ar44">Descargar Excel (formato AR44)</button></div></div>
     <div class="table-wrap"><table class="tbl tbl--compact nv-ar44"><thead><tr><th>Nº pers.</th><th>Apellido y nombre</th><th>Yac.</th>${cols.map(([, cod, n]) => html`<th class="num" title="${n}">${cod}<small class="block">${n}</small></th>`)}</tr></thead><tbody>
       ${vis.slice(0, filtro.limite).map((f) => html`<tr><td class="mono">${f.id}</td><td>${f.apellido}${f.nombres ? `, ${f.nombres}` : ''}</td><td>${f.yacimiento}</td>${cols.map(([, cod]) => html`<td class="num">${fmtC(f.cant[cod])}</td>`)}</tr>`)}
@@ -190,7 +196,8 @@ function vistaEnvio(el, pers, per) {
 async function descargarAR44(pers) {
   const nom = new Map(state.nomina.map((n) => [n.id, n]));
   const { cab, rows } = excelAR44(filasEnvio(pers, nom));
-  downloadXlsx(`Novedades_${periodo.slice(0, 7)}_AR44.xlsx`, [{ name: 'AR44', title: `Novedades · ${nombreMesMay(periodo)} · ${textoRango(periodo)}`, columns: cab.map((header) => ({ header })), rows }]);
+  downloadXlsx(`Novedades_${periodo.slice(0, 7)}${filtro.proyecto ? `_${filtro.proyecto.replace(/\W+/g, '_')}` : ''}_AR44.xlsx`, [{ name: 'AR44', title: `Novedades · ${nombreMesMay(periodo)}${filtro.proyecto ? ` · ${filtro.proyecto}` : ''} · ${textoRango(periodo)}`, columns: cab.map((header) => ({ header })), rows }]);
+  if (filtro.proyecto) return; // el envío se registra solo con el Excel de todos los proyectos
   const { error: er } = await sb.rpc('registrar_envio_liq', { p_periodo: periodo });
   if (er) { toast(er.message, 'error'); return; }
   lista = await periodos(); render(vista);
@@ -351,6 +358,7 @@ function enlazar(el, pers, cerrado) {
   const redibujar = () => render(vista);
   el.querySelector('#nv-mes')?.addEventListener('change', (e) => { periodo = e.target.value; datos = null; envio.anterior = undefined; histSel = null; filtro.limite = 60; render(vista); });
   el.querySelector('#nv-importar')?.addEventListener('click', () => abrirImportar(el));
+  el.querySelector('#nv-proy')?.addEventListener('change', (e) => { filtro.proyecto = e.target.value; filtro.cuadrilla = ''; filtro.facilitador = ''; filtro.limite = 60; liq.abierta = null; render(vista); });
   el.querySelectorAll('[data-mov-visto]').forEach((b) => b.addEventListener('click', () => { b.disabled = true; marcarVistos([b.dataset.movVisto]); }));
   el.querySelector('#nv-mov-todos')?.addEventListener('click', (e) => { e.currentTarget.disabled = true; marcarVistos(movs.filter((m) => m.avisar && !m.visto_at).map((m) => m.id)); });
   el.querySelector('#nv-abrir')?.addEventListener('click', async (e) => {
