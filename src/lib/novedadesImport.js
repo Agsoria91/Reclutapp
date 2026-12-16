@@ -49,6 +49,7 @@ function columnas(cab) {
 // Un diagrama en la columna del yacimiento ("9x3", "5x2": pasa en la planilla de LBAS 2025) no es proyecto.
 export function yacSector(yac) {
   const y = sinTilde(yac).replace(/\s+/g, ' ');
+  if (/^#/.test(y)) return { yacimiento: '', sector: '' }; // #N/A, #REF! de Excel: se completa desde la Nómina
   if (/^\d+ ?X ?\d+$/.test(y)) return { yacimiento: '', sector: '', diagrama: y.replace(/ /g, '').toLowerCase() };
   if (y === 'WS' || y === 'WELL SERVICES') return { yacimiento: '', sector: 'Well Services' };
   if (/^LT ?N ?1$|^LT1 ?N$/.test(y)) return { yacimiento: 'LT1N', sector: '' };
