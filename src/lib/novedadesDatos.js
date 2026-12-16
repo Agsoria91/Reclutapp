@@ -5,8 +5,7 @@ import { vincularNomina, vincularPorNombre } from './novedadesImport.js';
 
 const cache = new Map();
 export const limpiarCache = (periodo) => (periodo ? cache.delete(periodo) : cache.clear());
-export const mesSiguiente = (p) => { const [y, m] = p.split('-').map(Number); return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`; };
-export const mesAnterior = (p) => { const [y, m] = p.split('-').map(Number); return m === 1 ? `${y - 1}-12-01` : `${y}-${String(m - 1).padStart(2, '0')}-01`; };
+export { mesSiguiente, mesAnterior } from './periodoNov.js';
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 export const nombreMes = (p) => (p ? `${MESES[Number(p.slice(5, 7)) - 1]} ${p.slice(0, 4)}` : '');
 export const nombreMesMay = (p) => { const s = nombreMes(p); return s.charAt(0).toUpperCase() + s.slice(1); };
@@ -31,15 +30,15 @@ export async function periodos() {
 // Personal y días de un período (RRHH)
 export async function cargarPeriodo(periodo, { forzar = false } = {}) {
   if (!forzar && cache.has(periodo)) return cache.get(periodo);
-  const fin = mesSiguiente(periodo);
+  // los días se traen por el período de la persona (el período va del 16 al 15, no es el mes calendario)
   const [personal, dias, envios, historial] = await Promise.all([
     paginado(() => sb.from('nov_personal').select('*').eq('periodo', periodo).order('id')),
-    paginado(() => sb.from('nov_dias').select('*').gte('fecha', periodo).lt('fecha', fin).order('personal_id').order('fecha')),
+    paginado(() => sb.from('nov_dias').select('*, nov_personal!inner(periodo)').eq('nov_personal.periodo', periodo).order('personal_id').order('fecha')),
     sb.from('nov_envios').select('*').eq('periodo', periodo).then((r) => r.data || []),
     paginado(() => sb.from('nov_historial').select('*').eq('periodo', periodo).order('id')),
   ]);
   const porPersona = new Map(personal.map((p) => [p.id, []]));
-  for (const d of dias) porPersona.get(d.personal_id)?.push(d);
+  for (const d of dias) { delete d.nov_personal; porPersona.get(d.personal_id)?.push(d); }
   for (const p of personal) p.dias = porPersona.get(p.id) || [];
   personal.sort((a, b) => `${a.cuadrilla || ''} ${a.nombre}`.localeCompare(`${b.cuadrilla || ''} ${b.nombre}`, 'es'));
   const r = { periodo, personal, envios, historial };
@@ -48,7 +47,7 @@ export async function cargarPeriodo(periodo, { forzar = false } = {}) {
 }
 
 const CAMPOS_DIA = ['codigo', 'ing', 'egr', 'ing2', 'egr2', 'h_dia', 'h50', 'h100', 'noc', 'noc50', 'noc100', 'fer', 'fer_noc', 'pasiva', 'viaje', 'vianda', 'vianda_extra', 'desayuno',
-  'mayor_funcion', 'desarraigo20', 'desarraigo10', 'aus_ca', 'aus_sa', 'enfermedad', 'vacaciones', 'art8', 'manejo50', 'manejo100', 'ft_pago', 'observacion'];
+  'mayor_funcion', 'desarraigo20', 'desarraigo10', 'aus_ca', 'aus_sa', 'enfermedad', 'vacaciones', 'art8', 'manejo50', 'manejo100', 'espera8', 'espera12', 'campamento', 'lider_bus', 'vianda_acuerdo', 'vianda_acuerdo_pp', 'ft_pago', 'observacion'];
 const enTandas = (arr, n) => Array.from({ length: Math.ceil(arr.length / n) }, (_, i) => arr.slice(i * n, i * n + n));
 
 // Graba una planilla leída con leerNovedades: reemplaza el personal y los días del período que vienen en el archivo,
@@ -60,7 +59,7 @@ export async function grabarPlanilla(leida, { archivo, nomina, completarNro = tr
   let r = await sb.from('nov_periodos').upsert({ periodo, archivo, importado_at: new Date().toISOString() }, { onConflict: 'periodo' });
   if (r.error) throw r.error;
   progreso('Personal');
-  const filasP = leida.personal.map((p) => ({ periodo, nro_pers: p.nro_pers, nomina_id: p.nomina_id, dni: p.dni || null, nombre: p.nombre, yacimiento: p.yacimiento || null,
+  const filasP = leida.personal.map((p) => ({ periodo, nro_pers: p.nro_pers, nomina_id: p.nomina_id, dni: p.dni || null, nombre: p.nombre, yacimiento: p.yacimiento || null, sector: p.sector || null,
     cuadrilla: p.cuadrilla || null, diagrama: p.diagrama || null, turno: p.turno || null, facilitador: p.facilitador || null, localidad: p.localidad || null, observacion: p.observacion || null }));
   const ids = new Map();
   for (const t of enTandas(filasP, 300)) {

@@ -6,13 +6,15 @@ import { sb } from '../lib/supabase.js';
 import { openDrawer, closeDrawer, toast } from './ui.js';
 import { aHoras, fmtHora, calcularDia, tipoCodigo, alertaDia, totalHoras, FT } from '../lib/horas.js';
 import { proyectar } from '../lib/parteSector.js';
+import { diasDelPeriodo } from '../lib/periodoNov.js';
+import { feriado } from '../data/feriados.js';
 
 const SEM = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-export const diasDelMes = (periodo) => {
-  const [y, m] = periodo.split('-').map(Number);
-  const n = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  return Array.from({ length: n }, (_, i) => { const f = `${periodo.slice(0, 8)}${String(i + 1).padStart(2, '0')}`; return { d: i + 1, fecha: f, sem: SEM[new Date(f + 'T12:00:00Z').getUTCDay()] }; });
-};
+// Días del período de novedades (16 del mes anterior al 15). Se mantiene el nombre por compatibilidad.
+export const diasDelMes = (periodo) => diasDelPeriodo(periodo);
+const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+// feriado (rojo) o no laborable (ámbar); 24/12 y 31/12 son no laborables todos los años
+const tipoDia = (f) => { const x = feriado(f); if (x) return { tipo: x.tipo, nombre: x.nombre }; const md = f.slice(5); return md === '12-24' ? { tipo: 'no_laborable', nombre: 'Nochebuena' } : md === '12-31' ? { tipo: 'no_laborable', nombre: 'Fin de año' } : null; };
 export const hoyISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const CLASE = { dia: 'D', noche: 'N', tarde: 'T', franco: 'F', ft: 'FT', vac: 'V', lic: 'X', relevo: 'D', vacio: '0' };
 // horas trabajadas según el horario (ingreso/egreso y 2.º tramo)
@@ -32,10 +34,16 @@ export function totalesPersona(p) {
 
 // personas: [{ id, nombre, cuadrilla, diagrama, ingresante, fecha_ingreso, dias: [{ fecha, codigo, ing, egr, ... }] }]
 // proyectar: los días sin cargar muestran, atenuado, el código esperado según el diagrama
-export function grilla(personas, periodo, { edit = false, desde = 1, hasta = 31, proyectar: proy = false } = {}) {
+// quincena: 0 = todo el período, 1 = del 16 a fin de mes, 2 = del 1 al 15
+export function grilla(personas, periodo, { edit = false, quincena = 0, proyectar: proy = false } = {}) {
   const hoy = hoyISO();
-  const dias = diasDelMes(periodo).filter((x) => x.d >= desde && x.d <= hasta);
-  return html`<div class="nv-scroll"><table class="nv-g"><thead><tr><th class="nv-pers">Persona</th>${dias.map((x) => html`<th class="${x.fecha === hoy ? 'is-hoy' : ''} ${x.sem === 'Dom' || x.sem === 'Sáb' ? 'is-finde' : ''}">${x.d}<small>${x.sem}</small></th>`)}<th class="num">Días</th><th class="num">Hs 50 %</th><th class="num">Hs 100 %</th><th class="num">Hs noc.</th></tr></thead>
+  const dias = diasDelPeriodo(periodo).filter((x) => !quincena || x.quincena === quincena);
+  // encabezado por mes: "Diciembre 2024 · 16 al 31 | Enero 2025 · 1 al 15"
+  const tramos = [];
+  for (const x of dias) { const k = x.fecha.slice(0, 7); const t = tramos.at(-1); if (t?.k === k) { t.n++; t.hasta = x.d; } else tramos.push({ k, n: 1, desde: x.d, hasta: x.d }); }
+  const cls = (x) => { const f = tipoDia(x.fecha); return [x.fecha === hoy && 'is-hoy', (x.sem === 'Dom' || x.sem === 'Sáb') && 'is-finde', f?.tipo === 'feriado' && 'is-feriado', f?.tipo === 'no_laborable' && 'is-nolab', x.primeroDelMes && x !== dias[0] && 'is-corte'].filter(Boolean).join(' '); };
+  return html`<div class="nv-scroll"><table class="nv-g"><thead><tr class="nv-meses"><th class="nv-pers"></th>${tramos.map((t, i) => html`<th colspan="${t.n}" class="nv-mes ${i ? 'is-corte' : ''}">${MESES[Number(t.k.slice(5)) - 1]} ${t.k.slice(0, 4)} · ${t.desde} al ${t.hasta}</th>`)}<th colspan="4"></th></tr>
+    <tr><th class="nv-pers">Persona</th>${dias.map((x) => html`<th class="${cls(x)}" title="${tipoDia(x.fecha)?.nombre || ''}">${x.d}<small>${x.sem}</small></th>`)}<th class="num">Días</th><th class="num">Hs 50 %</th><th class="num">Hs 100 %</th><th class="num">Hs noc.</th></tr></thead>
     <tbody>${personas.map((p) => {
       const porFecha = new Map((p.dias || []).map((d) => [d.fecha, d]));
       const t = totalesPersona(p);
@@ -45,9 +53,9 @@ export function grilla(personas, periodo, { edit = false, desde = 1, hasta = 31,
           const al = alertaDia(d);
           const hs = duracion(d);
           const pr = proy && !d.codigo ? proyectar(p, x.fecha) : null;
-          if (pr) return html`<td><button type="button" class="nv-cel nv-k-${CLASE[tipoCodigo(pr)]} is-proy ${x.fecha === hoy ? 'is-hoy' : ''}" ${edit ? raw(`data-nv-dia="${p.id}|${x.fecha}"`) : raw('tabindex="-1"')} title="Sin cargar · según diagrama: ${pr}">${pr}</button></td>`;
+          if (pr) return html`<td class="${x.primeroDelMes && x !== dias[0] ? 'is-corte' : ''}"><button type="button" class="nv-cel nv-k-${CLASE[tipoCodigo(pr)]} is-proy ${x.fecha === hoy ? 'is-hoy' : ''}" ${edit ? raw(`data-nv-dia="${p.id}|${x.fecha}"`) : raw('tabindex="-1"')} title="Sin cargar · según diagrama: ${pr}">${pr}</button></td>`;
           const tit = [d.codigo || 'Sin código', d.ing != null ? `${fmtHora(Number(d.ing))} a ${fmtHora(Number(d.egr))}` : '', d.ing2 != null ? `${fmtHora(Number(d.ing2))} a ${fmtHora(Number(d.egr2))}` : '', al].filter(Boolean).join(' · ');
-          return html`<td><button type="button" class="nv-cel nv-k-${CLASE[tipoCodigo(d.codigo)]} ${al ? 'is-al' : ''} ${x.fecha > hoy ? 'is-fut' : ''} ${x.fecha === hoy ? 'is-hoy' : ''}" ${edit ? raw(`data-nv-dia="${p.id}|${x.fecha}"`) : raw('tabindex="-1"')} title="${tit}">${d.codigo || ''}${hs ? html`<small>${fmtN(hs)}</small>` : ''}</button></td>`;
+          return html`<td class="${x.primeroDelMes && x !== dias[0] ? 'is-corte' : ''}"><button type="button" class="nv-cel nv-k-${CLASE[tipoCodigo(d.codigo)]} ${al ? 'is-al' : ''} ${x.fecha > hoy ? 'is-fut' : ''} ${x.fecha === hoy ? 'is-hoy' : ''}" ${edit ? raw(`data-nv-dia="${p.id}|${x.fecha}"`) : raw('tabindex="-1"')} title="${tit}">${d.codigo || ''}${hs ? html`<small>${fmtN(hs)}</small>` : ''}</button></td>`;
         })}
         <td class="num">${t.trab}</td><td class="num">${fmtN(t.h50)}</td><td class="num">${fmtN(t.h100)}</td><td class="num">${fmtN(t.noc)}</td></tr>`;
     })}</tbody></table></div>`;

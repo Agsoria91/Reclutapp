@@ -23,6 +23,8 @@ const CONCEPTOS = {
   VIAJE: 'viaje', VIANDA: 'vianda', 'VIANDA EXTRA': 'vianda_extra', 'DESAYUNO / MERIENDA': 'desayuno', 'MAYOR FUNCION': 'mayor_funcion',
   'DESARRAIGO AL 20%': 'desarraigo20', 'DESARRAIGO AL 10%': 'desarraigo10', 'AUSENCIA C/A': 'aus_ca', 'AUSENCIA S/A': 'aus_sa',
   'ENFERMEDAD /ART': 'enfermedad', VACACIONES: 'vacaciones', 'ARTICULO 8': 'art8', 'HS MANEJO 50%': 'manejo50', 'HORAS MANEJO 100%': 'manejo100',
+  'ESPERA DIAG 8': 'espera8', 'ESPERA DIAG. 8': 'espera8', 'ESPERA DIAG 12': 'espera12', 'ESPERA DIAG. 12': 'espera12', CAMPAMENTO: 'campamento',
+  'LIDER DE BUS': 'lider_bus', 'VIANDA ACUERDO 1,4': 'vianda_acuerdo', 'VIANDA ACUERDO (PP)': 'vianda_acuerdo_pp',
 };
 
 function columnas(cab) {
@@ -30,14 +32,16 @@ function columnas(cab) {
   const idx = (n, desde = 0) => H.indexOf(n, desde);
   const ing = idx('INGRESO'); const egr = idx('EGRESO');
   const c = {
-    id: idx('ID'), nombre: idx('APELLIDO Y NOMBRE'), dni: idx('DNI'), fac: idx('FACILITADOR'), yac: idx('YAC') >= 0 ? idx('YAC') : idx('YACIMIENTO'),
-    cua: idx('CUADRILLA'), diag: idx('DIAG'), loc: idx('LOC') >= 0 ? idx('LOC') : idx('LOCALIDAD'), obs: idx('OBSERVACION'),
+    id: idx('ID'), nombre: idx('APELLIDO Y NOMBRE'), apellido: idx('APELLIDO'), nombres: idx('NOMBRE') >= 0 ? idx('NOMBRE') : idx('NOMBRES'), dni: idx('DNI'), fac: idx('FACILITADOR'), yac: idx('YAC') >= 0 ? idx('YAC') : idx('YACIMIENTO'),
+    cua: idx('CUADRILLA'), sec: idx('SEC') >= 0 ? idx('SEC') : idx('SECTOR'), diag: idx('DIAG'), loc: idx('LOC') >= 0 ? idx('LOC') : idx('LOCALIDAD'), obs: idx('OBSERVACION'),
     codigo: idx('B'), dia: idx('DIA M'), mes: idx('MES'), ing, egr, ing2: idx('INGRESO', ing + 1), egr2: idx('EGRESO', egr + 1),
   };
   // la primera columna "DIA" después de "DIA M" es el día de la semana; la segunda, las horas comunes
   c.semana = H.indexOf('DIA', c.dia + 1);
   c.h_dia = H.indexOf('DIA', c.semana + 1);
   c.conceptos = Object.entries(CONCEPTOS).map(([n, k]) => [idx(n), k]).filter(([i]) => i >= 0);
+  // planillas 2025: sin columna "B"; el código del día viene en "DIAGRAMA"
+  if (c.codigo < 0 && c.diag < 0) c.codigo = idx('DIAGRAMA');
   return c;
 }
 
@@ -61,25 +65,33 @@ export function leerNovedades(hojas, { anio } = {}) {
   const c = columnas(cab);
   if (c.id < 0 || c.dia < 0 || c.mes < 0) throw new Error('No se encontraron las columnas ID, DIA M y MES en la hoja UNIFICADO.');
   const filas = u.filas.slice(1).filter((r) => pers(r[c.id]) && num(r[c.dia]));
-  const mesTxt = sinTilde(filas.find((r) => txt(r[c.mes]))?.[c.mes] || '').toLowerCase().slice(0, 3);
-  const mes = MESES[mesTxt];
-  if (!mes) throw new Error('No se pudo leer el mes de la planilla (columna MES).');
+  // El período va del 16 al 15: una planilla trae días de dos meses (DIC y ENE). El período es el último mes
+  // que aparece; los meses posteriores al de cierre (DIC en un período de enero) son del año anterior.
+  const mesDe = (r) => MESES[sinTilde(r[c.mes]).toLowerCase().slice(0, 3)];
+  const mesesFila = [...new Set(filas.map(mesDe).filter(Boolean))];
+  if (!mesesFila.length) throw new Error('No se pudo leer el mes de la planilla (columna MES).');
+  const mes = mesesFila.includes(1) && mesesFila.includes(12) ? 1 : Math.max(...mesesFila);
   const y = anio || new Date().getFullYear();
   const periodo = `${y}-${String(mes).padStart(2, '0')}-01`;
+  const fechaDe = (r) => {
+    const m = mesDe(r) || mes;
+    const yy = m > mes ? y - 1 : y;
+    return `${yy}-${String(m).padStart(2, '0')}-${String(num(r[c.dia])).padStart(2, '0')}`;
+  };
+  const nombreDe = (r) => (c.nombre >= 0 ? txt(r[c.nombre]) : [txt(r[c.apellido]), txt(r[c.nombres])].filter(Boolean).join(', '));
   const personas = new Map();
   let conDatos = 0;
   for (const r of filas) {
     const id = pers(r[c.id]);
     if (!personas.has(id)) {
       const ys = yacSector(r[c.yac]);
-      personas.set(id, { nro_pers: id, dni: dniTxt(r[c.dni]), nombre: txt(r[c.nombre]), facilitador: txt(r[c.fac]), yacimiento: ys.yacimiento,
+      personas.set(id, { nro_pers: id, dni: dniTxt(r[c.dni]), nombre: nombreDe(r), facilitador: txt(r[c.fac]), yacimiento: ys.yacimiento, sector: txt(r[c.sec]) || ys.sector,
         cuadrilla: txt(r[c.cua]).replace(/^#.*/, '') || ys.sector, diagrama: diagramaLimpio(r[c.diag]), turno: turnoLetra(r[c.diag]), localidad: txt(r[c.loc]), observacion: txt(r[c.obs]), dias: [] });
     }
     const p = personas.get(id);
     if (!p.turno && turnoLetra(r[c.diag])) p.turno = turnoLetra(r[c.diag]);
     if (!p.diagrama && diagramaLimpio(r[c.diag])) p.diagrama = diagramaLimpio(r[c.diag]);
-    const d = num(r[c.dia]);
-    const dia = { fecha: `${y}-${String(mes).padStart(2, '0')}-${String(d).padStart(2, '0')}`, semana: txt(r[c.semana]),
+    const dia = { fecha: fechaDe(r), semana: txt(r[c.semana]),
       codigo: c.codigo >= 0 ? txt(r[c.codigo]).replace(/^0$/, '') || null : null,
       ing: aHoras(num(r[c.ing])), egr: aHoras(num(r[c.egr])), ing2: c.ing2 >= 0 ? aHoras(num(r[c.ing2])) : null, egr2: c.egr2 >= 0 ? aHoras(num(r[c.egr2])) : null,
       h_dia: c.h_dia >= 0 ? num(r[c.h_dia]) : null };
