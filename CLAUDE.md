@@ -7,22 +7,29 @@ No incluir datos personales (nombres, DNI, mails, teléfonos, sueldos) en este a
 ## Qué es
 
 App web interna de Recursos Humanos de EFiS (Energy Field Services, grupo Tecpetrol, Neuquén) para el
-plan de cobertura de posiciones: sillas (posiciones) → candidatos → entrevistas → examen médico →
-ingreso → legajo/nómina. La usa RRHH a diario y jefaturas/gerencias como lectores.
+personal de **Petroleros Privados (PP)**: nació como plan de cobertura de posiciones (sillas → candidatos →
+entrevistas → examen médico → ingreso) y hoy cubre también nómina, parte diario y novedades, movimientos,
+dotación contra SAP y capacitación. La usa RRHH a diario; jefaturas, Dirección, OT y facilitadores según su rol.
 
 - Publicada en **GitHub Pages**: https://agsoria91.github.io/Reclutapp/
 - Repositorio: `Agsoria91/reclutapp` · rama de trabajo `claude/beautiful-curie-rtk40j`
 - Base de datos: **Supabase**, proyecto `hganqfffgmicpmstqytm` (plan gratuito: 500 MB base, 1 GB archivos; hoy ~15 MB)
 
-## Objetivo y criterio (definido por el usuario, 08/12/2026)
+## Objetivo y criterio (definido por el usuario, 08/12/2026; objetivo ampliado el 16/12/2026)
 
-- **Objetivo**: que la app deje de ser una herramienta personal y pase a ser el **sistema oficial de reclutamiento** de EFiS. Cada cambio se evalúa con una pregunta: ¿suma a eso o lo dispersa?
+- **Objetivo** (16/12/2026): ser el **sistema integrado del personal de Petroleros Privados de EFiS**, desde la silla vacante hasta el día a día de la persona (ingreso, nómina, parte diario y novedades, movimientos, capacitación y dotación). Motivo: con los módulos nuevos aumentó el uso y el interés en cargar datos, y EFiS no tiene un sistema integrado para PP. Cada cambio se evalúa con una pregunta: ¿suma a eso o lo dispersa? (El objetivo anterior, del 08/12/2026, era ser el sistema oficial de reclutamiento; sigue siendo el núcleo.)
+- **Qué no es** (límites):
+  - No reemplaza a SAP: SAP manda en estructura y nómina; la app complementa, ordena y propone cambios que RRHH aprueba.
+  - No liquida sueldos: la liquidación es una estimación de control, no el recibo.
+  - PJ y FC solo en lo que ya tiene reclutamiento y nómina; no se suman módulos propios para ellos sin decisión expresa.
+- **Condiciones por el nuevo alcance**: al sostener la operación diaria (parte, movimientos, datos para liquidar), pasan a ser prioritarias la formalización con Sistemas (dónde vive la app y quién responde por los datos), un respaldo periódico con fecha fija y que más de una persona de RRHH sepa operarla.
 - **Bien hecho**: complejo por dentro y simple de usar ("difícil de tocar, fácil de cantar"). Un solo lugar para todo el circuito. Diseño moderno y propio, nada genérico. Si una función necesita capacitación, está mal resuelta.
 - **Restricciones**: solo herramientas gratuitas; poco tiempo, así que proponer siempre el cambio más chico que mueva la aguja; español rioplatense.
 - **Prioridades, en orden**:
   1. Permisos por rol: el supervisor ve solo sus posiciones, Dirección consulta todo, Reclutamiento edita.
   2. Unificar lo que hoy está suelto: tablero de vacantes (HTML), Matriz de Seguimiento de Ingresos (Excel), reportes de candidatos y formulario de postulación.
-  3. Medir el impacto: días hasta cubrir una vacante, consultas evitadas y horas de reporte ahorradas. Registrar la situación de partida antes de cambiar.
+  3. Medir el impacto: días hasta cubrir una vacante, consultas evitadas y horas de reporte ahorradas. Registrar la situación de partida antes de cambiar. Desde el 16/12/2026 sumar indicadores de la operación de PP (por ejemplo, partes cargados a tiempo, planillas de Excel que dejaron de circular, horas de armado de novedades ahorradas).
+  4. Mantenerla simple con más roles y módulos: cada usuario ve solo lo que necesita.
 - **Cómo trabajar**: actuar como socio y no como ejecutor. Proponer opciones; avisar antes si un pedido va contra las prioridades, es riesgoso o no es el momento. Feedback directo.
 - **Vocabulario**: PP (Petroleros Privados), PJ (Personal Jerárquico), FC (Fuera de Convenio). Proceso: búsqueda externa, movimiento interno, insourcing, transferencia EFiS. Sitios: LT2E, LT1N, FDP/Fortín, CDA, TLM, LBAS, ASAL, NQN. Regímenes: 10x5, 21x7, 24x6. Varias filas por posición son normales (varios candidatos para una vacante).
 - **Situación de partida** (08/12/2026, desde la base): 144 sillas; 41 sin fecha de inicio; 49 cubiertas con fechas medibles, que tardaron una mediana de **77 días** (promedio 84) desde el inicio hasta el ingreso; 8 vencidas; 5 lectores y 6 entrevistadores dados de alta.
@@ -148,6 +155,7 @@ Triggers relevantes: `tg_candidates_hitos` (las fechas adelantan la etapa salvo 
 
 ## Pendientes
 
+- Por el nuevo alcance (16/12/2026): presentar la app a Sistemas (seguridad actual y dónde debería vivir), fijar fecha de respaldo periódico, capacitar a una segunda persona de RRHH y definir la situación de partida de los indicadores de la operación de PP.
 - Postulaciones está pausada (fuera de la app). Para reactivarla: resolver primero el dominio (propuesta gratis: Cloudflare Pages con nombre neutro u organización de GitHub con nombre institucional), volver a poner las rutas y los permisos del anónimo, cargar y publicar búsquedas y difundir el link.
 - Dar la casilla OT a quien corresponda (Usuarios) y probar con un usuario real de OT.
 
