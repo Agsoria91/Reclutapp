@@ -30,7 +30,7 @@ export async function periodos() {
 // Personal y días de un período (RRHH)
 export async function cargarPeriodo(periodo, { forzar = false } = {}) {
   if (!forzar && cache.has(periodo)) return cache.get(periodo);
-  // los días se traen por el período de la persona (el período va del 16 al 15, no es el mes calendario)
+  // los días se traen por el período de la persona (el período es el mes calendario anterior al de liquidación)
   const [personal, dias, envios, historial] = await Promise.all([
     paginado(() => sb.from('nov_personal').select('*').eq('periodo', periodo).order('id')),
     paginado(() => sb.from('nov_dias').select('*, nov_personal!inner(periodo)').eq('nov_personal.periodo', periodo).order('personal_id').order('fecha')),

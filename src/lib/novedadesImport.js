@@ -69,14 +69,14 @@ export function leerNovedades(hojas, { anio } = {}) {
   const c = columnas(cab);
   if (c.id < 0 || c.dia < 0 || c.mes < 0) throw new Error('No se encontraron las columnas ID, DIA M y MES en la hoja UNIFICADO.');
   const filas = u.filas.slice(1).filter((r) => pers(r[c.id]) && num(r[c.dia]));
-  // El período va del 16 al 15: una planilla trae días de dos meses (DIC y ENE). El período es el último mes
-  // que aparece; los meses posteriores al de cierre (DIC en un período de enero) son del año anterior.
+  // Mes vencido: la planilla trae las novedades de un mes calendario (FEB) y el período es el mes siguiente,
+  // en el que se liquidan (Marzo). Si trae DIC y ENE (formato anterior), el mes de las novedades es ENE y DIC es del año anterior.
   const mesDe = (r) => MESES[sinTilde(r[c.mes]).toLowerCase().slice(0, 3)];
   const mesesFila = [...new Set(filas.map(mesDe).filter(Boolean))];
   if (!mesesFila.length) throw new Error('No se pudo leer el mes de la planilla (columna MES).');
   const mes = mesesFila.includes(1) && mesesFila.includes(12) ? 1 : Math.max(...mesesFila);
   const y = anio || new Date().getFullYear();
-  const periodo = `${y}-${String(mes).padStart(2, '0')}-01`;
+  const periodo = mes === 12 ? `${y + 1}-01-01` : `${y}-${String(mes + 1).padStart(2, '0')}-01`;
   const fechaDe = (r) => {
     const m = mesDe(r) || mes;
     const yy = m > mes ? y - 1 : y;
@@ -155,6 +155,7 @@ export function vincularPorNombre(historial, personal) {
 }
 
 // Cruce con la Nómina: primero por número de personal (ID de la planilla), si no por DNI.
+// Si el Nº de personal lleva a alguien con otro DNI (planillas 2025 con IDs propios), manda el DNI.
 // Devuelve { porNro, porDni, sinCruce, completarNro: [{ id, nro_pers }] } y deja nomina_id en cada persona.
 export function vincularNomina(personal, nomina) {
   const limpio = (v) => String(v ?? '').replace(/\D/g, '').replace(/^0+/, '');
@@ -166,6 +167,7 @@ export function vincularNomina(personal, nomina) {
   const res = { porNro: 0, porDni: 0, sinCruce: [], completarNro: [] };
   for (const p of personal) {
     let n = porNro.get(limpio(p.nro_pers));
+    if (n && limpio(p.dni) && limpio(n.dni) && limpio(n.dni) !== limpio(p.dni)) n = null;
     if (n) res.porNro++;
     else if ((n = porDni.get(limpio(p.dni)))) {
       res.porDni++;

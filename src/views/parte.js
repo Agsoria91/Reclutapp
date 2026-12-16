@@ -14,8 +14,10 @@ import { grilla, leyenda, abrirDia, guardarVarios, hoyISO, diasDelMes } from '..
 import { alertaDia, fmtHora, largoCiclo, tipoCodigo } from '../lib/horas.js';
 import { estadoDia, resumenSector, porCuadrilla, paraResolver, diasParaQuincena } from '../lib/parteSector.js';
 import { nombreMesMay, mesAnterior } from '../lib/novedadesDatos.js';
-import { periodoDe, enPeriodo, quincenaDe, rangoPeriodo, textoQuincena, textoRangoCorto } from '../lib/periodoNov.js';
+import { mesNovedades, periodoDe, enPeriodo, quincenaDe, rangoPeriodo, textoQuincena, textoRangoCorto } from '../lib/periodoNov.js';
 
+// El facilitador ve el mes de las novedades que carga (Diciembre), no el de liquidación (Enero).
+const nombreParte = (p) => nombreMesMay(mesNovedades(p));
 let datos = null; let cargando = false; let periodo = periodoDe(hoyISO()); let ingresantes = []; let vacantes = null;
 let filtro = { q: '', cuadrilla: '', quincena: quincenaDe(hoyISO()) };
 
@@ -58,11 +60,11 @@ export function render(el) {
   const alc = datos.alcance || {};
   const alcTxt = [...(alc.yacimientos || []), ...(alc.sectores || []), ...(alc.cuadrillas || [])].join(' · ');
   const faltan = diasParaQuincena(hoy);
-  el.innerHTML = String(html`${mHead({ titulo: 'Parte diario', sub: `${alcTxt ? `Mi sector · ${alcTxt} · ` : ''}${nombreMesMay(periodo)} · ${textoRangoCorto(periodo)}${cerrado ? ' · cerrado' : ''} · ${env.length ? `${env.map((x) => `${x}.ª`).join(' y ')} quincena enviada` : 'sin envíos'}`,
-    acciones: html`<label class="nv-sel"><span>Período</span><select id="pt-mes">${meses.map((m) => html`<option value="${m}" ${m === periodo ? 'selected' : ''}>${nombreMesMay(m)} · ${textoRangoCorto(m)}</option>`)}</select></label>
+  el.innerHTML = String(html`${mHead({ titulo: 'Parte diario', sub: `${alcTxt ? `Mi sector · ${alcTxt} · ` : ''}${nombreParte(periodo)} · ${textoRangoCorto(periodo)}${cerrado ? ' · cerrado' : ''} · ${env.length ? `${env.map((x) => `${x}.ª`).join(' y ')} quincena enviada` : 'sin envíos'}`,
+    acciones: html`<label class="nv-sel"><span>Período</span><select id="pt-mes">${meses.map((m) => html`<option value="${m}" ${m === periodo ? 'selected' : ''}>${nombreParte(m)} · ${textoRangoCorto(m)}</option>`)}</select></label>
       ${cerrado || !datos.personal.length ? '' : html`<button class="btn btn--ghost" id="pt-mover">Mover personas</button>`}
       ${cerrado ? '' : html`<button class="btn btn--primary" id="pt-enviar">Enviar ${q}.ª quincena${enMes && !env.includes(q) ? ` · ${faltan ? `faltan ${faltan} ${faltan === 1 ? 'día' : 'días'}` : 'hoy cierra'}` : ''}</button>`}` })}
-    ${datos.estado == null ? html`<div class="nv-aviso">RRHH todavía no abrió ${nombreMesMay(periodo)}.</div>` : ''}
+    ${datos.estado == null ? html`<div class="nv-aviso">RRHH todavía no abrió ${nombreParte(periodo)}.</div>` : ''}
     <div class="mk-fila">${enMes ? mKpis([
       { icono: 'personas', label: 'Trabajando hoy', valor: r.trabaja, sub: `de ${r.total} · según diagrama${r.sinCargar ? ` · ${r.sinCargar} sin cargar` : ''}` },
       { icono: 'agenda', label: 'De franco', valor: r.franco },
@@ -158,7 +160,7 @@ function enlazar(el) {
     const dias = diasDelMes(periodo).filter((x) => x.quincena === q);
     const faltan = datos.personal.reduce((a, p) => a + dias.filter((x) => !p.dias.some((d) => d.fecha === x.fecha && d.codigo)).length, 0);
     const al = datos.personal.reduce((a, p) => a + p.dias.filter((d) => dias.some((x) => x.fecha === d.fecha) && alertaDia(d)).length, 0);
-    const msg = [`¿Enviar la ${q}.ª quincena de ${nombreMesMay(periodo)} a RRHH?`, faltan ? `Quedan ${faltan} días sin código.` : '', al ? `Hay ${al} alertas.` : ''].filter(Boolean).join(' ');
+    const msg = [`¿Enviar la ${q}.ª quincena de ${nombreParte(periodo)} a RRHH?`, faltan ? `Quedan ${faltan} días sin código.` : '', al ? `Hay ${al} alertas.` : ''].filter(Boolean).join(' ');
     if (!(await confirmDialog(msg, { ok: 'Enviar' }))) return;
     const { error } = await sb.rpc('enviar_quincena', { p_periodo: periodo, p_quincena: q });
     if (error) { toast(error.message, 'error'); return; }
@@ -212,7 +214,7 @@ function mover(preIds = []) {
     <label class="field field--wide"><span>Motivo</span><input name="motivo" required maxlength="200" placeholder="Cobertura de relevo, cambio de diagrama, refuerzo…"></label>
     <p class="note field--wide" id="pt-mov-nota" hidden>El cambio de sector o yacimiento se informa a RRHH y actualiza la Nómina.</p>
     <div class="form-actions field--wide"><span class="spacer"></span><button type="button" class="btn btn--ghost" data-close>Cancelar</button><button class="btn btn--primary" type="submit">Mover</button></div>
-  </form>`, { title: 'Mover personas', sub: nombreMesMay(periodo) });
+  </form>`, { title: 'Mover personas', sub: nombreParte(periodo) });
   const f = root.querySelector('#pt-mov');
   f.addEventListener('change', (e) => {
     const t = e.target;
