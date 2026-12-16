@@ -1,7 +1,8 @@
 // Envío a Liquidaciones: una fila por persona con las cantidades del período por código SAP, con las mismas
 // columnas que la planilla "AR44 - NQN". La app completa lo que sale del parte; los adicionales fijos
 // (turnos, zona, presentismo, lavandería…) los sigue calculando Liquidaciones y quedan vacíos.
-// La correspondencia código ↔ columna del parte se verificó con la planilla de enero 2025 (persona por persona).
+// La correspondencia código ↔ columna del parte se verificó persona por persona con las planillas de enero 2025
+// y noviembre 2026 (en 2026: 1612 = vianda + vianda paro planta; 3244 = desarraigo al 20 %; 309H = vianda acuerdo).
 const n = (v) => Number(v) || 0;
 const suma = (...ks) => (d) => ks.reduce((a, k) => a + n(d[k]), 0);
 
@@ -17,7 +18,7 @@ export const CONCEPTOS_SAP = [
   ['1702 - FRANCOS TRABAJADOS', '1702', 'Francos trabajados', null],
   ['1719 -Horas Espera Diag 8 HS', '1719', 'Espera diag. 8 h', suma('espera8')],
   ['1729 - Horas Espera Diag 12 HS', '1729', 'Espera diag. 12 h', suma('espera12')],
-  ['1612 - 3099 - VIANDAS 8HS', '1612', 'Viandas', suma('vianda')],
+  ['1612 - 3099 - VIANDAS 8HS', '1612', 'Viandas', suma('vianda', 'vianda_paro')],
   ['309A - 309B - VIANDAS EXTRAS', '309A', 'Viandas extra', suma('vianda_extra', 'vianda_acuerdo_pp')],
   ['3098 - Viandas Desayuno/Merienda', '3098', 'Desayuno / merienda', suma('desayuno')],
   ['1682 - 3186 -HORAS DE VIAJE', '1682', 'Horas de viaje', suma('viaje')],
@@ -44,7 +45,7 @@ export const CONCEPTOS_SAP = [
   ['3129 - Días DESARRAIGO (10%)', '3129', '', null],
   ['1614 - Adic.Traslado Transitorio (10%) JERARQUICO', '1614', '', null],
   ['3224 - ADICIONAL MAYOR FUNCION', '3224', 'Mayor función', suma('mayor_funcion')],
-  ['3244 - 1615 -  Días Permanencia en campamento (20%)', '3244', 'Días en campamento', suma('campamento')],
+  ['3244 - 1615 -  Días Permanencia en campamento (20%)', '3244', 'Días en campamento', suma('campamento', 'desarraigo20')],
   ['1070 - ARTICULO 8', '1070', 'Artículo 8', suma('art8')],
   ['1059 - DIA NO TRABAJADO', '1059', 'Día no trabajado', suma('aus_ca')],
   ['3578 -Adicional Ext. Convenio AC.18.02.22 (Acuerdo Pernocte)', '3578', '', null],

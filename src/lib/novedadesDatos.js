@@ -46,7 +46,7 @@ export async function cargarPeriodo(periodo, { forzar = false } = {}) {
   return r;
 }
 
-const CAMPOS_DIA = ['codigo', 'ing', 'egr', 'ing2', 'egr2', 'h_dia', 'h50', 'h100', 'noc', 'noc50', 'noc100', 'fer', 'fer_noc', 'pasiva', 'viaje', 'vianda', 'vianda_extra', 'desayuno',
+const CAMPOS_DIA = ['codigo', 'ing', 'egr', 'ing2', 'egr2', 'h_dia', 'h50', 'h100', 'noc', 'noc50', 'noc100', 'fer', 'fer_noc', 'pasiva', 'viaje', 'vianda', 'vianda_paro', 'vianda_extra', 'desayuno',
   'mayor_funcion', 'desarraigo20', 'desarraigo10', 'aus_ca', 'aus_sa', 'enfermedad', 'vacaciones', 'art8', 'manejo50', 'manejo100', 'espera8', 'espera12', 'campamento', 'lider_bus', 'vianda_acuerdo', 'vianda_acuerdo_pp', 'ft_pago', 'observacion'];
 const enTandas = (arr, n) => Array.from({ length: Math.ceil(arr.length / n) }, (_, i) => arr.slice(i * n, i * n + n));
 
