@@ -3,12 +3,12 @@
 function novedades(nominaDemo) {
   const nomina = JSON.parse(JSON.stringify(nominaDemo)); // copia: no cambia las otras pantallas
   const hoy = new Date();
-  // período de novedades del 16 al 15 (Enero = 16/12 al 15/01), con al menos 12 días cargados
+  // período a mes vencido: novedades del mes en curso, que se liquidan el mes siguiente; al menos 12 días cargados
   const iso = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
   const hoyS = iso(hoy);
-  const cierre = new Date(hoy.getFullYear(), hoy.getMonth() + (hoy.getDate() > 15 ? 1 : 0), 15);
-  const per = iso(cierre).slice(0, 8) + '01';
-  const desde = new Date(cierre.getFullYear(), cierre.getMonth() - 1, 16);
+  const desde = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+  const cierre = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0);
+  const per = iso(new Date(hoy.getFullYear(), hoy.getMonth() + 1, 1));
   const fechas = [];
   for (const f = new Date(desde); f <= cierre; f.setDate(f.getDate() + 1)) fechas.push({ s: iso(f), w: f.getDay() });
   const nCarga = Math.max(12, fechas.findIndex((x) => x.s === hoyS) + 1);

@@ -61,7 +61,7 @@ export function render(el) {
   const enc = (k) => pers.filter((p) => nom.get(p.nomina_id)?.encuadre === k).length;
   const hx = pers.reduce((a, p) => a + p.dias.reduce((b, d) => b + (Number(d.h50) || 0) + (Number(d.h100) || 0), 0), 0);
   const aus = pers.reduce((a, p) => a + p.dias.filter((d) => tipoCodigo(d.codigo) === 'lic').length, 0);
-  el.innerHTML = String(html`${mHead({ titulo: 'Novedades', sub: per ? `${nombreMesMay(periodo)}${filtro.proyecto ? ` · ${filtro.proyecto}` : ''} · cierre ${textoRango(periodo)} · ${cerrado ? 'cerrado' : 'abierto'}${per.archivo ? ` · planilla ${per.archivo}` : ''}` : 'Sin períodos cargados',
+  el.innerHTML = String(html`${mHead({ titulo: 'Novedades', sub: per ? `${nombreMesMay(periodo)}${filtro.proyecto ? ` · ${filtro.proyecto}` : ''} · novedades del ${textoRango(periodo)} · ${cerrado ? 'cerrado' : 'abierto'}${per.archivo ? ` · planilla ${per.archivo}` : ''}` : 'Sin períodos cargados',
     acciones: html`${lista.length ? html`<label class="nv-sel"><span>Período</span><select id="nv-mes">${lista.map((x) => html`<option value="${x.periodo}" ${x.periodo === periodo ? 'selected' : ''}>${nombreMesMay(x.periodo)} · ${textoRangoCorto(x.periodo)}${x.estado === 'cerrado' ? ' · cerrado' : ''}</option>`)}</select></label>` : ''}
       ${proys.length > 1 ? html`<label class="nv-sel"><span>Proyecto</span><select id="nv-proy"><option value="">Todos</option>${proys.map((x) => html`<option ${x === filtro.proyecto ? 'selected' : ''}>${x}</option>`)}</select></label>` : ''}
       <button class="btn btn--ghost" id="nv-importar">Importar planilla</button>
@@ -128,7 +128,7 @@ function circuito(per, c, nAlertas) {
     ['Control', control, nAlertas ? `${nAlertas} alertas` : partes ? 'sin alertas' : 'pendiente'],
     ['Revisión RRHH', enviado, enviado ? 'hecha' : 'pendiente'],
     ['Envío a Liquidaciones', enviado, enviado ? `enviado ${dmyc(per.liq_enviado_at)}` : 'pendiente'],
-    ['Cierre', per.estado === 'cerrado', per.estado === 'cerrado' ? `cerrado ${dmyc(per.cerrado_at)}` : `vence ${dmyc(rangoPeriodo(periodo).hasta)}`]];
+    ['Cierre', per.estado === 'cerrado', per.estado === 'cerrado' ? `cerrado ${dmyc(per.cerrado_at)}` : `novedades hasta ${dmyc(rangoPeriodo(periodo).hasta)}`]];
   const actual = pasos.findIndex((x) => !x[1]);
   return html`<ol class="nv-circ">${pasos.map(([t, ok, sub], i) => html`<li class="${ok ? 'is-ok' : i === actual ? 'is-act' : ''}"><i>${ok ? '✓' : i + 1}</i><div><b>${t}</b><small>${sub}</small></div></li>`)}</ol>`;
 }
@@ -317,7 +317,7 @@ function exportarLiq() {
 function abrirImportar(el) {
   const root = openDrawer(html`<form class="form-grid" id="nv-imp">
     <label class="field field--wide"><span>Planilla de novedades (.xlsx) *</span><input type="file" name="archivo" accept=".xlsx" required></label>
-    <label class="field"><span>Año del período *</span><input type="number" name="anio" min="2020" max="2100" value="${new Date().getFullYear()}" required></label>
+    <label class="field"><span>Año de las novedades *</span><input type="number" name="anio" min="2020" max="2100" value="${new Date().getFullYear()}" required></label>
     <label class="check field--wide"><input type="checkbox" name="completar" checked> Completar el Nº de personal en la Nómina cuando se cruza por DNI y falta</label>
     <div class="field--wide" id="nv-imp-res"></div>
     <div class="form-actions field--wide"><span class="spacer"></span><button type="button" class="btn btn--ghost" data-close>Cancelar</button><button class="btn btn--primary" type="submit" id="nv-imp-ok">Leer planilla</button></div></form>`, { title: 'Importar planilla de novedades', wide: true });

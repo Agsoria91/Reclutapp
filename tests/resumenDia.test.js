@@ -53,9 +53,9 @@ test('Facilitador: parte de hoy y quincena', () => {
   const [p, a, q] = resumenFacilitador({ total: 15, cargados: 14, alertas: 0, enviados: [], hoy: HOY });
   assert.equal(p.n, '14/15'); assert.equal(p.sub, 'falta 1 persona');
   assert.equal(a.tono, '');
-  assert.equal(q.n, '8 días'); assert.equal(q.sub, '2.ª quincena');
-  const [, , q2] = resumenFacilitador({ total: 3, cargados: 3, enviados: [1], hoy: '2026-12-20' });
-  assert.equal(q2.n, 'Enviada'); assert.equal(q2.titulo, '1.ª quincena');
+  assert.equal(q.n, '8 días'); assert.equal(q.sub, '1.ª quincena');
+  const [, , q2] = resumenFacilitador({ total: 3, cargados: 3, enviados: [2], hoy: '2026-12-20' });
+  assert.equal(q2.n, 'Enviada'); assert.equal(q2.titulo, '2.ª quincena');
   const [, , q3] = resumenFacilitador({ total: 3, cargados: 3, enviados: [], hoy: '2026-12-31' });
   assert.equal(q3.n, 'Hoy');
 });

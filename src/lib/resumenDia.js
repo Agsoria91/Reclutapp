@@ -63,10 +63,10 @@ export function resumenSupervisor({ mis = [], sillas = [], hoy }) {
 // Facilitador: parte de hoy, alertas y días para enviar la quincena en curso.
 export function resumenFacilitador({ total = 0, cargados = 0, alertas = 0, enviados = [], hoy }) {
   const dia = Number(hoy.slice(8, 10));
-  // período 16 al 15: 1.ª quincena del 16 a fin de mes, 2.ª del 1 al 15
-  const q = dia > 15 ? 1 : 2;
+  // 1.ª quincena del 1 al 15, 2.ª del 16 a fin de mes
+  const q = dia > 15 ? 2 : 1;
   const [y, m] = hoy.split('-').map(Number);
-  const fin = q === 2 ? 15 : new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const fin = q === 1 ? 15 : new Date(Date.UTC(y, m, 0)).getUTCDate();
   const faltan = fin - dia;
   const enviada = enviados.includes(q);
   const sinCargar = total - cargados;

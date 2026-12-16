@@ -10,7 +10,7 @@ import { diasDelPeriodo } from '../lib/periodoNov.js';
 import { feriado } from '../data/feriados.js';
 
 const SEM = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-// Días del período de novedades (16 del mes anterior al 15). Se mantiene el nombre por compatibilidad.
+// Días del período de novedades (mes calendario anterior al de liquidación). Se mantiene el nombre por compatibilidad.
 export const diasDelMes = (periodo) => diasDelPeriodo(periodo);
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 // feriado (rojo) o no laborable (ámbar); 24/12 y 31/12 son no laborables todos los años
@@ -34,11 +34,11 @@ export function totalesPersona(p) {
 
 // personas: [{ id, nombre, cuadrilla, diagrama, ingresante, fecha_ingreso, dias: [{ fecha, codigo, ing, egr, ... }] }]
 // proyectar: los días sin cargar muestran, atenuado, el código esperado según el diagrama
-// quincena: 0 = todo el período, 1 = del 16 a fin de mes, 2 = del 1 al 15
+// quincena: 0 = todo el período, 1 = del 1 al 15, 2 = del 16 a fin de mes
 export function grilla(personas, periodo, { edit = false, quincena = 0, proyectar: proy = false } = {}) {
   const hoy = hoyISO();
   const dias = diasDelPeriodo(periodo).filter((x) => !quincena || x.quincena === quincena);
-  // encabezado por mes: "Diciembre 2024 · 16 al 31 | Enero 2025 · 1 al 15"
+  // encabezado por mes: "Febrero 2025 · 1 al 28" (si el período abarca dos meses, un tramo por mes)
   const tramos = [];
   for (const x of dias) { const k = x.fecha.slice(0, 7); const t = tramos.at(-1); if (t?.k === k) { t.n++; t.hasta = x.d; } else tramos.push({ k, n: 1, desde: x.d, hasta: x.d }); }
   const cls = (x) => { const f = tipoDia(x.fecha); return [x.fecha === hoy && 'is-hoy', (x.sem === 'Dom' || x.sem === 'Sáb') && 'is-finde', f?.tipo === 'feriado' && 'is-feriado', f?.tipo === 'no_laborable' && 'is-nolab', x.primeroDelMes && x !== dias[0] && 'is-corte'].filter(Boolean).join(' '); };
