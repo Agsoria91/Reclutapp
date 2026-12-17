@@ -356,6 +356,13 @@ const POST = [
   await p.click('[data-nv-dia]'); await p.waitForTimeout(600); await snap(p, '82-novedades-dia'); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
   await tab(p, 'alertas'); await snap(p, '83-novedades-alertas');
   await tab(p, 'envio'); await p.waitForTimeout(500); await snap(p, '83b-novedades-liquidaciones');
+  // Control de recibos con recibos ficticios en PDF armados al vuelo
+  await tab(p, 'recibos'); await snap(p, '83c-novedades-recibos-vacio');
+  const { recibosDemo } = require('./recibos-demo.cjs');
+  await p.setInputFiles('#rc-file', await recibosDemo(path.join(OUT, '_recibos'), NOV.personal.map((x) => ({ ...x, dias: NOV.dias.filter((d) => d.personal_id === x.id) })), NOV.personal[0].periodo));
+  await p.waitForFunction(() => document.querySelectorAll('.rc-fila').length >= 6 && !/Leyendo/.test(document.querySelector('.rc-drop')?.textContent || ''), null, { timeout: 20000 }); await p.waitForTimeout(500);
+  await snap(p, '83d-novedades-recibos');
+  console.log('  recibos:', await p.evaluate(() => [...document.querySelectorAll('.rc-fila')].map((tr) => tr.querySelector('.pill')?.textContent + ' | ' + tr.querySelector('.rc-corta')?.textContent)));
   await tab(p, 'historial'); await p.fill('#nv-q', 'a'); await p.waitForTimeout(500); await p.click('[data-hist]'); await p.waitForTimeout(800); await snap(p, '84-novedades-historial');
   await p.fill('#nv-q', ''); await tab(p, 'liquidacion'); await p.waitForTimeout(800); await p.click('[data-liq]'); await p.waitForTimeout(500); await snap(p, '85-novedades-liquidacion');
   await tab(p, 'movimientos'); await p.waitForTimeout(600); await snap(p, '109-novedades-movimientos');

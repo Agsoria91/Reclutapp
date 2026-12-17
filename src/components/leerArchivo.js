@@ -27,6 +27,19 @@ async function textoPdf(buf, paginas = 3) {
   return out.map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean).join('\n');
 }
 
+// Páginas de un PDF como fragmentos con posición ({ x, y, s }), para leer tablas por columnas (recibos)
+export async function fragmentosPdf(file) {
+  const lib = await cargarPdf();
+  const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false }).promise;
+  const out = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const { items } = await (await doc.getPage(i)).getTextContent();
+    out.push(items.filter((it) => it.str && it.str.trim()).map((it) => ({ x: it.transform[4], y: it.transform[5], s: it.str })));
+  }
+  doc.destroy();
+  return out;
+}
+
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 async function textoDocx(buf) {
   const { unzipSync, strFromU8 } = await import('fflate');

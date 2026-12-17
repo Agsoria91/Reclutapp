@@ -14,6 +14,7 @@ import { periodos, cargarPeriodo, grabarPlanilla, historialPersona, parametrosLi
 import { downloadXlsx } from '../lib/xlsx.js';
 import { periodoDe, rangoPeriodo, textoRango, textoRangoCorto, textoQuincena } from '../lib/periodoNov.js';
 import { CALCULADOS, filasEnvio, totales, comparar, excelAR44 } from '../lib/envioLiquidaciones.js';
+import { vistaRecibos, enlazarRecibos } from '../components/controlRecibos.js';
 
 let lista = null; let periodo = null; let datos = null; let cargando = false; let error = null;
 let filtro = { q: '', cuadrilla: '', facilitador: '', proyecto: '', quincena: 0, limite: 60 };
@@ -48,7 +49,7 @@ export function render(el) {
   const per = lista.find((x) => x.periodo === periodo);
   const cerrado = per?.estado === 'cerrado';
   const nMov = state.movPendientes || 0;
-  const tabs = [['estado', 'Estado de carga'], ['grilla', 'Grilla del período'], ['alertas', 'Alertas'], ['envio', 'Para Liquidaciones'], ['movimientos', nMov ? `Movimientos (${nMov})` : 'Movimientos'], ['historial', 'Historial por persona'], ...(state.isLiquidador ? [['liquidacion', 'Liquidación']] : [])];
+  const tabs = [['estado', 'Estado de carga'], ['grilla', 'Grilla del período'], ['alertas', 'Alertas'], ['envio', 'Para Liquidaciones'], ['recibos', 'Control de recibos'], ['movimientos', nMov ? `Movimientos (${nMov})` : 'Movimientos'], ['historial', 'Historial por persona'], ...(state.isLiquidador ? [['liquidacion', 'Liquidación']] : [])];
   let tab = loadLocal('reclutapp.tab.novedades', 'estado'); if (!tabs.some(([k]) => k === tab)) tab = 'estado';
   const todos = datos?.personal || [];
   const proys = [...new Set(todos.map(proyDe))].sort((a, b) => (a === SIN_PROY) - (b === SIN_PROY) || a.localeCompare(b, 'es'));
@@ -69,13 +70,13 @@ export function render(el) {
       ${per ? html`<button class="btn ${cerrado ? 'btn--ghost' : 'btn--primary'}" id="nv-cerrar">${cerrado ? 'Reabrir período' : 'Cerrar período'}</button>` : ''}` })}
     ${!per ? html`${mascot('empty', { title: 'Sin novedades', text: 'Importá la planilla de novedades de un período para empezar.' })}${nMov ? vistaMovimientos(el) : ''}` : html`
     ${circuito(per, c, alertas.length)}
-    ${tab === 'liquidacion' || tab === 'movimientos' ? '' : mKpis([{ icono: 'personas', label: 'Personal del período', valor: pers.length, sub: enc('PP') + enc('PJ') + enc('FC') ? `${enc('PP')} PP · ${enc('PJ')} PJ${enc('FC') ? ` · ${enc('FC')} FC` : ''}` : `${new Set(pers.map((p) => p.cuadrilla).filter(Boolean)).size} cuadrillas` },
+    ${['liquidacion', 'movimientos', 'recibos'].includes(tab) ? '' : mKpis([{ icono: 'personas', label: 'Personal del período', valor: pers.length, sub: enc('PP') + enc('PJ') + enc('FC') ? `${enc('PP')} PP · ${enc('PJ')} PJ${enc('FC') ? ` · ${enc('FC')} FC` : ''}` : `${new Set(pers.map((p) => p.cuadrilla).filter(Boolean)).size} cuadrillas` },
       { icono: 'reloj', label: 'Días cargados', valor: c.pct, sufijo: ' %', barra: c.pct, sub: c.esperado ? `${c.cargados} de ${c.esperado}` : 'el período no empezó' },
       { icono: 'revisar', label: 'Alertas abiertas', valor: alertas.length, sub: 'código y horario', tono: alertas.length ? 'alerta' : '' },
       { icono: 'reloj', label: 'Horas extra', valor: Math.round(hx).toLocaleString('es-AR'), sub: 'al 50 % y al 100 %' },
       { icono: 'nomina', label: 'Ausencias y licencias', valor: aus, sub: 'días en el período', tono: aus ? 'aviso' : '' }])}
     ${mTabs('novedades', tabs, tab)}
-    ${{ estado: () => vistaEstado(pers, alertas), grilla: () => vistaGrilla(pers, cerrado), alertas: () => vistaAlertas(alertas), envio: () => vistaEnvio(el, pers, per), movimientos: () => vistaMovimientos(el), historial: () => vistaHistorial(pers), liquidacion: () => vistaLiquidacion(el, pers) }[tab]()}`}`);
+    ${{ estado: () => vistaEstado(pers, alertas), grilla: () => vistaGrilla(pers, cerrado), alertas: () => vistaAlertas(alertas), envio: () => vistaEnvio(el, pers, per), recibos: () => vistaRecibos(), movimientos: () => vistaMovimientos(el), historial: () => vistaHistorial(pers), liquidacion: () => vistaLiquidacion(el, pers) }[tab]()}`}`);
   enlazar(el, pers, cerrado);
 }
 
@@ -381,6 +382,7 @@ function enlazar(el, pers, cerrado) {
   el.querySelector('#nv-mas')?.addEventListener('click', () => { filtro.limite += 100; redibujar(); });
   el.querySelector('#liq-excel')?.addEventListener('click', exportarLiq);
   el.querySelector('#nv-ar44')?.addEventListener('click', () => descargarAR44(pers));
+  enlazarRecibos(el, { lista, redibujar });
   el.querySelectorAll('[data-ir]:not([data-ir=""])').forEach((li) => li.addEventListener('click', () => { const b = el.querySelector(`[data-tab="${li.dataset.ir}"]`); if (b) b.click(); }));
   el.querySelectorAll('[data-liq]').forEach((tr) => tr.addEventListener('click', () => { liq.abierta = liq.abierta === tr.dataset.liq ? null : tr.dataset.liq; redibujar(); }));
   el.querySelectorAll('[data-hist]').forEach((b) => b.addEventListener('click', async () => {
