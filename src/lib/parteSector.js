@@ -64,3 +64,27 @@ export function diasParaQuincena(fecha) {
   const [y, m] = fecha.split('-').map(Number);
   return new Date(Date.UTC(y, m, 0)).getUTCDate() - d;
 }
+
+// Sector de cada persona del parte: el del parte, si no el de la Nómina; si falta, el de su misma cuadrilla en el mismo
+// yacimiento (cuando al menos el 75 % es de un sector) y, por último, por palabras de la cuadrilla (mantenimiento).
+const MANT = /mant|mtto|mec[aá]n|el[eé]ctr|instrum|generaci|soldad|i&c|engrase|compresi[oó]n mec|valvul/i;
+export function sectoresDe(personal = [], nominaPorId = new Map()) {
+  const out = new Map();
+  const cuenta = new Map();
+  const clave = (p) => `${p.yacimiento || ''}|${String(p.cuadrilla || '').trim().toLowerCase()}`;
+  for (const p of personal) {
+    const s = String(p.sector || nominaPorId.get(p.nomina_id)?.sector || '').trim();
+    if (!s) continue;
+    out.set(p.id, s);
+    const m = cuenta.get(clave(p)) || new Map(); m.set(s, (m.get(s) || 0) + 1); cuenta.set(clave(p), m);
+  }
+  for (const p of personal) {
+    if (out.has(p.id)) continue;
+    const m = cuenta.get(clave(p));
+    const orden = m ? [...m].sort((a, b) => b[1] - a[1]) : [];
+    const total = orden.reduce((a, x) => a + x[1], 0);
+    if (orden.length && orden[0][1] / total >= 0.75) out.set(p.id, orden[0][0]); // solo si la cuadrilla es claramente de un sector
+    else if (MANT.test(p.cuadrilla || '')) out.set(p.id, 'Mantenimiento');
+  }
+  return out;
+}

@@ -12,13 +12,17 @@ import { alertaDia, fmtHora, tipoCodigo } from '../lib/horas.js';
 import { totalesMes, liquidar, catMayorFuncion, NETO } from '../lib/liquidacion.js';
 import { periodos, cargarPeriodo, grabarPlanilla, historialPersona, parametrosLiq, nombreMesMay, mesAnterior, mesSiguiente, limpiarCache } from '../lib/novedadesDatos.js';
 import { downloadXlsx } from '../lib/xlsx.js';
+import { sectoresDe } from '../lib/parteSector.js';
 import { periodoDe, rangoPeriodo, textoRango, textoRangoCorto, textoQuincena } from '../lib/periodoNov.js';
 import { CALCULADOS, filasEnvio, totales, comparar, excelAR44 } from '../lib/envioLiquidaciones.js';
 import { vistaRecibos, enlazarRecibos } from '../components/controlRecibos.js';
 
 let lista = null; let periodo = null; let datos = null; let cargando = false; let error = null;
-let filtro = { q: '', cuadrilla: '', facilitador: '', proyecto: '', quincena: 0, limite: 60 };
+let filtro = { q: '', sector: '', cuadrilla: '', facilitador: '', proyecto: '', quincena: 0, limite: 60 };
 const SIN_PROY = 'Sin proyecto';
+const SIN_SEC = 'Sin sector';
+let secMap = new Map(); // sector de cada persona del período (parte, Nómina o su cuadrilla)
+const sectorDe = (p) => secMap.get(p.id) || SIN_SEC;
 const proyDe = (p) => p.yacimiento || SIN_PROY;
 let histSel = null; let histDatos = null;
 let facs = [];
@@ -59,6 +63,7 @@ export function render(el) {
   const sig = lista.length ? mesSiguiente(lista[0].periodo) : periodoDe(hoyISO());
   const c = carga(pers);
   const nom = new Map(state.nomina.map((n) => [n.id, n]));
+  secMap = sectoresDe(todos, nom);
   const enc = (k) => pers.filter((p) => nom.get(p.nomina_id)?.encuadre === k).length;
   const hx = pers.reduce((a, p) => a + p.dias.reduce((b, d) => b + (Number(d.h50) || 0) + (Number(d.h100) || 0), 0), 0);
   const aus = pers.reduce((a, p) => a + p.dias.filter((d) => tipoCodigo(d.codigo) === 'lic').length, 0);
@@ -205,13 +210,21 @@ async function descargarAR44(pers) {
 }
 
 // ---------- grilla ----------
-const filtrar = (pers) => pers.filter((p) => (!filtro.cuadrilla || p.cuadrilla === filtro.cuadrilla) && (!filtro.facilitador || p.facilitador === filtro.facilitador) && (!filtro.q || norm(`${p.nombre} ${p.nro_pers}`).includes(norm(filtro.q))));
+const filtrar = (pers) => pers.filter((p) => (!filtro.sector || sectorDe(p) === filtro.sector) && (!filtro.cuadrilla || p.cuadrilla === filtro.cuadrilla) && (!filtro.facilitador || p.facilitador === filtro.facilitador) && (!filtro.q || norm(`${p.nombre} ${p.nro_pers}`).includes(norm(filtro.q))));
 function barraFiltros(pers, { quincena = false } = {}) {
-  const cuads = [...new Set(pers.map((p) => p.cuadrilla).filter(Boolean))].sort();
+  const ordSec = (a, b) => (a === SIN_SEC) - (b === SIN_SEC) || a.localeCompare(b, 'es');
+  const secs = [...new Set(pers.map(sectorDe))].sort(ordSec);
+  if (filtro.sector && !secs.includes(filtro.sector)) filtro.sector = '';
+  // cuadrillas agrupadas por sector (solo las del sector elegido)
+  const grupos = new Map();
+  for (const p of pers) { if (!p.cuadrilla || (filtro.sector && sectorDe(p) !== filtro.sector)) continue; const s = sectorDe(p); if (!grupos.has(s)) grupos.set(s, new Set()); grupos.get(s).add(p.cuadrilla); }
+  const gs = [...grupos].sort((a, b) => ordSec(a[0], b[0]));
+  if (filtro.cuadrilla && !gs.some(([, c]) => c.has(filtro.cuadrilla))) filtro.cuadrilla = '';
   const facs = [...new Set(pers.map((p) => p.facilitador).filter(Boolean))].sort();
   return html`<section class="m-barra"><label class="m-buscar"><input type="search" id="nv-q" placeholder="Buscar persona o Nº de personal" value="${filtro.q}"></label>
     <label class="nv-sel"><span>Facilitador</span><select id="nv-fac"><option value="">Todos</option>${facs.map((c) => html`<option ${c === filtro.facilitador ? 'selected' : ''}>${c}</option>`)}</select></label>
-    <label class="nv-sel"><span>Cuadrilla</span><select id="nv-cua"><option value="">Todas</option>${cuads.map((c) => html`<option ${c === filtro.cuadrilla ? 'selected' : ''}>${c}</option>`)}</select></label>
+    <label class="nv-sel"><span>Sector</span><select id="nv-sec"><option value="">Todos</option>${secs.map((c) => html`<option ${c === filtro.sector ? 'selected' : ''}>${c}</option>`)}</select></label>
+    <label class="nv-sel"><span>Cuadrilla</span><select id="nv-cua"><option value="">Todas</option>${gs.map(([s, cs]) => html`<optgroup label="${s}">${[...cs].sort((a, b) => a.localeCompare(b, 'es')).map((c) => html`<option ${c === filtro.cuadrilla ? 'selected' : ''}>${c}</option>`)}</optgroup>`)}</select></label>
     ${quincena ? html`<label class="nv-sel"><span>Ver</span><select id="nv-qui"><option value="0" ${filtro.quincena === 0 ? 'selected' : ''}>Todo el período</option><option value="1" ${filtro.quincena === 1 ? 'selected' : ''}>1.ª quincena · ${textoQuincena(periodo, 1)}</option><option value="2" ${filtro.quincena === 2 ? 'selected' : ''}>2.ª quincena · ${textoQuincena(periodo, 2)}</option></select></label>` : ''}</section>`;
 }
 function vistaGrilla(pers, cerrado) {
@@ -271,7 +284,8 @@ function vistaLiquidacion(el, pers) {
   const prev = liq.anterior ? new Map(calcularLiq(liq.anterior.personal, liq.params, liq.anterior.periodo, liq.anterior.historial).filter((x) => !x.l.sin).map((x) => [x.p.nro_pers, x.l.bruto])) : new Map();
   const ok = L.filter((x) => !x.l.sin);
   const masa = ok.reduce((a, x) => a + x.l.bruto, 0);
-  const vis = L.filter((x) => (!filtro.cuadrilla || x.p.cuadrilla === filtro.cuadrilla) && (!filtro.facilitador || x.p.facilitador === filtro.facilitador) && (!filtro.q || norm(`${x.p.nombre} ${x.p.nro_pers}`).includes(norm(filtro.q))));
+  const vset = new Set(filtrar(L.map((x) => x.p)));
+  const vis = L.filter((x) => vset.has(x.p)).sort((a, b) => (sectorDe(a.p) === SIN_SEC) - (sectorDe(b.p) === SIN_SEC) || sectorDe(a.p).localeCompare(sectorDe(b.p), 'es') || String(a.p.cuadrilla || '').localeCompare(String(b.p.cuadrilla || ''), 'es') || a.p.nombre.localeCompare(b.p.nombre, 'es'));
   const revisar = L.filter((x) => x.l.sin || x.l.obs?.length).length;
   liq.ultimo = { L, prev };
   return html`${mKpis([{ icono: 'nomina', label: 'Masa bruta estimada', valor: mill(masa), sub: `${ok.length} personas · ${nombreMesMay(periodo)}` },
@@ -280,12 +294,12 @@ function vistaLiquidacion(el, pers) {
       { icono: 'revisar', label: 'Para revisar', valor: revisar, sub: 'sin categoría, ingresos, ausencias', tono: revisar ? 'aviso' : '' }])}
     ${barraFiltros(pers)}
     <section class="card"><div class="nv-cardh"><h2 class="card-title">Liquidación estimada · ${nombreMesMay(periodo)}</h2><div class="nv-acc"><span class="muted small">Parámetros vigentes desde ${liq.params.vigencia.split('-').reverse().join('/')}</span><button class="btn btn--sm btn--ghost" id="liq-excel">Exportar a Excel</button></div></div>
-    <div class="table-wrap"><table class="tbl nv-liq"><thead><tr><th>Persona</th><th>Cuadrilla</th><th>Cat.</th><th>Turno</th><th class="num">Remunerativo</th><th class="num">No rem.</th><th class="num">Bruto</th><th class="num">Neto est.</th><th class="num">vs. ${liq.anterior ? nombreMesMay(liq.anterior.periodo).split(' ')[0].toLowerCase() : 'mes ant.'}</th><th>Estado</th></tr></thead><tbody>
+    <div class="table-wrap"><table class="tbl nv-liq"><thead><tr><th>Persona</th><th>Sector · cuadrilla</th><th>Cat.</th><th>Turno</th><th class="num">Remunerativo</th><th class="num">No rem.</th><th class="num">Bruto</th><th class="num">Neto est.</th><th class="num">vs. ${liq.anterior ? nombreMesMay(liq.anterior.periodo).split(' ')[0].toLowerCase() : 'mes ant.'}</th><th>Estado</th></tr></thead><tbody>
       ${vis.slice(0, filtro.limite).map(({ p, l }) => {
         const pv = prev.get(p.nro_pers);
         const dif = pv && !l.sin ? Math.round((l.bruto - pv) / pv * 100) : null;
         const abierta = liq.abierta === p.id;
-        return html`<tr class="nv-click ${abierta ? 'nv-abierta' : ''}" data-liq="${p.id}"><td><b>${p.nombre}</b><small class="muted block">Nº ${p.nro_pers}</small></td><td>${p.cuadrilla || ''}</td>
+        return html`<tr class="nv-click ${abierta ? 'nv-abierta' : ''}" data-liq="${p.id}"><td><b>${p.nombre}</b><small class="muted block">Nº ${p.nro_pers}</small></td><td>${sectorDe(p)}<small class="muted block">${p.cuadrilla || ''}</small></td>
           ${l.sin ? html`<td colspan="6" class="muted">${l.sin}</td><td><span class="tag tag--late">Revisar</span></td>` : html`<td>${l.cat}</td><td>${l.turnoTxt}</td><td class="num">${$$(l.rem)}</td><td class="num">${$$(l.nr)}</td><td class="num"><b>${$$(l.bruto)}</b></td><td class="num">${$$(l.neto)}</td>
           <td class="num">${dif == null ? '' : `${dif > 0 ? '+' : dif < 0 ? '−' : ''}${Math.abs(dif)} %`}</td><td>${l.obs.length ? html`<span class="tag tag--late" title="${l.obs.join(' · ')}">Revisar</span>` : html`<span class="tag tag--match">OK</span>`}</td>`}</tr>
           ${abierta && !l.sin ? html`<tr class="nv-det"><td colspan="10">${detalleLiq(l)}</td></tr>` : ''}`;
@@ -306,8 +320,8 @@ function exportarLiq() {
   const cols = (...h) => h.map((header) => ({ header }));
   downloadXlsx(`Liquidacion_estimada_${periodo.slice(0, 7)}.xlsx`, [
     { name: 'Resumen', title: `Liquidación estimada · ${nombreMesMay(periodo)}`, note: `Parámetros vigentes desde ${liq.params.vigencia}. Estimación: no incluye SAC, vacaciones ni retenciones reales.`,
-      columns: cols('Nº personal', 'Apellido y nombre', 'Cuadrilla', 'Facilitador', 'Categoría', 'Turno', 'Días trabajados', 'Hs 50 %', 'Hs 100 %', 'Hs noc.', 'Remunerativo', 'No remunerativo', 'Bruto', 'Neto estimado', 'Bruto mes anterior', 'Observaciones'),
-      rows: L.map(({ p, l, tot }) => [p.nro_pers, p.nombre, p.cuadrilla || '', p.facilitador || '', l.cat || '', l.turnoTxt || '', tot.trabajados, tot.h50, tot.h100, tot.noc + tot.noc50 + tot.noc100,
+      columns: cols('Nº personal', 'Apellido y nombre', 'Sector', 'Cuadrilla', 'Facilitador', 'Categoría', 'Turno', 'Días trabajados', 'Hs 50 %', 'Hs 100 %', 'Hs noc.', 'Remunerativo', 'No remunerativo', 'Bruto', 'Neto estimado', 'Bruto mes anterior', 'Observaciones'),
+      rows: L.map(({ p, l, tot }) => [p.nro_pers, p.nombre, sectorDe(p), p.cuadrilla || '', p.facilitador || '', l.cat || '', l.turnoTxt || '', tot.trabajados, tot.h50, tot.h100, tot.noc + tot.noc50 + tot.noc100,
         l.rem ?? '', l.nr ?? '', l.bruto ?? '', l.neto ?? '', prev.get(p.nro_pers) ?? '', l.sin || (l.obs || []).join(' · ')]) },
     { name: 'Conceptos', columns: cols('Nº personal', 'Apellido y nombre', 'Código', 'Concepto', 'Tipo', 'Cantidad', 'Importe'),
       rows: L.filter((x) => !x.l.sin).flatMap(({ p, l }) => l.items.map((x) => [p.nro_pers, p.nombre, x.cod, x.txt, x.nr ? 'No remunerativo' : 'Remunerativo', x.cant === '' ? '' : x.cant, x.importe])) },
@@ -359,7 +373,7 @@ function enlazar(el, pers, cerrado) {
   const redibujar = () => render(vista);
   el.querySelector('#nv-mes')?.addEventListener('change', (e) => { periodo = e.target.value; datos = null; envio.anterior = undefined; histSel = null; filtro.limite = 60; render(vista); });
   el.querySelector('#nv-importar')?.addEventListener('click', () => abrirImportar(el));
-  el.querySelector('#nv-proy')?.addEventListener('change', (e) => { filtro.proyecto = e.target.value; filtro.cuadrilla = ''; filtro.facilitador = ''; filtro.limite = 60; liq.abierta = null; render(vista); });
+  el.querySelector('#nv-proy')?.addEventListener('change', (e) => { filtro.proyecto = e.target.value; filtro.sector = ''; filtro.cuadrilla = ''; filtro.facilitador = ''; filtro.limite = 60; liq.abierta = null; render(vista); });
   el.querySelectorAll('[data-mov-visto]').forEach((b) => b.addEventListener('click', () => { b.disabled = true; marcarVistos([b.dataset.movVisto]); }));
   el.querySelector('#nv-mov-todos')?.addEventListener('click', (e) => { e.currentTarget.disabled = true; marcarVistos(movs.filter((m) => m.avisar && !m.visto_at).map((m) => m.id)); });
   el.querySelector('#nv-abrir')?.addEventListener('click', async (e) => {
@@ -376,6 +390,7 @@ function enlazar(el, pers, cerrado) {
     toast(cerrado ? 'Período reabierto' : 'Período cerrado', 'ok'); lista = null; render(vista);
   });
   el.querySelector('#nv-q')?.addEventListener('input', (e) => { filtro.q = e.target.value; filtro.limite = 60; const pos = e.target.selectionStart; redibujar(); const i = el.querySelector('#nv-q'); i?.focus(); i?.setSelectionRange(pos, pos); });
+  el.querySelector('#nv-sec')?.addEventListener('change', (e) => { filtro.sector = e.target.value; filtro.cuadrilla = ''; filtro.limite = 60; redibujar(); });
   el.querySelector('#nv-cua')?.addEventListener('change', (e) => { filtro.cuadrilla = e.target.value; redibujar(); });
   el.querySelector('#nv-fac')?.addEventListener('change', (e) => { filtro.facilitador = e.target.value; redibujar(); });
   el.querySelector('#nv-qui')?.addEventListener('change', (e) => { filtro.quincena = Number(e.target.value); redibujar(); });
