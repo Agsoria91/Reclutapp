@@ -12,7 +12,7 @@ import { toast, confirmDialog, openDrawer, closeDrawer, loadLocal, saveLocal, fi
 import { icono } from '../components/iconos.js';
 import { norm, fmtDate } from '../lib/format.js';
 import { PROGRAMAS, reglaDe, aplicarRegla, estadoVisible, ESTADO_TXT, personasCapacitadas, resumenCursantes, nombreCurso } from '../lib/capacitaciones.js';
-import { ESPECIALIDADES, nombreEsp, TIPOS, ESTADOS_SEG, SEG_TXT, RESULTADO_TXT, YAC_PLAN, estadoCurso, estadoMatriz, fueraDePrograma, situacionPrograma } from '../lib/capacitacionesPlan.js';
+import { ESPECIALIDADES, nombreEsp, TIPOS, ESTADOS_SEG, SEG_TXT, RESULTADO_TXT, NIVEL_ADICIONAL, YAC_PLAN, estadoCurso, estadoMatriz, fueraDePrograma, situacionPrograma } from '../lib/capacitacionesPlan.js';
 import { cargarCapacitaciones, capDatos, calcularPlan as calcPlan } from '../lib/capacitacionesDatos.js';
 const calcularPlan = () => calcPlan({ cursos, cursantes, matriz, participantes, seguimiento });
 
@@ -289,7 +289,8 @@ function abrirPersonaPlan(p) {
         ${field('Especialidad', 'especialidad', p.especialidad, { options: ESPECIALIDADES.map((e) => [e.clave, e.nombre]) })}
         ${field('Nivel objetivo', 'nivel_objetivo', p.nivel_objetivo, { options: [[1, 'Nivel 1'], [2, 'Nivel 2'], [3, 'Nivel 3']] })}
         ${field('Estado en el programa', 'estado', p.estado || 'activo', { options: [['activo', 'Activo'], ['pausa', 'Pausa'], ['baja', 'Baja'], ['finalizado', 'Finalizado']] })}
-      </div>` : html`<p>${nombreEsp(p.especialidad)} · Nivel objetivo ${p.nivel_objetivo}</p>`}
+        ${field('Nivel para el adicional', 'nivel_acreditado', p.nivel_acreditado ?? '', { options: [['', `Según los cursos · ${NIVEL_ADICIONAL[p.nivelAuto]}`], ...[0, 1, 2, 3].map((k) => [k, NIVEL_ADICIONAL[k]])] })}
+      </div>` : html`<p>${nombreEsp(p.especialidad)} · Nivel objetivo ${p.nivel_objetivo} · Adicional: ${NIVEL_ADICIONAL[p.nivel]}</p>`}
       <p class="cap-per-res"><span class="dt-tag ${TONO_RES[p.resultado]}">${RESULTADO_TXT[p.resultado]}</span> ${p.cumplidos} de ${p.requeridos} cursos cumplidos</p>
       <table class="tbl tbl--compact" data-no-ordenar><thead><tr><th>Curso de la matriz</th><th>Estado</th>${staff ? html`<th>Fecha</th><th>Vence</th>` : html`<th>Fecha</th>`}</tr></thead>
       <tbody>${p.items.map((i, k) => html`<tr><td><small class="muted">N${i.m.nivel}</small> ${i.m.capacitacion}</td>
@@ -315,7 +316,8 @@ function abrirPersonaPlan(p) {
     e.preventDefault();
     const f = e.target; const ahora = new Date().toISOString();
     const r1 = await sb.from('capacitacion_participantes').upsert({ dni: p.dni, nombre: n?.nombre || p.nombre || null, especialidad: f.especialidad.value,
-      nivel_objetivo: Number(f.nivel_objetivo.value), estado: f.estado.value, updated_at: ahora }, { onConflict: 'dni' });
+      nivel_objetivo: Number(f.nivel_objetivo.value), estado: f.estado.value,
+      nivel_acreditado: f.nivel_acreditado.value === '' ? null : Number(f.nivel_acreditado.value), updated_at: ahora }, { onConflict: 'dni' });
     if (r1.error) { toast(r1.error, 'error'); return; }
     // se guarda el seguimiento que cambió o que ya estaba cargado (lo que sale de los cursos dictados no se copia)
     const filas = p.items.map((i, k) => ({ i, estado: f[`e_${k}`].value, fecha: f[`f_${k}`].value || null, vencimiento: f[`v_${k}`].value || null }))
@@ -384,7 +386,7 @@ function vistaPersonas(lista, nom, staff) {
         <td data-th="Especialidad">${nombreEsp(p.especialidad)}</td><td data-th="Nivel objetivo" class="num">${p.nivel_objetivo}</td>
         <td data-th="Cursos de su nivel"><span class="cap-mini" title="${p.items.map((i) => `${i.m.capacitacion}: ${SEG_TXT[i.estado]}`).join('\n')}">${p.items.map((i) => html`<i class="${TONO_SEG[i.estado] || ''} ${i.estado === 'no aplica' ? 'na' : ''}"></i>`)}</span></td>
         <td data-th="Cumplidos" class="num">${p.cumplidos} de ${p.requeridos}</td>
-        <td data-th="Adicional"><span class="dt-tag ${TONO_RES[p.resultado]}">${RESULTADO_TXT[p.resultado]}</span></td></tr>`; })}</tbody></table></div>`
+        <td data-th="Adicional"><span class="dt-tag ${TONO_RES[p.resultado]}">${RESULTADO_TXT[p.resultado]}</span>${p.nivel || p.nivel_acreditado != null ? html` <small class="muted">${NIVEL_ADICIONAL[p.nivel]}${p.nivel_acreditado != null ? ' (fijado)' : ''}</small>` : ''}</td></tr>`; })}</tbody></table></div>`
       : html`<p class="vacio">Sin participantes para mostrar.</p>`}</section>`;
 }
 
