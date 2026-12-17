@@ -40,3 +40,16 @@ test('días para el cierre de la quincena', () => {
   assert.equal(diasParaQuincena('2026-12-20'), 11);
   assert.equal(diasParaQuincena('2026-02-16'), 12);
 });
+
+test('sectoresDe: parte, Nómina, misma cuadrilla y palabras de mantenimiento', async () => {
+  const { sectoresDe } = await import('../src/lib/parteSector.js');
+  const nom = new Map([['n1', { sector: 'Producción' }], ['n2', { sector: 'Producción' }]]);
+  const pers = [{ id: 1, nomina_id: 'n1', yacimiento: 'FDP', cuadrilla: 'EPF' }, { id: 2, yacimiento: 'FDP', cuadrilla: 'EPF' },
+    { id: 3, yacimiento: 'LT2E', cuadrilla: 'Generacion' }, { id: 4, yacimiento: 'FDP', cuadrilla: 'Relevo' }, { id: 5, sector: 'Serge', nomina_id: 'n2', cuadrilla: 'X' }];
+  const s = sectoresDe(pers, nom);
+  assert.equal(s.get(1), 'Producción');
+  assert.equal(s.get(2), 'Producción');
+  assert.equal(s.get(3), 'Mantenimiento');
+  assert.equal(s.has(4), false);
+  assert.equal(s.get(5), 'Serge');
+});
