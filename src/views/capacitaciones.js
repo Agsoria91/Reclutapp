@@ -11,7 +11,7 @@ import { mHead, mKpis } from '../components/moderno.js';
 import { toast, confirmDialog, openDrawer, closeDrawer, loadLocal, saveLocal, filterGroup, toggleFilter, animateIn, field } from '../components/ui.js';
 import { icono } from '../components/iconos.js';
 import { norm, fmtDate } from '../lib/format.js';
-import { PROGRAMAS, reglaDe, aplicarRegla, estadoVisible, ESTADO_TXT, personasCapacitadas, resumenCursantes, nombreCurso } from '../lib/capacitaciones.js';
+import { PROGRAMAS, reglaDe, aplicarRegla, estadoVisible, ESTADO_TXT, personasCapacitadas, resumenCursantes, nombreCurso, horasDe, horasPorGrupo, esAdicional } from '../lib/capacitaciones.js';
 import { ESPECIALIDADES, nombreEsp, TIPOS, ESTADOS_SEG, SEG_TXT, RESULTADO_TXT, NIVEL_ADICIONAL, YAC_PLAN, estadoCurso, estadoMatriz, fueraDePrograma, situacionPrograma } from '../lib/capacitacionesPlan.js';
 import { cargarCapacitaciones, capDatos, calcularPlan as calcPlan } from '../lib/capacitacionesDatos.js';
 const calcularPlan = () => calcPlan({ cursos, cursantes, matriz, participantes, seguimiento });
@@ -43,6 +43,7 @@ const dig = (v) => String(v || '').replace(/\D/g, '');
 const TONO = { asistio: 'dt-ok', aprobado: 'dt-ok', desaprobado: 'dt-falta', 'en curso': 'dt-sobra' };
 const pct = (v) => (v == null ? '—' : `${String(v).replace('.', ',')} %`);
 const nro = (v) => (v == null ? '—' : String(v).replace('.', ','));
+const horas = (n) => Math.round(n || 0).toLocaleString('es-AR');
 const fechas = (c) => [c.fecha_inicio && fmtDate(c.fecha_inicio), c.fecha_fin && fmtDate(c.fecha_fin)].filter(Boolean).join(' a ');
 
 function tomar(d) {
@@ -418,6 +419,18 @@ function vistaPersonas(lista, nom, staff) {
       : html`<p class="vacio">Sin participantes para mostrar.</p>`}</section>`;
 }
 
+// Horas por yacimiento con los filtros aplicados (o el total).
+function tablaHorasYac(filas, tot, nPers) {
+  if (!filas.length) return '';
+  return html`<section class="card cap-hyac"><h2 class="card-title">Horas de capacitación por yacimiento <small class="muted">· ${nFiltrosAct() || buscar ? 'según los filtros' : 'total'}</small></h2>
+    <div class="table-wrap"><table class="tbl tbl--compact" data-ord-tabla="cap-hyac">
+      <thead><tr><th>Yacimiento</th><th class="num">Personas</th><th class="num">Capacitaciones</th><th class="num">Adicional competencias</th><th class="num">Total horas</th><th class="num hide-sm">Horas por persona</th></tr></thead>
+      <tbody>${filas.map((g) => html`<tr><td>${g.grupo}</td><td class="num">${g.personas}</td><td class="num">${horas(g.capacitaciones)}</td><td class="num">${horas(g.adicional)}</td>
+        <td class="num"><b>${horas(g.total)}</b></td><td class="num hide-sm">${g.personas ? nro(Math.round((g.total / g.personas) * 10) / 10) : '—'}</td></tr>`)}
+        <tr class="cap-hyac-tot" data-ord-fijo><td>Total</td><td class="num">${nPers}</td><td class="num">${horas(tot.capacitaciones)}</td><td class="num">${horas(tot.adicional)}</td><td class="num"><b>${horas(tot.total)}</b></td><td class="hide-sm"></td></tr>
+      </tbody></table></div>${tot.sinHoras ? html`<p class="muted small">${tot.sinHoras} asistencias en cursos sin horas cargadas no suman.</p>` : ''}</section>`;
+}
+
 async function borrar(id) {
   const c = cursos.find((x) => x.id === id);
   if (!c || !(await confirmDialog(`¿Quitar ${nombreCurso(c)} y sus cursantes?`, { ok: 'Quitar', danger: true }))) return;
@@ -465,6 +478,8 @@ export function render(el) {
   const res = resumenCursantes(vis.map((c) => ({ ...c, estado: c.visible === 'aprobado' ? 'aprobado' : c.visible === 'desaprobado' ? 'desaprobado' : null })));
   const conResultado = res.aprobados + res.desaprobados;
   const personas = personasCapacitadas(vis, cursos);
+  const hVis = horasDe(vis);
+  const porYac = horasPorGrupo(vis);
   const sinFiltro = !nFiltrosAct() && !q;
   const ordenEsp = (c) => (c.tipo === 'competencias' ? ESPECIALIDADES.findIndex((e) => e.clave === c.especialidad) : 99);
   const cursosVis = cursos.filter((c) => vis.some((x) => x.capacitacion_id === c.id) || (sinFiltro && !cursantes.some((x) => x.capacitacion_id === c.id)))
@@ -502,6 +517,7 @@ export function render(el) {
       { id: 'cap-pers', icono: 'personas', label: 'Personas capacitadas', valor: personas.length, sub: `${personas.filter((p) => p.cursos.length > 1).length} con más de un curso` },
       { id: 'cap-aprob', icono: 'cobertura', label: 'Aprobados', valor: conResultado ? Math.round((res.aprobados / conResultado) * 100) : '—', sufijo: conResultado ? ' %' : '', sub: `${res.aprobados} de ${conResultado} con resultado` },
       { id: 'cap-asis', icono: 'reloj', label: 'Asistencia promedio', valor: res.asistencia == null ? '—' : pct(res.asistencia), sub: res.nota == null ? '' : `Nota promedio ${nro(res.nota)}` },
+      { id: 'cap-horas2', icono: 'reloj', label: 'Horas de capacitación', valor: horas(hVis.total), sub: `${horas(hVis.capacitaciones)} capac. · ${horas(hVis.adicional)} adic.` },
     ])}
     <nav class="m-tabs" aria-label="Vistas de capacitaciones">
       ${[['plan', `Plan ${YAC_PLAN}`], ['cursos', 'Cursos'], ['personas', 'Avance por persona'], ['cursantes', 'Cursantes']].map(([k, l]) => html`<button type="button" class="m-tab ${tab === k ? 'is-on' : ''}" data-act="tab" data-tab="${k}" aria-pressed="${tab === k}">${l}</button>`)}
@@ -509,16 +525,17 @@ export function render(el) {
     <div class="m-cuerpo">
     ${tab === 'plan' ? vistaPlan(calc, new Set()) : ''}
     ${tab === 'personas' ? vistaPersonas(calc.personas.filter((p) => !q || norm([p.nombre, nom.get(p.dni)?.nombre, nom.get(p.dni)?.sector, nombreEsp(p.especialidad)].join(' ')).includes(q)), nom, staff) : ''}
-    ${tab === 'cursos' ? html`<section class="card"><div class="table-wrap"><table class="tbl tbl--compact cap-cursos" data-no-ordenar>
+    ${tab === 'cursantes' ? tablaHorasYac(porYac, hVis, personas.length) : ''}
+    ${tab === 'cursos' ? [['Adicional competencias LT2E', cursosVis.filter((c) => esAdicional(c))], ['Capacitaciones', cursosVis.filter((c) => !esAdicional(c))]].filter(([, l]) => l.length).map(([titulo, lista]) => html`<section class="card"><h2 class="card-title">${titulo} <small class="muted">· ${lista.length} cursos · ${horas(horasDe(vis.filter((x) => lista.includes(x.curso))).total)} h</small></h2><div class="table-wrap"><table class="tbl tbl--compact cap-cursos" data-no-ordenar>
       <thead><tr><th>Curso</th><th class="hide-sm">Fechas</th><th class="num">Cursantes</th><th class="num">Aprobados</th><th class="num hide-sm">Asistencia</th><th class="num hide-sm">Nota</th>${staff ? html`<th></th>` : ''}</tr></thead>
-      <tbody>${cursosVis.map((c, i) => {
+      <tbody>${lista.map((c, i, cursosVis) => {
         const grupo = c.tipo === 'competencias' ? nombreEsp(c.especialidad) : 'Capacitaciones';
         const prev = i ? (cursosVis[i - 1].tipo === 'competencias' ? nombreEsp(cursosVis[i - 1].especialidad) : 'Capacitaciones') : null;
         const cs = vis.filter((x) => x.capacitacion_id === c.id);
         const r = resumenCursantes(cs.map((x) => ({ ...x, estado: ['aprobado', 'desaprobado'].includes(x.visible) ? x.visible : null })));
         const ab = abiertos.has(c.id);
         const enCurso = cs.some((x) => x.visible === 'en curso');
-        return html`${grupo !== prev ? html`<tr class="cap-grupo"><th colspan="7">${grupo}</th></tr>` : ''}<tr class="cap-fila ${ab ? 'is-open' : ''}" data-curso="${c.id}" tabindex="0" aria-expanded="${ab}">
+        return html`${grupo !== prev && c.tipo === 'competencias' ? html`<tr class="cap-grupo"><th colspan="7">${grupo}</th></tr>` : ''}<tr class="cap-fila ${ab ? 'is-open' : ''}" data-curso="${c.id}" tabindex="0" aria-expanded="${ab}">
             <td><span class="cap-caret">▸</span> <b>${nombreCurso(c)}</b><small class="muted cap-nota">${[c.lugar || c.area, c.horas != null ? `${nro(c.horas)} h` : '', estadoCurso(c, hoyISO()) === 'programado' ? 'programado' : enCurso ? 'en marcha' : ''].filter(Boolean).join(' · ')}</small></td>
             <td class="hide-sm">${fechas(c)}</td><td class="num">${r.n}</td>
             <td class="num">${r.aprobados + r.desaprobados ? `${r.aprobados} de ${r.aprobados + r.desaprobados}` : '—'}</td>
@@ -528,15 +545,16 @@ export function render(el) {
             <td class="hide-sm">${x.fecha ? fmtDate(x.fecha) : ''}${x.dias > 1 ? html` <small class="muted">· ${x.dias} días</small>` : ''}</td><td></td><td class="num"><span class="dt-tag ${TONO[x.visible] || ''}">${ESTADO_TXT[x.visible]}</span></td>
             <td class="num hide-sm">${pct(x.asistencia)}</td><td class="num hide-sm">${nro(x.nota)}</td>${staff ? html`<td></td>` : ''}</tr>`) : ''}
           ${ab && staff ? html`<tr class="cap-cursante cap-agregar"><td colspan="7"><button type="button" class="btn btn--ghost btn--sm" data-agregar="${c.id}">+ Agregar cursante</button></td></tr>` : ''}`;
-      })}</tbody></table></div></section>` : ''}
+      })}</tbody></table></div></section>`) : ''}
     ${tab === 'cursantes' ? html`<section class="card m-lista">
       ${personas.length ? html`<div class="table-wrap"><table class="tbl tbl--tarjetas is-clickable">
-        <thead><tr><th>Nombre</th><th>Función</th><th>Yac. · Sector</th><th>Cursos</th><th>Situación</th></tr></thead>
+        <thead><tr><th>Nombre</th><th>Función</th><th>Yac. · Sector</th><th>Capacitaciones</th><th>Adicional competencias</th><th class="num">Horas</th><th>Situación</th></tr></thead>
         <tbody>${personas.map((p) => { const n = nom.get(p.key); return html`<tr data-nom="${n?.id || ''}" tabindex="0">
           <td data-th="Nombre"><strong>${n?.nombre || p.nombre}</strong>${p.cursos.some((x) => x.fuera) ? html` <span class="cap-fuera">Fuera de su programa</span>` : ''}</td>
           <td data-th="Función">${funcionDe(n)}</td>
           <td data-th="Yac. · Sector">${n ? [n.yacimiento, n.sector].filter(Boolean).join(' · ') : ''}</td>
-          <td data-th="Cursos"><div class="cap-chips">${p.cursos.map((x) => html`<span class="dt-tag ${TONO[x.visible] || ''} ${x.fuera ? 'cap-chip-fuera' : ''}" title="${ESTADO_TXT[x.visible]}${x.fuera ? ' · fuera de su programa' : ''}">${nombreCurso(x.curso)}</span>`)}</div></td>
+          ${[['Capacitaciones', p.cursos.filter((x) => !esAdicional(x.curso))], ['Adicional competencias', p.cursos.filter((x) => esAdicional(x.curso))]].map(([th, cs]) => html`<td data-th="${th}"><div class="cap-chips">${cs.map((x) => html`<span class="dt-tag ${TONO[x.visible] || ''} ${x.fuera ? 'cap-chip-fuera' : ''}" title="${ESTADO_TXT[x.visible]}${x.fuera ? ' · fuera de su programa' : ''}">${nombreCurso(x.curso)}</span>`)}</div></td>`)}
+          <td data-th="Horas" class="num"><b>${horas(p.horas.total)}</b>${p.horas.capacitaciones && p.horas.adicional ? html`<small class="muted cap-h-det">${horas(p.horas.capacitaciones)} + ${horas(p.horas.adicional)} adic.</small>` : ''}${p.horas.sinHoras ? html`<small class="muted cap-h-det" title="Cursos sin horas cargadas">${p.horas.sinHoras} sin horas</small>` : ''}</td>
           <td data-th="Situación">${!n ? html`<span class="muted">No figura en la Nómina</span>` : n.estado === 'baja' ? html`<span class="dt-tag dt-falta">Baja</span>` : 'En nómina'}</td></tr>`; })}</tbody></table></div>`
         : html`<p class="vacio">Sin cursantes para mostrar.</p>`}</section>` : ''}
     </div>`);

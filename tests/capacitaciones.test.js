@@ -65,3 +65,18 @@ test('estado visible y personas con sus cursos', () => {
   assert.deepEqual(ps.map((p) => [p.nombre, p.cursos.length, p.aprobados]), [['A', 1, 0], ['B', 2, 1]]);
   assert.deepEqual(resumenCursantes([{ estado: 'aprobado', asistencia: 100, nota: 80 }, { asistencia: 50, nota: null }]), { n: 2, aprobados: 1, desaprobados: 0, sinResultado: 1, asistencia: 75, nota: 80 });
 });
+
+test('horas de capacitación por persona y por yacimiento, separando el adicional', async () => {
+  const { horasDe, horasPorGrupo, personasCapacitadas } = await import('../src/lib/capacitaciones.js');
+  const cursos = [{ id: 'a', tipo: 'competencias', horas: 40, fecha_fin: '2026-01-01' }, { id: 'b', tipo: 'otros', horas: 2, fecha_fin: '2026-01-01' }, { id: 'c', tipo: 'otros', horas: null, fecha_fin: '2026-01-01' }];
+  const cs = [{ dni: '1', capacitacion_id: 'a', estado: 'aprobado' }, { dni: '1', capacitacion_id: 'b', estado: 'asistio' }, { dni: '1', capacitacion_id: 'c', estado: 'asistio' },
+    { dni: '2', capacitacion_id: 'a', estado: 'baja' }, { dni: '2', capacitacion_id: 'b', estado: 'asistio' }];
+  const [p1, p2] = personasCapacitadas(cs, cursos);
+  assert.deepEqual(p1.horas, { capacitaciones: 2, adicional: 40, total: 42, sinHoras: 1 });
+  assert.equal(p2.horas.total, 2);
+  const porId = new Map(cursos.map((c) => [c.id, c]));
+  const filas = cs.map((x) => ({ ...x, curso: porId.get(x.capacitacion_id), yacimiento: x.dni === '1' ? 'LT2E' : 'FDP' }));
+  const g = horasPorGrupo(filas);
+  assert.deepEqual(g.map((x) => [x.grupo, x.personas, x.total]), [['LT2E', 1, 42], ['FDP', 1, 2]]);
+  assert.equal(horasDe([]).total, 0);
+});

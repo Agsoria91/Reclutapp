@@ -75,3 +75,6 @@
 .cap-chip-fuera { outline: 1px dashed #B79AD9; outline-offset: 1px; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .cap-fuera { color: #D6C2F0; background: #2E2340; border-color: #7E62A8; } }
 :root[data-theme="dark"] .cap-fuera { color: #D6C2F0; background: #2E2340; border-color: #7E62A8; }
+
+.cap-h-det { display: block; font-size: 11px; white-space: nowrap; }
+.cap-hyac-tot td { font-weight: 600; border-top: 2px solid var(--line, #d9e2dc); }
