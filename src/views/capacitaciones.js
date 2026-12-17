@@ -18,11 +18,18 @@ const calcularPlan = () => calcPlan({ cursos, cursantes, matriz, participantes, 
 
 /** Función de la persona en la Nómina (si falta, el título o el puesto). */
 /** Valor de un cursante para cada filtro. */
-const valorDim = (c, d) => (d === 'programa' ? c.curso.programa : d === 'estado' ? ESTADO_TXT[c.visible] : d === 'situacion' ? c.situacion : c.yacimiento);
+const SIN = 'Sin dato';
+const DIM_VAL = {
+  programa: (c) => c.curso.programa, estado: (c) => ESTADO_TXT[c.visible], situacion: (c) => c.situacion, yacimiento: (c) => c.yacimiento,
+  tipo: (c) => (c.curso.tipo === 'competencias' ? 'Adicional competencias LT2E' : 'Capacitaciones'),
+  sector: (c) => c.n?.sector || SIN, funcion: (c) => funcionDe(c.n) || SIN, encuadre: (c) => c.n?.encuadre || SIN,
+  nomina: (c) => (!c.n ? 'No figura en la Nómina' : c.n.estado === 'baja' ? 'De baja' : 'Activo'),
+};
+const valorDim = (c, d) => DIM_VAL[d](c);
 const funcionDe = (n) => n?.funcion || n?.titling || n?.puesto || '';
 
 const K = 'reclutapp.capacitaciones.';
-const DIMS = ['programa', 'yacimiento', 'estado', 'situacion'];
+const DIMS = ['tipo', 'programa', 'yacimiento', 'sector', 'funcion', 'encuadre', 'nomina', 'estado', 'situacion'];
 let cursos = null; let cursantes = null; let matriz = []; let participantes = []; let seguimiento = []; let error = null;
 const filtros = Object.fromEntries(DIMS.map((d) => [d, new Set(loadLocal(K + 'f.' + d, []))]));
 let tab = loadLocal(K + 'tab', 'plan');
@@ -33,7 +40,7 @@ const redibujar = () => { if (vista?.isConnected) render(vista); };
 const nFiltrosAct = () => DIMS.reduce((a, d) => a + filtros[d].size, 0);
 const guardarFiltros = () => DIMS.forEach((d) => saveLocal(K + 'f.' + d, [...filtros[d]]));
 const dig = (v) => String(v || '').replace(/\D/g, '');
-const TONO = { aprobado: 'dt-ok', desaprobado: 'dt-falta', 'en curso': 'dt-sobra' };
+const TONO = { asistio: 'dt-ok', aprobado: 'dt-ok', desaprobado: 'dt-falta', 'en curso': 'dt-sobra' };
 const pct = (v) => (v == null ? '—' : `${String(v).replace('.', ',')} %`);
 const nro = (v) => (v == null ? '—' : String(v).replace('.', ','));
 const fechas = (c) => [c.fecha_inicio && fmtDate(c.fecha_inicio), c.fecha_fin && fmtDate(c.fecha_fin)].filter(Boolean).join(' a ');
@@ -185,6 +192,7 @@ function editarCurso(c = null) {
       ${field('Fin', 'fecha_fin', c?.fecha_fin, { type: 'date' })}
       ${field('Aprueba con nota desde', 'nota_min', c?.nota_min ?? '', { type: 'number' })}
       ${field('y asistencia desde (%)', 'asistencia_min', c?.asistencia_min ?? '', { type: 'number' })}
+      ${c?.tipo === 'otros' ? field('Unir con otro curso', 'unir', '', { options: [['', 'No unir'], ...(cursos || []).filter((x) => x.tipo === 'otros' && x.id !== c.id).sort((a, b) => a.programa.localeCompare(b.programa, 'es')).map((x) => [x.id, nombreCurso(x)])], span: 2, hint: 'Pasa sus cursantes al curso elegido y quita este' }) : ''}
       <datalist id="cap-programas2">${[...new Set((cursos || []).filter((x) => x.tipo === 'otros').map((x) => x.programa))].map((p) => html`<option value="${p}"></option>`)}</datalist>
       <div class="form-actions field--wide">
         ${c ? html`<button type="button" class="btn btn--danger-ghost" data-act="borrar-curso">Quitar curso</button>` : ''}<span class="spacer"></span>
@@ -211,6 +219,7 @@ function editarCurso(c = null) {
   root.querySelector('[data-act="borrar-curso"]')?.addEventListener('click', () => { closeDrawer(); borrar(c.id); });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (form.unir?.value) { await unirCursos(c, cursos.find((x) => x.id === form.unir.value)); return; }
     const v = (k) => String(form[k].value ?? '').trim();
     const n = (k) => (v(k) === '' ? null : Number(v(k).replace(',', '.')));
     let base;
@@ -233,7 +242,24 @@ function editarCurso(c = null) {
   });
 }
 
-const ESTADOS_EDIT = [['', 'Sin resultado (en curso si no terminó)'], ['aprobado', 'Aprobado'], ['desaprobado', 'Desaprobado'], ['ausente', 'Ausente'], ['baja', 'Baja del curso']];
+// Une un curso cargado con otro nombre: sus cursantes pasan al curso destino (si ya estaban, queda el del destino) y se quita.
+async function unirCursos(origen, destino) {
+  if (!destino || !(await confirmDialog(`¿Unir ${nombreCurso(origen)} con ${nombreCurso(destino)}? Sus cursantes pasan a ${nombreCurso(destino)} y este curso se quita.`, { ok: 'Unir' }))) return;
+  const ya = new Set(cursantes.filter((x) => x.capacitacion_id === destino.id).map((x) => x.dni));
+  const mover = cursantes.filter((x) => x.capacitacion_id === origen.id);
+  const repetidos = mover.filter((x) => ya.has(x.dni)).map((x) => x.id);
+  const pasar = mover.filter((x) => !ya.has(x.dni)).map((x) => x.id);
+  if (pasar.length) { const r = await sb.from('capacitacion_cursantes').update({ capacitacion_id: destino.id }).in('id', pasar); if (r.error) { toast(r.error, 'error'); return; } }
+  if (repetidos.length) await sb.from('capacitacion_cursantes').delete().in('id', repetidos);
+  const fi = [origen.fecha_inicio, destino.fecha_inicio].filter(Boolean).sort()[0] || null;
+  const ff = [origen.fecha_fin, destino.fecha_fin].filter(Boolean).sort().pop() || null;
+  await sb.from('capacitaciones').update({ fecha_inicio: fi, fecha_fin: ff }).eq('id', destino.id);
+  const { error: e2 } = await sb.from('capacitaciones').delete().eq('id', origen.id);
+  if (e2) { toast(e2, 'error'); return; }
+  toast(`Cursos unidos: ${pasar.length} cursantes pasaron a ${nombreCurso(destino)}.`, 'ok'); closeDrawer(); abiertos.add(destino.id); cargar(true);
+}
+
+const ESTADOS_EDIT = [['', 'Sin resultado (en curso si no terminó)'], ['asistio', 'Asistió'], ['aprobado', 'Aprobado'], ['desaprobado', 'Desaprobado'], ['ausente', 'Ausente'], ['baja', 'Baja del curso']];
 function editarCursante(x, curso) {
   if (!curso) return;
   const nuevo = !x;
@@ -243,6 +269,8 @@ function editarCursante(x, curso) {
   const root = openDrawer(html`<form id="cap-cs" class="form-grid">
       ${nuevo ? html`${field('Persona de la Nómina', 'persona', '', { required: true, span: 2, list: 'cap-personas' })}
         <datalist id="cap-personas">${[...opciones.keys()].sort().map((k) => html`<option value="${k}"></option>`)}</datalist>` : ''}
+      ${field('Fecha de asistencia', 'fecha', x?.fecha ?? '', { type: 'date' })}
+      ${field('Días que asistió', 'dias', x?.dias ?? '', { type: 'number' })}
       ${field('Asistencia (%)', 'asistencia', x?.asistencia ?? '', { type: 'number', step: 'any' })}
       ${field('Nota (0 a 100)', 'nota', x?.nota ?? '', { type: 'number', step: 'any' })}
       ${field('Resultado', 'estado', x?.estado || '', { options: ESTADOS_EDIT, span: 2 })}
@@ -263,7 +291,7 @@ function editarCursante(x, curso) {
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const num = (k) => { const t = String(form[k].value ?? '').trim().replace(',', '.'); return t === '' ? null : Number(t); };
-    const dato = { asistencia: num('asistencia'), nota: num('nota'), estado: form.estado.value || null };
+    const dato = { asistencia: num('asistencia'), nota: num('nota'), estado: form.estado.value || null, fecha: form.fecha.value || null, dias: num('dias') };
     let r;
     if (nuevo) {
       const n = opciones.get(form.persona.value);
@@ -372,8 +400,8 @@ function vistaPlan(calc, filtroEsp) {
                 return html`<button type="button" class="cap-ed" data-ir-curso="${c.id}">${c.edicion > 1 ? `Ed. ${c.edicion} · ` : ''}${fechas(c) || 'sin fechas'}${cs.length ? ` · ${estadoCurso(c, hoy) === 'dictado' ? `${ap} aprobados de ${cs.length}` : `${cs.length} cursantes`}` : ''}${c.lugar ? ` · ${c.lugar}` : ''}</button>`; })}</div></div>`)}</div>`;
         })}</div></section>`;
     })}
-    ${!filtroEsp.size && otros.length ? html`<section class="card"><h3 class="cap-otros-t">Otros cursos</h3>
-      <ul class="cap-otros">${otros.map((c) => html`<li><button type="button" class="cap-ed" data-ir-curso="${c.id}"><b>${nombreCurso(c)}</b> · ${fechas(c) || 'sin fechas'}${c.lugar ? ` · ${c.lugar}` : ''} · ${cursantes.filter((x) => x.capacitacion_id === c.id).length} cursantes</button></li>`)}</ul></section>` : ''}`;
+    ${!filtroEsp.size && otros.length ? html`<details class="card cap-otros-d"><summary class="cap-otros-t">Capacitaciones · ${otros.length} cursos</summary>
+      <ul class="cap-otros">${otros.map((c) => html`<li><button type="button" class="cap-ed" data-ir-curso="${c.id}"><b>${nombreCurso(c)}</b> · ${fechas(c) || 'sin fechas'}${c.lugar ? ` · ${c.lugar}` : ''} · ${cursantes.filter((x) => x.capacitacion_id === c.id).length} cursantes</button></li>`)}</ul></details>` : ''}`;
 }
 
 function vistaPersonas(lista, nom, staff) {
@@ -423,7 +451,7 @@ export function render(el) {
   }).filter((c) => c.curso);
   const pasa = (c, salvo) => DIMS.every((d) => d === salvo || !filtros[d].size
     || filtros[d].has(valorDim(c, d)));
-  const vis = filas.filter((c) => pasa(c) && (!q || norm([c.nombre, c.n?.sector, c.n?.yacimiento, funcionDe(c.n)].join(' ')).includes(q)));
+  const vis = filas.filter((c) => pasa(c) && (!q || norm([c.nombre, c.n?.sector, c.n?.yacimiento, funcionDe(c.n), c.curso.programa].join(' ')).includes(q)));
   const opciones = (d) => {
     const m = new Map();
     for (const c of filas.filter((x) => pasa(x, d))) {
@@ -447,14 +475,19 @@ export function render(el) {
   el.innerHTML = String(html`
     ${mHead({ titulo: 'Capacitaciones', acciones })}
     <section class="m-barra">
-      <label class="m-buscar">${icono('buscar')}<input type="search" id="cap-buscar" placeholder="Buscar por nombre, sector o yacimiento" value="${buscar}"></label>
+      <label class="m-buscar">${icono('buscar')}<input type="search" id="cap-buscar" placeholder="Buscar por nombre, curso, sector o yacimiento" value="${buscar}"></label>
       <button type="button" class="m-btn-filtros ${filtrosAbiertos ? 'is-on' : ''}" data-act="filtros" aria-expanded="${filtrosAbiertos}">${icono('filtro')} Filtros${nFiltros ? html`<b>${nFiltros}</b>` : ''}</button>
     </section>
     ${chips.length ? html`<div class="m-chips">${chips.map(([d, v]) => html`<button type="button" class="m-chip" data-filter="${d}" data-value="${v}">${v} <span aria-hidden="true">✕</span></button>`)}
       <button type="button" class="m-limpiar" data-act="limpiar">Limpiar todo</button></div>` : ''}
     <section class="m-panel ${filtrosAbiertos ? 'is-open' : ''}" ${filtrosAbiertos ? '' : raw('hidden')}>
-      ${filterGroup({ dim: 'programa', label: 'Programa', options: opciones('programa'), selected: filtros.programa, allLabel: 'Todos' })}
+      ${filterGroup({ dim: 'tipo', label: 'Tipo de curso', options: opciones('tipo'), selected: filtros.tipo, allLabel: 'Todos' })}
+      ${filterGroup({ dim: 'programa', label: 'Curso', options: opciones('programa'), selected: filtros.programa, allLabel: 'Todos' })}
       ${filterGroup({ dim: 'yacimiento', label: 'Yacimiento', options: opciones('yacimiento'), selected: filtros.yacimiento, allLabel: 'Todos' })}
+      ${filterGroup({ dim: 'sector', label: 'Sector / servicio', options: opciones('sector'), selected: filtros.sector, allLabel: 'Todos' })}
+      ${filterGroup({ dim: 'funcion', label: 'Función', options: opciones('funcion'), selected: filtros.funcion, allLabel: 'Todas' })}
+      ${filterGroup({ dim: 'encuadre', label: 'Encuadre', options: opciones('encuadre'), selected: filtros.encuadre, allLabel: 'Todos' })}
+      ${filterGroup({ dim: 'nomina', label: 'Situación en la Nómina', options: opciones('nomina'), selected: filtros.nomina, allLabel: 'Todas' })}
       ${filterGroup({ dim: 'estado', label: 'Resultado', options: opciones('estado'), selected: filtros.estado, allLabel: 'Todos' })}
       ${filterGroup({ dim: 'situacion', label: 'Programa de la persona', options: opciones('situacion'), selected: filtros.situacion, allLabel: 'Todos' })}
     </section>
@@ -479,8 +512,8 @@ export function render(el) {
     ${tab === 'cursos' ? html`<section class="card"><div class="table-wrap"><table class="tbl tbl--compact cap-cursos" data-no-ordenar>
       <thead><tr><th>Curso</th><th class="hide-sm">Fechas</th><th class="num">Cursantes</th><th class="num">Aprobados</th><th class="num hide-sm">Asistencia</th><th class="num hide-sm">Nota</th>${staff ? html`<th></th>` : ''}</tr></thead>
       <tbody>${cursosVis.map((c, i) => {
-        const grupo = c.tipo === 'competencias' ? nombreEsp(c.especialidad) : 'Otros cursos';
-        const prev = i ? (cursosVis[i - 1].tipo === 'competencias' ? nombreEsp(cursosVis[i - 1].especialidad) : 'Otros cursos') : null;
+        const grupo = c.tipo === 'competencias' ? nombreEsp(c.especialidad) : 'Capacitaciones';
+        const prev = i ? (cursosVis[i - 1].tipo === 'competencias' ? nombreEsp(cursosVis[i - 1].especialidad) : 'Capacitaciones') : null;
         const cs = vis.filter((x) => x.capacitacion_id === c.id);
         const r = resumenCursantes(cs.map((x) => ({ ...x, estado: ['aprobado', 'desaprobado'].includes(x.visible) ? x.visible : null })));
         const ab = abiertos.has(c.id);
@@ -492,7 +525,7 @@ export function render(el) {
             <td class="num hide-sm">${pct(r.asistencia)}</td><td class="num hide-sm">${nro(r.nota)}</td>
             ${staff ? html`<td class="cap-acc"><button type="button" class="btn btn--ghost btn--sm" data-editar="${c.id}">Editar</button></td>` : ''}</tr>
           ${ab ? cs.map((x) => html`<tr class="cap-cursante" ${staff ? raw(`data-cursante="${x.id}"`) : ''} data-nom="${x.n?.id || ''}"><td>${x.n ? html`<button type="button" class="cap-nom" data-ir-nom="${x.n.id}" title="Ver en la Nómina">${x.nombre}</button>` : x.nombre}${x.fuera ? html` <span class="cap-fuera" title="Su programa: ${nombreEsp(x.part.especialidad)}">Fuera de su programa</span>` : ''}${x.n ? html` <small class="muted">${[funcionDe(x.n), x.n.yacimiento, x.n.sector].filter(Boolean).join(' · ')}</small>` : html` <small class="muted">no figura en la Nómina</small>`}</td>
-            <td class="hide-sm"></td><td></td><td class="num"><span class="dt-tag ${TONO[x.visible] || ''}">${ESTADO_TXT[x.visible]}</span></td>
+            <td class="hide-sm">${x.fecha ? fmtDate(x.fecha) : ''}${x.dias > 1 ? html` <small class="muted">· ${x.dias} días</small>` : ''}</td><td></td><td class="num"><span class="dt-tag ${TONO[x.visible] || ''}">${ESTADO_TXT[x.visible]}</span></td>
             <td class="num hide-sm">${pct(x.asistencia)}</td><td class="num hide-sm">${nro(x.nota)}</td>${staff ? html`<td></td>` : ''}</tr>`) : ''}
           ${ab && staff ? html`<tr class="cap-cursante cap-agregar"><td colspan="7"><button type="button" class="btn btn--ghost btn--sm" data-agregar="${c.id}">+ Agregar cursante</button></td></tr>` : ''}`;
       })}</tbody></table></div></section>` : ''}

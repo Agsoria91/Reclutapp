@@ -279,6 +279,12 @@ const POST = [
     await p.click('[data-act="nuevo"]'); await p.waitForTimeout(500); await snap(p, '114e-capacitaciones-nuevo');
     await p.click('[data-tipo="otros"]'); await p.waitForTimeout(200); await snap(p, '114j-capacitaciones-nuevo-otros');
     await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+    await p.click('[data-curso="c1"]'); await p.click('[data-curso="c8"]'); await p.waitForTimeout(300);
+    await p.evaluate(() => document.querySelector('[data-curso="c8"]')?.scrollIntoView({ block: 'start' })); await p.waitForTimeout(300); await snap(p, '114k-capacitaciones-asistencia');
+    await p.click('[data-act="filtros"]'); await p.waitForTimeout(300); await p.evaluate(() => window.scrollTo(0, 0)); await snap(p, '114l-capacitaciones-filtros');
+    await p.click('[data-act="filtros"]'); await p.waitForTimeout(200);
+    await p.click('[data-editar="c8"]'); await p.waitForTimeout(500); await snap(p, '114m-capacitaciones-editar-unir');
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300);
     // lector con permiso Dotación: Nómina en solo lectura
     await p.evaluate(async () => { const st = await import('/src/lib/store.js'); st.state.isStaff = false; st.state.isDotacion = true; st.set({}); });
     await go(p, 'nomina'); await tab(p, 'listado'); await snap(p, '113h-nomina-lectura');

@@ -12,7 +12,7 @@ export const ESPECIALIDADES = [
 ];
 export const nombreEsp = (k) => ESPECIALIDADES.find((e) => e.clave === k)?.nombre || k || 'Sin especialidad';
 export const YAC_PLAN = 'LT2E';
-export const TIPOS = [['competencias', 'Adicional competencias LT2E'], ['otros', 'Otros']];
+export const TIPOS = [['competencias', 'Adicional competencias LT2E'], ['otros', 'Capacitaciones']];
 
 export const ESTADOS_SEG = ['pendiente', 'inscripto', 'en curso', 'cumplida', 'vencida', 'no aplica'];
 export const SEG_TXT = { pendiente: 'Pendiente', inscripto: 'Inscripto', 'en curso': 'En curso', cumplida: 'Cumplida', vencida: 'Vencida', 'no aplica': 'No aplica' };

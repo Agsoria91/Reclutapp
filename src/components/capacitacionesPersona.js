@@ -11,7 +11,7 @@ import { toast, confirmDialog } from './ui.js';
 const TONO = { aprobado: 'dt-ok', desaprobado: 'dt-falta', 'en curso': 'dt-sobra' };
 const pct = (v) => (v == null ? '' : `${String(v).replace('.', ',')} %`);
 const nro = (v) => (v == null ? '' : String(v).replace('.', ','));
-const ESTADOS = [['', 'Sin resultado (en curso si no terminó)'], ['aprobado', 'Aprobado'], ['desaprobado', 'Desaprobado'], ['ausente', 'Ausente'], ['baja', 'Baja del curso']];
+const ESTADOS = [['', 'Sin resultado (en curso si no terminó)'], ['asistio', 'Asistió'], ['aprobado', 'Aprobado'], ['desaprobado', 'Desaprobado'], ['ausente', 'Ausente'], ['baja', 'Baja del curso']];
 
 async function leer(d, clave) {
   const { data, error } = await sb.from(clave ? 'capacitacion_cursantes_dotacion' : 'capacitacion_cursantes')

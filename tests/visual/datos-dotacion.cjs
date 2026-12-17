@@ -62,6 +62,8 @@ function capacitaciones(nomina) {
     { id: 'c5', programa: 'Mantenimiento Eléctrico', area: 'Mantenimiento', nivel: 1, edicion: 1, fecha_inicio: '2026-12-09', fecha_fin: '2027-01-08', tipo: 'competencias', especialidad: 'Eléctrico', matriz_id: 1, horas: 96, lugar: 'RDLS / Cutral Co' },
     { id: 'c6', programa: 'Mantenimiento Mecánico', area: 'Mantenimiento', nivel: 2, edicion: 1, fecha_inicio: '2027-02-02', fecha_fin: '2027-03-02', tipo: 'competencias', especialidad: 'Mecánico', matriz_id: 5, lugar: 'RDLS / Cutral Co' },
     { id: 'c7', programa: 'Inducción SAS', area: null, nivel: 1, edicion: 1, fecha_inicio: '2026-11-10', fecha_fin: '2026-11-10', tipo: 'otros', horas: 8, lugar: 'RDLS' },
+    { id: 'c8', programa: 'Taller de Prueba Ficticio', area: null, nivel: 1, edicion: 1, fecha_inicio: '2026-05-21', fecha_fin: '2026-10-30', tipo: 'otros', archivo: 'Registro de asistencia' },
+    { id: 'c9', programa: 'Charla Demo de Seguridad', area: null, nivel: 1, edicion: 1, fecha_inicio: '2026-09-02', fecha_fin: '2026-10-23', tipo: 'otros', horas: 2, archivo: 'Registro de asistencia' },
   ];
   const M = [['Eléctrico', 1, 'Mantenimiento - Electricidad nivel 1'], ['Eléctrico', 1, 'AEA 95904 (BA4) - Esquema Habilitación Eléctrica'], ['Eléctrico', 2, 'SOLAR: Analytical Troubleshooting'],
     ['Mecánico', 1, 'Mecánica Nivel 1'], ['Mecánico', 1, 'Mecánica Nivel 2'], ['Instrumentos', 1, 'Instrumento & Sistema de Control - nivel 1'], ['Instrumentos', 2, 'UTN: Instrumentación Avanzada'],
@@ -79,6 +81,8 @@ function capacitaciones(nomina) {
   });
   // c7 (otros) con algunos cursantes; participantes con nivel objetivo y un seguimiento cargado a mano
   gente.slice(0, 6).forEach((g) => cursantes.push({ id: id++, capacitacion_id: 'c7', dni: g.dni, nombre: g.nombre, asistencia: 100, nota: null, estado: 'aprobado' }));
+  // registro de asistencia (cursos de capacitación): estado "asistió", fecha y días
+  gente.slice(8, 22).forEach((g, i) => cursantes.push({ id: id++, capacitacion_id: i % 3 ? 'c8' : 'c9', dni: g.dni, nombre: g.nombre, asistencia: null, nota: null, estado: 'asistio', fecha: `2026-${i % 3 ? '06' : '09'}-${String(10 + i).padStart(2, '0')}`, dias: i % 4 ? 1 : 3 }));
   const participantes = gente.slice(0, 3).map((g, i) => ({ id: i + 1, dni: g.dni, nombre: g.nombre, especialidad: 'Plantas', nivel_objetivo: 1, estado: 'activo' }))
     .concat([{ id: 9, dni: gente[35].dni, nombre: gente[35].nombre, especialidad: 'Eléctrico', nivel_objetivo: 1, estado: 'activo' }]);
   const seguimiento = [{ id: 1, dni: gente[35].dni, matriz_id: 2, estado: 'cumplida', fecha: '2026-09-10', vencimiento: null, proveedor: 'Demo' },
