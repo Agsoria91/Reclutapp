@@ -137,7 +137,7 @@ export function estadoVisible(c, curso, hoy = new Date().toISOString().slice(0, 
   if (c.estado) return c.estado;
   return curso?.fecha_fin && curso.fecha_fin >= hoy ? 'en curso' : 'sin resultado';
 }
-export const ESTADO_TXT = { aprobado: 'Aprobado', desaprobado: 'Desaprobado', 'en curso': 'En curso', 'sin resultado': 'Sin resultado', ausente: 'Ausente', baja: 'Baja' };
+export const ESTADO_TXT = { asistio: 'Asistió', aprobado: 'Aprobado', desaprobado: 'Desaprobado', 'en curso': 'En curso', 'sin resultado': 'Sin resultado', ausente: 'Ausente', baja: 'Baja' };
 
 // Personas (una fila por persona) con sus cursos, a partir de cursantes y cursos. key = DNI o clave.
 export function personasCapacitadas(cursantes, cursos, keyDe = (c) => c.dni) {
