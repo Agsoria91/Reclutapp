@@ -2,6 +2,10 @@
 // Los montos (básicos y adicionales) vienen de la tabla liq_parametros: no están en el código.
 // Es una estimación: no incluye vacaciones ni licencias con su valor propio, SAC ni retenciones reales.
 
+// Acuerdo LT2E (homologado 26/11/2026): adicional por nivel de competencia sobre básico + zona + adicional de turno.
+// Es remunerativo y base de SAC y licencias, pero no de horas extra, presentismo ni desarraigo. Código SAP: a confirmar.
+export const LT2E_DESDE = '2026-12-01';
+export const LT2E_NIVELES = { 1: ['Básico', 0.15], 2: ['Intermedio', 0.35], 3: ['Avanzado', 0.6] };
 export const TITULO_III = new Set(['IV', 'VI', 'VII', 'VIII', 'X']);
 export const NETO = 0.76;
 export const ADICIONALES = [
@@ -81,6 +85,12 @@ export function liquidar(p, tot, params) {
   add('10', `Sueldo básico · Cat. ${cat}`, '', b); add('35', 'Adicional zona', '', z); add('80', 'Adicional torre', '', torre);
   add('1730', 'Turno A', '', tA); add('1731', 'Turno B', '', tB); add('1732', 'Adicional turno yacimiento', '', tY); add('1733', 'Disponibilidad operativa', '', dOp);
   add('2000', `Antigüedad · ${anios} años`, anios, ant);
+  const niv = LT2E_NIVELES[Number(p.nivelLT2E) || 0];
+  const esLT2E = String(p.yacimiento || '').toUpperCase().replace(/\s/g, '') === 'LT2E';
+  if (niv && p.periodo >= LT2E_DESDE) {
+    if (esLT2E) add('LT2E', `Adicional competencia LT2E · ${niv[0]} ${Math.round(niv[1] * 100)} %`, '', (b + z + tA + tB + tY) * niv[1]);
+    else obs.push(`Nivel ${niv[0]} acreditado, pero este mes no figura en LT2E: sin adicional de competencia`);
+  }
   const viaje = tot.viaje * ad('viaje');
   const F7 = tot.h50 * Bh * 1.5; const F8 = tot.h100 * Bh * 2; const F9 = tot.noc * Bh / 7.5; const F10 = tot.noc50 * Bh * 1.5 * 1.133; const F11 = tot.noc100 * Bh * 2 * 1.133;
   const F12 = tot.fer * Bh * 2; const F13 = tot.fer_noc * Bh * 2 * 1.1333;

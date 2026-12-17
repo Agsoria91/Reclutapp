@@ -49,3 +49,20 @@ test('sin categoría o sin valor', () => {
   assert.ok(liquidar({ periodo: '2026-10-01' }, totalesMes([]), params).sin);
   assert.ok(liquidar({ categoria: 'Q', periodo: '2026-10-01' }, totalesMes([]), params).sin);
 });
+
+test('adicional de competencia LT2E: solo en LT2E, desde diciembre 2026, sin tocar extras ni presentismo', () => {
+  const tot = totalesMes([{ codigo: 'D', ing: 8, h50: 4 }]);
+  const base = { categoria: 'L', desde: '2020-01-01', turno: 'B', diagrama: '7x7', periodo: '2026-12-01', yacimiento: 'LT2E' };
+  const sin = liquidar(base, tot, params);
+  const con = liquidar({ ...base, nivelLT2E: 2 }, tot, params);
+  const ad = con.items.find((x) => x.cod === 'LT2E');
+  // básico 1000 + zona 850 + turno B 22 % de (1850) = 2257 → 35 %
+  assert.equal(ad.importe, Math.round(2257 * 0.35));
+  assert.equal(con.extras, sin.extras);
+  assert.equal(con.items.find((x) => x.cod === '3254').importe, sin.items.find((x) => x.cod === '3254').importe);
+  assert.equal(con.rem, sin.rem + ad.importe);
+  assert.ok(!liquidar({ ...base, nivelLT2E: 2, periodo: '2026-11-01' }, tot, params).items.some((x) => x.cod === 'LT2E'));
+  const fdp = liquidar({ ...base, nivelLT2E: 1, yacimiento: 'FDP' }, tot, params);
+  assert.ok(!fdp.items.some((x) => x.cod === 'LT2E'));
+  assert.ok(fdp.obs.some((o) => /no figura en LT2E/.test(o)));
+});

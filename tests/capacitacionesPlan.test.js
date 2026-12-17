@@ -103,3 +103,17 @@ test('fueraDePrograma: otra especialidad que la de su programa', async () => {
   assert.equal(situacionPrograma(solar, null), 'Sin programa asignado');
   assert.equal(situacionPrograma({ tipo: 'otros' }, null), 'Curso fuera del plan');
 });
+
+test('nivel acreditado para el adicional: completo y acumulativo; un vencido corta; el fijado a mano gana', async () => {
+  const { nivelCompleto } = await import('../src/lib/capacitacionesPlan.js');
+  const it = (nivel, estado) => ({ m: { nivel }, estado });
+  assert.equal(nivelCompleto([it(1, 'cumplida'), it(1, 'no aplica'), it(2, 'cumplida'), it(3, 'pendiente')]), 2);
+  assert.equal(nivelCompleto([it(1, 'cumplida'), it(1, 'vencida'), it(2, 'cumplida')]), 0);
+  assert.equal(nivelCompleto([it(2, 'cumplida')]), 0);
+  const matriz = [{ id: 1, especialidad: 'Mecánico', nivel: 1, orden: 1 }, { id: 2, especialidad: 'Mecánico', nivel: 2, orden: 2 }];
+  const seguimiento = [{ dni: 'A', matriz_id: 1, estado: 'cumplida' }, { dni: 'B', matriz_id: 1, estado: 'cumplida' }];
+  const r = avancePersonas({ matriz, seguimiento, cursos: [], cursantes: [], hoy: '2026-12-17',
+    participantes: [{ dni: 'A', especialidad: 'Mecánico', nivel_objetivo: 1 }, { dni: 'B', especialidad: 'Mecánico', nivel_objetivo: 1, nivel_acreditado: 0 }] });
+  const por = Object.fromEntries(r.map((p) => [p.dni, p]));
+  assert.equal(por.A.nivel, 1); assert.equal(por.B.nivelAuto, 1); assert.equal(por.B.nivel, 0);
+});

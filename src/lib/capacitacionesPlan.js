@@ -106,11 +106,27 @@ export function avancePersonas({ matriz, participantes, seguimiento, cursos, cur
     const vencidos = cuentan.filter((i) => i.estado === 'vencida').length;
     const apto = cuentan.length > 0 && cumplidos === cuentan.length;
     const algunoCumplido = items.some((i) => i.estado === 'cumplida');
-    return { ...p, items, requeridos: cuentan.length, cumplidos, vencidos, apto, algunoCumplido,
+    const todos = matriz.filter((m) => m.especialidad === p.especialidad)
+      .map((m) => ({ m, estado: estadoItem(seg.get(`${p.dni}|${m.id}`), desde.get(`${p.dni}|${m.id}`), hoy) }));
+    const nivelAuto = nivelCompleto(todos);
+    const manual = p.nivel_acreditado == null || p.nivel_acreditado === '' ? null : Number(p.nivel_acreditado);
+    return { ...p, items, requeridos: cuentan.length, cumplidos, vencidos, apto, algunoCumplido, nivelAuto, nivel: manual ?? nivelAuto,
       resultado: apto ? 'apto' : vencidos ? 'vencida' : cumplidos ? 'falta' : 'pendiente' };
   }).sort((a, b) => ESPECIALIDADES.findIndex((e) => e.clave === a.especialidad) - ESPECIALIDADES.findIndex((e) => e.clave === b.especialidad)
     || String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es'));
 }
+// Nivel acreditado para el adicional LT2E: el más alto con todos sus cursos cumplidos y los de los niveles anteriores
+// ("no aplica" no cuenta; uno vencido corta). items: [{ m: { nivel }, estado }].
+export function nivelCompleto(items) {
+  let n = 0;
+  for (const k of [1, 2, 3]) {
+    const del = items.filter((i) => i.m.nivel === k && i.estado !== 'no aplica');
+    if (!del.length || del.some((i) => i.estado !== 'cumplida')) break;
+    n = k;
+  }
+  return n;
+}
+export const NIVEL_ADICIONAL = { 0: 'Sin adicional', 1: 'Básico · 15 %', 2: 'Intermedio · 35 %', 3: 'Avanzado · 60 %' };
 export const RESULTADO_TXT = { apto: 'Apto', falta: 'En avance', vencida: 'Vencida', pendiente: 'Pendiente' };
 
 // Sillas del plan por especialidad: requeridas (todas las del yacimiento, sin canceladas) y

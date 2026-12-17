@@ -22,7 +22,7 @@ export function cargarCapacitaciones(forzar = false) {
     sb.from('capacitaciones').select('*').order('fecha_inicio', { ascending: false }),
     sel('capacitacion_cursantes', 'id, capacitacion_id, nombre, asistencia, nota, estado').order('id'),
     sb.from('capacitacion_matriz').select('*').order('orden'),
-    sel('capacitacion_participantes', 'id, nombre, especialidad, nivel_objetivo, estado'),
+    sel('capacitacion_participantes', 'id, nombre, especialidad, nivel_objetivo, estado, nivel_acreditado'),
     sel('capacitacion_seguimiento', 'id, matriz_id, estado, fecha, vencimiento, proveedor'),
   ]).then(([a, b, m, p, g]) => {
     const error = a.error || b.error || m.error || p.error || g.error || null;

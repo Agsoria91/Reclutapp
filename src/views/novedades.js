@@ -10,6 +10,7 @@ import { grilla, leyenda, abrirDia, diasDelMes, hoyISO } from '../components/par
 import { historialNovHtml } from '../components/historialNov.js';
 import { alertaDia, fmtHora, tipoCodigo } from '../lib/horas.js';
 import { totalesMes, liquidar, catMayorFuncion, NETO } from '../lib/liquidacion.js';
+import { cargarCapacitaciones, calcularPlan } from '../lib/capacitacionesDatos.js';
 import { periodos, cargarPeriodo, grabarPlanilla, historialPersona, parametrosLiq, nombreMesMay, mesAnterior, mesSiguiente, limpiarCache } from '../lib/novedadesDatos.js';
 import { downloadXlsx } from '../lib/xlsx.js';
 import { sectoresDe } from '../lib/parteSector.js';
@@ -259,13 +260,19 @@ function vistaHistorial(pers) {
 // ---------- liquidación (permiso Liquidador) ----------
 const $$ = (n) => '$ ' + Math.round(Number(n) || 0).toLocaleString('es-AR');
 const mill = (n) => '$ ' + (n / 1e6).toLocaleString('es-AR', { maximumFractionDigits: 1 }) + ' M';
+// Nivel acreditado para el adicional LT2E por DNI (Capacitaciones: según los cursos o fijado a mano)
+async function nivelesLT2E() {
+  const d = await cargarCapacitaciones();
+  if (!d || d.error) return new Map();
+  return new Map(calcularPlan(d).personas.filter((p) => p.nivel > 0 && p.estado !== 'baja').map((p) => [String(p.dni), p.nivel]));
+}
 function calcularLiq(pers, params, per, hist) {
   const nom = new Map(state.nomina.map((n) => [n.id, n]));
   return pers.map((p) => {
     const n = nom.get(p.nomina_id);
     const mf = hist.find((h) => h.tipo === 'mayor_funcion' && (h.nro_pers === p.nro_pers || (p.nomina_id && h.nomina_id === p.nomina_id)));
     const tot = totalesMes(p.dias);
-    const l = liquidar({ categoria: n?.categoria, desde: n?.f_reconocida || n?.fecha_ingreso, turno: p.turno, diagrama: p.diagrama, periodo: per, mayorFuncionCat: catMayorFuncion(mf?.detalle) }, tot, params);
+    const l = liquidar({ categoria: n?.categoria, yacimiento: p.yacimiento, nivelLT2E: liq.niveles?.get(String(n?.dni || '').replace(/\D/g, '')), desde: n?.f_reconocida || n?.fecha_ingreso, turno: p.turno, diagrama: p.diagrama, periodo: per, mayorFuncionCat: catMayorFuncion(mf?.detalle) }, tot, params);
     return { p, n, tot, l };
   });
 }
@@ -273,6 +280,7 @@ function vistaLiquidacion(el, pers) {
   if (liq.params === undefined) {
     parametrosLiq(periodo).then(async (pr) => {
       liq.params = pr;
+      liq.niveles = await nivelesLT2E().catch(() => new Map());
       const ant = mesAnterior(periodo);
       liq.anterior = lista.some((x) => x.periodo === ant) ? await cargarPeriodo(ant).catch(() => null) : null;
       render(vista);
