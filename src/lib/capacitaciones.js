@@ -151,6 +151,31 @@ export function personasCapacitadas(cursantes, cursos, keyDe = (c) => c.dni) {
     p.cursos.push({ ...c, curso, visible: estadoVisible(c, curso) });
     m.set(k, p);
   }
-  return [...m.values()].map((p) => ({ ...p, aprobados: p.cursos.filter((x) => x.visible === 'aprobado').length }))
+  return [...m.values()].map((p) => ({ ...p, aprobados: p.cursos.filter((x) => x.visible === 'aprobado').length, horas: horasDe(p.cursos) }))
     .sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
+}
+
+// Horas de capacitación: las del curso para cada cursante, salvo baja o ausente; separa los cursos
+// del adicional de competencias de las demás capacitaciones. xs: [{ curso, visible|estado }].
+export const esAdicional = (curso) => curso?.tipo === 'competencias';
+export function horasDe(xs) {
+  const r = { capacitaciones: 0, adicional: 0, total: 0, sinHoras: 0 };
+  for (const x of xs) {
+    if (['baja', 'ausente'].includes(x.visible ?? x.estado) || !x.curso) continue;
+    if (x.curso.horas == null || x.curso.horas === '') { r.sinHoras++; continue; }
+    const h = Number(x.curso.horas) || 0;
+    r[esAdicional(x.curso) ? 'adicional' : 'capacitaciones'] += h; r.total += h;
+  }
+  return r;
+}
+// Horas y personas por yacimiento (o el agrupador que se pase), de mayor a menor.
+export function horasPorGrupo(xs, grupoDe = (x) => x.yacimiento || 'Sin dato', keyDe = (x) => x.dni) {
+  const m = new Map();
+  for (const x of xs) {
+    const g = grupoDe(x);
+    if (!m.has(g)) m.set(g, { grupo: g, filas: [], personas: new Set() });
+    const e = m.get(g); e.filas.push(x); e.personas.add(keyDe(x));
+  }
+  return [...m.values()].map((e) => ({ grupo: e.grupo, personas: e.personas.size, ...horasDe(e.filas) }))
+    .sort((a, b) => b.total - a.total || b.personas - a.personas);
 }
