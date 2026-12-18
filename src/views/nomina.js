@@ -2,6 +2,7 @@
 // solos; se puede reimportar la planilla, clave: DNI). El lector con permiso
 // Dotación la ve en solo lectura y sin datos personales (vista nomina_dotacion).
 import { html, raw, $ } from '../lib/html.js';
+import { NOVEDADES_OCULTA } from '../lib/ocultos.js';
 import { state, loadAll, set } from '../lib/store.js';
 import { sb } from '../lib/supabase.js';
 import { fmtDate, fmtInt, norm, todayISO, daysBetween, fmtMonth } from '../lib/format.js';
@@ -220,7 +221,7 @@ function openPersona(id) {
     ${n.id ? html`<section class="nv-nom" id="nom-est"><h3 class="nv-sub">Historial en la estructura (SAP)</h3><div class="muted small">Cargando…</div></section>` : ''}
     ${n.id ? html`<section class="nv-nom" id="nom-mov"><h3 class="nv-sub">Movimientos</h3><div class="muted small">Cargando…</div></section>` : ''}
     ${n.id ? html`<section class="nv-nom" id="nom-cap"><h3 class="nv-sub">Capacitaciones</h3><div class="muted small">Cargando…</div></section>` : ''}
-    ${n.id ? html`<section class="nv-nom" id="nom-nov"><h3 class="nv-sub">Historial de novedades</h3><div class="muted small">Cargando…</div></section>` : ''}`, { title: n.id ? n.nombre : 'Alta en nómina', sub: n.id ? [n.puesto || n.funcion, n.sector, n.yacimiento].filter(Boolean).join(' · ') : '', wide: true, modificado: n.id ? n : null });
+    ${n.id && !NOVEDADES_OCULTA ? html`<section class="nv-nom" id="nom-nov"><h3 class="nv-sub">Historial de novedades</h3><div class="muted small">Cargando…</div></section>` : ''}`, { title: n.id ? n.nombre : 'Alta en nómina', sub: n.id ? [n.puesto || n.funcion, n.sector, n.yacimiento].filter(Boolean).join(' · ') : '', wide: true, modificado: n.id ? n : null });
   if (n.id) {
     const pintarEst = () => import('../components/historialDotacion.js').then(async ({ historialDe }) => {
       const box = root.querySelector('#nom-est > :not(h3)'); if (!box) return;
