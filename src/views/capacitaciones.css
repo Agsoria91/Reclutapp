@@ -78,3 +78,6 @@
 
 .cap-h-det { display: block; font-size: 11px; white-space: nowrap; }
 .cap-hyac-tot td { font-weight: 600; border-top: 2px solid var(--line, #d9e2dc); }
+.cap-multis { display: flex; flex-wrap: wrap; gap: 12px 24px; padding: 4px 0 8px; }
+.cap-multis .fmulti-pop { min-width: 320px; }
+[data-multi="budget"] .fmulti-pop { min-width: 320px; }

@@ -8,10 +8,10 @@ import { state } from '../lib/store.js';
 import { sb } from '../lib/supabase.js';
 import { mascot } from '../components/mascot.js';
 import { mHead, mKpis } from '../components/moderno.js';
-import { toast, confirmDialog, openDrawer, closeDrawer, loadLocal, saveLocal, filterGroup, toggleFilter, animateIn, field } from '../components/ui.js';
+import { toast, confirmDialog, openDrawer, closeDrawer, loadLocal, saveLocal, filterGroup, toggleFilter, animateIn, field, multiSelectFilter } from '../components/ui.js';
 import { icono } from '../components/iconos.js';
 import { norm, fmtDate } from '../lib/format.js';
-import { PROGRAMAS, reglaDe, aplicarRegla, estadoVisible, ESTADO_TXT, personasCapacitadas, resumenCursantes, nombreCurso, horasDe, horasPorGrupo, esAdicional } from '../lib/capacitaciones.js';
+import { PROGRAMAS, reglaDe, aplicarRegla, estadoVisible, ESTADO_TXT, personasCapacitadas, resumenCursantes, nombreCurso, horasDe, horasPorGrupo, esAdicional, budgetDe, rangoBudget } from '../lib/capacitaciones.js';
 import { ESPECIALIDADES, nombreEsp, TIPOS, ESTADOS_SEG, SEG_TXT, RESULTADO_TXT, NIVEL_ADICIONAL, YAC_PLAN, estadoCurso, estadoMatriz, fueraDePrograma, situacionPrograma } from '../lib/capacitacionesPlan.js';
 import { cargarCapacitaciones, capDatos, calcularPlan as calcPlan } from '../lib/capacitacionesDatos.js';
 const calcularPlan = () => calcPlan({ cursos, cursantes, matriz, participantes, seguimiento });
@@ -20,6 +20,7 @@ const calcularPlan = () => calcPlan({ cursos, cursantes, matriz, participantes, 
 /** Valor de un cursante para cada filtro. */
 const SIN = 'Sin dato';
 const DIM_VAL = {
+  budget: (c) => budgetDe(c.fecha || c.curso.fecha_inicio || c.curso.fecha_fin),
   programa: (c) => c.curso.programa, estado: (c) => ESTADO_TXT[c.visible], situacion: (c) => c.situacion, yacimiento: (c) => c.yacimiento,
   tipo: (c) => (c.curso.tipo === 'competencias' ? 'Adicional competencias LT2E' : 'Capacitaciones'),
   sector: (c) => c.n?.sector || SIN, funcion: (c) => funcionDe(c.n) || SIN, encuadre: (c) => c.n?.encuadre || SIN,
@@ -29,11 +30,11 @@ const valorDim = (c, d) => DIM_VAL[d](c);
 const funcionDe = (n) => n?.funcion || n?.titling || n?.puesto || '';
 
 const K = 'reclutapp.capacitaciones.';
-const DIMS = ['tipo', 'programa', 'yacimiento', 'sector', 'funcion', 'encuadre', 'nomina', 'estado', 'situacion'];
+const DIMS = ['budget', 'tipo', 'programa', 'yacimiento', 'sector', 'funcion', 'encuadre', 'nomina', 'estado', 'situacion'];
 let cursos = null; let cursantes = null; let matriz = []; let participantes = []; let seguimiento = []; let error = null;
 const filtros = Object.fromEntries(DIMS.map((d) => [d, new Set(loadLocal(K + 'f.' + d, []))]));
 let tab = loadLocal(K + 'tab', 'plan');
-let buscar = ''; let filtrosAbiertos = false;
+let buscar = ''; let filtrosAbiertos = false; let openMulti = null; const busqMulti = {};
 const abiertos = new Set();
 let vista = null;
 const redibujar = () => { if (vista?.isConnected) render(vista); };
@@ -479,6 +480,7 @@ export function render(el) {
   const conResultado = res.aprobados + res.desaprobados;
   const personas = personasCapacitadas(vis, cursos);
   const hVis = horasDe(vis);
+  const hSinCap = horasDe(vis.filter((x) => !esAdicional(x.curso))).sinHoras;
   const porYac = horasPorGrupo(vis);
   const sinFiltro = !nFiltrosAct() && !q;
   const ordenEsp = (c) => (c.tipo === 'competencias' ? ESPECIALIDADES.findIndex((e) => e.clave === c.especialidad) : 99);
@@ -491,16 +493,19 @@ export function render(el) {
     ${mHead({ titulo: 'Capacitaciones', acciones })}
     <section class="m-barra">
       <label class="m-buscar">${icono('buscar')}<input type="search" id="cap-buscar" placeholder="Buscar por nombre, curso, sector o yacimiento" value="${buscar}"></label>
+      ${multiSelectFilter({ dim: 'budget', label: 'Budget', options: opciones('budget').sort((a, b) => b[0].localeCompare(a[0])), selected: filtros.budget, allLabel: 'Todos', open: openMulti === 'budget', labelOf: (v) => (rangoBudget(v) ? `${v} · ${rangoBudget(v)}` : v) })}
       <button type="button" class="m-btn-filtros ${filtrosAbiertos ? 'is-on' : ''}" data-act="filtros" aria-expanded="${filtrosAbiertos}">${icono('filtro')} Filtros${nFiltros ? html`<b>${nFiltros}</b>` : ''}</button>
     </section>
     ${chips.length ? html`<div class="m-chips">${chips.map(([d, v]) => html`<button type="button" class="m-chip" data-filter="${d}" data-value="${v}">${v} <span aria-hidden="true">✕</span></button>`)}
       <button type="button" class="m-limpiar" data-act="limpiar">Limpiar todo</button></div>` : ''}
     <section class="m-panel ${filtrosAbiertos ? 'is-open' : ''}" ${filtrosAbiertos ? '' : raw('hidden')}>
       ${filterGroup({ dim: 'tipo', label: 'Tipo de curso', options: opciones('tipo'), selected: filtros.tipo, allLabel: 'Todos' })}
-      ${filterGroup({ dim: 'programa', label: 'Curso', options: opciones('programa'), selected: filtros.programa, allLabel: 'Todos' })}
+      <div class="cap-multis">
+      ${multiSelectFilter({ dim: 'programa', label: 'Curso', options: opciones('programa'), selected: filtros.programa, allLabel: 'Todos', open: openMulti === 'programa', buscador: true, busqueda: busqMulti.programa || '' })}
+      ${multiSelectFilter({ dim: 'funcion', label: 'Función', options: opciones('funcion'), selected: filtros.funcion, allLabel: 'Todas', open: openMulti === 'funcion', buscador: true, busqueda: busqMulti.funcion || '' })}
+      </div>
       ${filterGroup({ dim: 'yacimiento', label: 'Yacimiento', options: opciones('yacimiento'), selected: filtros.yacimiento, allLabel: 'Todos' })}
       ${filterGroup({ dim: 'sector', label: 'Sector / servicio', options: opciones('sector'), selected: filtros.sector, allLabel: 'Todos' })}
-      ${filterGroup({ dim: 'funcion', label: 'Función', options: opciones('funcion'), selected: filtros.funcion, allLabel: 'Todas' })}
       ${filterGroup({ dim: 'encuadre', label: 'Encuadre', options: opciones('encuadre'), selected: filtros.encuadre, allLabel: 'Todos' })}
       ${filterGroup({ dim: 'nomina', label: 'Situación en la Nómina', options: opciones('nomina'), selected: filtros.nomina, allLabel: 'Todas' })}
       ${filterGroup({ dim: 'estado', label: 'Resultado', options: opciones('estado'), selected: filtros.estado, allLabel: 'Todos' })}
@@ -510,14 +515,15 @@ export function render(el) {
       { id: 'cap-avance', icono: 'cobertura', label: 'Avance del plan', valor: calc.plan.pct, sufijo: ' %', sub: `${calc.plan.terminados} de ${calc.plan.total} cursos terminados` },
       { id: 'cap-prog', icono: 'personas', label: 'Personas en programa', valor: calc.activos.length, sub: `${calc.activos.filter((p) => p.algunoCumplido).length} con algún curso cumplido` },
       { id: 'cap-aptos', icono: 'capacitaciones', label: 'Aptas para adicional', valor: calc.activos.filter((p) => p.apto).length, sub: 'todo su nivel cumplido' },
-      { id: 'cap-horas', icono: 'reloj', label: 'Horas hombre', valor: Math.round(calc.horas.total).toLocaleString('es-AR'), sub: calc.horas.total ? `${Math.round(calc.horas.competencias).toLocaleString('es-AR')} competencias · ${Math.round(calc.horas.otros).toLocaleString('es-AR')} otros` : 'cargá las horas de cada curso' },
+      { id: 'cap-horas', icono: 'reloj', label: `Horas plan ${YAC_PLAN}`, valor: horas(hVis.adicional), sub: nFiltrosAct() || buscar ? 'según los filtros' : 'cursos del adicional' },
       ...(sillasTot.requeridas ? [{ id: 'cap-sillas', icono: 'posiciones', label: `Sillas ${YAC_PLAN} capacitadas`, valor: sillasTot.cubiertas, sub: `de ${sillasTot.requeridas} · titular con curso cumplido` }] : []),
     ]) : mKpis([
       { id: 'cap-cursos', icono: 'capacitaciones', label: 'Cursos', valor: cursosVis.length, sub: `${new Set(cursosVis.map((c) => c.programa)).size} programas` },
       { id: 'cap-pers', icono: 'personas', label: 'Personas capacitadas', valor: personas.length, sub: `${personas.filter((p) => p.cursos.length > 1).length} con más de un curso` },
       { id: 'cap-aprob', icono: 'cobertura', label: 'Aprobados', valor: conResultado ? Math.round((res.aprobados / conResultado) * 100) : '—', sufijo: conResultado ? ' %' : '', sub: `${res.aprobados} de ${conResultado} con resultado` },
       { id: 'cap-asis', icono: 'reloj', label: 'Asistencia promedio', valor: res.asistencia == null ? '—' : pct(res.asistencia), sub: res.nota == null ? '' : `Nota promedio ${nro(res.nota)}` },
-      { id: 'cap-horas2', icono: 'reloj', label: 'Horas de capacitación', valor: horas(hVis.total), sub: `${horas(hVis.capacitaciones)} capac. · ${horas(hVis.adicional)} adic.` },
+      { id: 'cap-horas-c', icono: 'reloj', label: 'Horas cursos', valor: horas(hVis.capacitaciones), sub: hSinCap ? `${hSinCap} asistencias sin horas cargadas` : `${new Set(vis.filter((x) => !esAdicional(x.curso)).map((x) => x.capacitacion_id)).size} cursos` },
+      { id: 'cap-horas-a', icono: 'reloj', label: `Horas plan ${YAC_PLAN}`, valor: horas(hVis.adicional), sub: `${new Set(vis.filter((x) => esAdicional(x.curso)).map((x) => x.capacitacion_id)).size} cursos del adicional` },
     ])}
     <nav class="m-tabs" aria-label="Vistas de capacitaciones">
       ${[['plan', `Plan ${YAC_PLAN}`], ['cursos', 'Cursos'], ['personas', 'Avance por persona'], ['cursantes', 'Cursantes']].map(([k, l]) => html`<button type="button" class="m-tab ${tab === k ? 'is-on' : ''}" data-act="tab" data-tab="${k}" aria-pressed="${tab === k}">${l}</button>`)}
@@ -566,7 +572,28 @@ function enlazar(el) {
   el.querySelector('#cap-archivos')?.addEventListener('change', (e) => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) importar(fs); });
   const s = el.querySelector('#cap-buscar');
   s?.addEventListener('input', () => { buscar = s.value; const p = s.selectionStart; render(el); const n = el.querySelector('#cap-buscar'); n?.focus(); n?.setSelectionRange(p, p); });
+  el.oninput = (e) => {
+    const b = e.target.closest('[data-multi-buscar]');
+    if (!b) return;
+    busqMulti[b.dataset.multiBuscar] = b.value;
+    const q = norm(b.value);
+    b.closest('.fmulti-pop').querySelectorAll('.fmulti-opt').forEach((o) => { o.hidden = !!q && !norm(o.textContent).includes(q); });
+  };
+  el.onchange = (e) => {
+    const mo = e.target.closest('[data-multi-opt]');
+    if (!mo) return;
+    const d = mo.dataset.multiOpt;
+    if (mo.checked) filtros[d].add(mo.value); else filtros[d].delete(mo.value);
+    guardarFiltros(); openMulti = d; render(el);
+    const bq = el.querySelector(`[data-multi-buscar="${d}"]`); if (bq) { bq.focus(); bq.setSelectionRange(bq.value.length, bq.value.length); }
+  };
   el.onclick = async (e) => {
+    const pr = e.target.closest('[data-multi-preset]');
+    if (pr) { const d = pr.dataset.multiPreset; filtros[d] = new Set(pr.dataset.values ? JSON.parse(pr.dataset.values) : []); guardarFiltros(); openMulti = d; render(el); return; }
+    const sm = e.target.closest('.fmulti-box > summary');
+    if (sm) { e.preventDefault(); const box = sm.parentElement; const abrir = !box.open; el.querySelectorAll('.fmulti-box[open]').forEach((x) => { x.open = false; }); box.open = abrir; openMulti = abrir ? box.dataset.multi : null; if (abrir) box.querySelector('[data-multi-buscar]')?.focus(); return; }
+    if (e.target.closest('.fmulti-pop')) return;
+    if (openMulti) { openMulti = null; el.querySelectorAll('.fmulti-box[open]').forEach((d) => { d.open = false; }); }
     const f = e.target.closest('[data-filter]');
     if (f) { toggleFilter(filtros, f.dataset.filter, f.dataset.value); guardarFiltros(); render(el); return; }
     const act = e.target.closest('[data-act]')?.dataset.act;
