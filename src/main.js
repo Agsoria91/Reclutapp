@@ -1,4 +1,5 @@
 import './styles/tokens.css';
+import { NOVEDADES_OCULTA } from './lib/ocultos.js';
 import './styles/app.css';
 import './styles/iris.css';
 import './styles/pulido.css';
@@ -54,7 +55,7 @@ const ROUTES = {
   presentar: { load: () => import('./views/presentar.js'), bare: true },
   reunion: { load: () => import('./views/reunion.js'), bare: true },
   historial: { load: () => import('./views/historial.js'), bare: true, staff: true },
-  novedades: { load: () => import('./views/novedades.js'), label: 'Novedades', staff: true, rrhh: true },
+  ...(NOVEDADES_OCULTA ? {} : { novedades: { load: () => import('./views/novedades.js'), label: 'Novedades', staff: true, rrhh: true } }),
   parte: { load: () => import('./views/parte.js'), label: 'Parte diario', fac: true },
   sillas: { load: () => import('./views/misSillas.js'), label: 'Posiciones', fac: true },
   login: { load: () => import('./views/login.js') },

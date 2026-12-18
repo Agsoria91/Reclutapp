@@ -1,6 +1,7 @@
 // "Para hoy": lo urgente del día en una franja, arriba de Posiciones (solo RRHH).
 // Cada ítem lleva a la pantalla correspondiente con el filtro ya aplicado.
 import { html } from '../lib/html.js';
+import { NOVEDADES_OCULTA } from '../lib/ocultos.js';
 import { state } from '../lib/store.js';
 import { todayISO } from '../lib/format.js';
 import { estaDemorado, isCovered, monthKey } from '../lib/kpis.js';
@@ -42,7 +43,7 @@ export function items() {
     ['espacio', (state.resumenPost?.bytes || 0) >= ESPACIO_TOTAL * ESPACIO_AVISO ? Math.round((state.resumenPost.bytes / ESPACIO_TOTAL) * 100) : 0, (n) => `Archivos: ${n} % del espacio usado`, 'alerta'],
     ['ot', state.soloLectura ? 0 : (state.solicitudesOT || []).filter((x) => x.estado === 'pendiente').length, (n) => `${n} ${n === 1 ? 'pedido de OT' : 'pedidos de OT'} para aprobar`, 'alerta'],
     ['sap', state.sapPendientes || 0, (n) => `${n} ${n === 1 ? 'cambio de la nómina SAP' : 'cambios de la nómina SAP'} para aprobar`, 'alerta'],
-    ['movimientos', state.movPendientes || 0, (n) => `${n} ${n === 1 ? 'movimiento de personal informado' : 'movimientos de personal informados'} por facilitadores`, 'aviso'],
+    ['movimientos', NOVEDADES_OCULTA ? 0 : state.movPendientes || 0, (n) => `${n} ${n === 1 ? 'movimiento de personal informado' : 'movimientos de personal informados'} por facilitadores`, 'aviso'],
     ['sintitular', sinTitular().length, (n) => `${n} ${n === 1 ? 'silla quedó' : 'sillas quedaron'} sin titular por baja`, 'alerta'],
     ['entrevistas', (state.evaluaciones || []).filter((ev) => ev.revision === 'pendiente').length, (n) => `${n} ${n === 1 ? 'resultado de entrevista' : 'resultados de entrevista'} para revisar`, 'alerta'],
     ['espera', (state.evaluaciones || []).filter((ev) => ev.rol === 'entrevistador' && esperaVencida(ev, hoy) && ['cv_recibido', 'entrevista'].includes(byId.get(ev.candidate_id)?.stage)).length, (n) => `${n} ${n === 1 ? 'candidato' : 'candidatos'} en espera hace más de ${ESPERA_DIAS} días`, 'alerta'],
