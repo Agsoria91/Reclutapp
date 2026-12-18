@@ -282,6 +282,10 @@ const POST = [
     await p.click('[data-curso="c1"]'); await p.click('[data-curso="c8"]'); await p.waitForTimeout(300);
     await p.evaluate(() => document.querySelector('[data-curso="c8"]')?.scrollIntoView({ block: 'start' })); await p.waitForTimeout(300); await snap(p, '114k-capacitaciones-asistencia');
     await p.click('[data-act="filtros"]'); await p.waitForTimeout(300); await p.evaluate(() => window.scrollTo(0, 0)); await snap(p, '114l-capacitaciones-filtros');
+    await p.click('[data-multi="programa"] > summary'); await p.waitForTimeout(200); await p.fill('[data-multi-buscar="programa"]', 'man'); await p.waitForTimeout(200); await snap(p, '114n-capacitaciones-curso-buscador');
+    await p.click('h1'); await p.waitForTimeout(200);
+    await p.click('[data-multi="budget"] > summary'); await p.waitForTimeout(200); await snap(p, '114o-capacitaciones-budget');
+    await p.click('h1'); await p.waitForTimeout(200);
     await p.click('[data-act="filtros"]'); await p.waitForTimeout(200);
     await p.click('[data-editar="c8"]'); await p.waitForTimeout(500); await snap(p, '114m-capacitaciones-editar-unir');
     await p.keyboard.press('Escape'); await p.waitForTimeout(300);

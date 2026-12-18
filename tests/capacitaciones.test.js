@@ -80,3 +80,12 @@ test('horas de capacitación por persona y por yacimiento, separando el adiciona
   assert.deepEqual(g.map((x) => [x.grupo, x.personas, x.total]), [['LT2E', 1, 42], ['FDP', 1, 2]]);
   assert.equal(horasDe([]).total, 0);
 });
+
+test('budget de julio a junio', async () => {
+  const { budgetDe, rangoBudget } = await import('../src/lib/capacitaciones.js');
+  assert.equal(budgetDe('2025-07-01'), 'Budget 25/26');
+  assert.equal(budgetDe('2026-06-30'), 'Budget 25/26');
+  assert.equal(budgetDe('2026-07-01'), 'Budget 26/27');
+  assert.equal(budgetDe(null), 'Sin fecha');
+  assert.equal(rangoBudget('Budget 25/26'), 'jul-25 a jun-26');
+});

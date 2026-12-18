@@ -158,6 +158,20 @@ export function personasCapacitadas(cursantes, cursos, keyDe = (c) => c.dni) {
 // Horas de capacitación: las del curso para cada cursante, salvo baja o ausente; separa los cursos
 // del adicional de competencias de las demás capacitaciones. xs: [{ curso, visible|estado }].
 export const esAdicional = (curso) => curso?.tipo === 'competencias';
+
+// Budget: ejercicio del 1 de julio al 30 de junio (Budget 25/26 = 01/07/2025 a 30/06/2026).
+export function budgetDe(fecha) {
+  const m = String(fecha || '').match(/^(\d{4})-(\d{2})/);
+  if (!m) return 'Sin fecha';
+  const ini = +m[2] >= 7 ? +m[1] : +m[1] - 1;
+  const yy = (n) => String(n % 100).padStart(2, '0');
+  return `Budget ${yy(ini)}/${yy(ini + 1)}`;
+}
+/** Rango del budget en texto: "jul-25 a jun-26". */
+export function rangoBudget(b) {
+  const m = String(b).match(/(\d{2})\/(\d{2})$/);
+  return m ? `jul-${m[1]} a jun-${m[2]}` : '';
+}
 export function horasDe(xs) {
   const r = { capacitaciones: 0, adicional: 0, total: 0, sinHoras: 0 };
   for (const x of xs) {

@@ -1,6 +1,7 @@
 import { html, raw, esc, $ } from '../lib/html.js';
 import { state } from '../lib/store.js';
 import { mensajeError } from '../lib/errores.js';
+import { norm } from '../lib/format.js';
 
 export function stagePill(code, { small = false } = {}) {
   const s = state.stageMap[code];
@@ -81,7 +82,8 @@ export function selectFilter({ dim, label, options, selected, allLabel = 'Todos'
 
 // Desplegable de selección MÚLTIPLE con casillas. `presets` son atajos
 // ([etiqueta, [valores]]), p. ej. "Todos menos Ingresado".
-export function multiSelectFilter({ dim, label, options, selected, allLabel = 'Todos', presets = [], open = false, labelOf = (v) => v }) {
+// Con `buscador`, un campo arriba filtra las opciones (`busqueda` conserva lo escrito al re-dibujar).
+export function multiSelectFilter({ dim, label, options, selected, allLabel = 'Todos', presets = [], open = false, labelOf = (v) => v, buscador = false, busqueda = '' }) {
   const sel = selected || new Set();
   const igual = presets.find(([, vals]) => vals.length === sel.size && vals.every((v) => sel.has(v)));
   const summary = !sel.size ? allLabel
@@ -96,7 +98,8 @@ export function multiSelectFilter({ dim, label, options, selected, allLabel = 'T
           <button type="button" class="btn btn--ghost btn--sm" data-multi-preset="${dim}" data-values="">${allLabel}</button>
           ${presets.map(([l, vals]) => html`<button type="button" class="btn btn--ghost btn--sm" data-multi-preset="${dim}" data-values="${JSON.stringify(vals)}">${l}</button>`)}
         </div>
-        ${options.map(([v, n]) => html`<label class="check fmulti-opt">
+        ${buscador ? html`<input type="search" class="fmulti-buscar" data-multi-buscar="${dim}" placeholder="Buscar" value="${busqueda}" aria-label="Buscar en ${label}">` : ''}
+        ${options.map(([v, n]) => html`<label class="check fmulti-opt" ${raw(buscador && busqueda && !norm(labelOf(v)).includes(norm(busqueda)) ? 'hidden' : '')}>
           <input type="checkbox" data-multi-opt="${dim}" value="${v}" ${raw(sel.has(v) ? 'checked' : '')}>
           <span>${labelOf(v)}</span>${n != null ? html`<small>${n}</small>` : ''}</label>`)}
       </div>

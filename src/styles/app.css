@@ -596,3 +596,5 @@ fieldset.sensitive { border-color: color-mix(in srgb, var(--tp-orange) 60%, var(
 .list-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; flex: 1; justify-content: flex-end; }
 .list-actions .search { max-width: 380px; }
 @media (max-width: 640px) { .list-actions .btn--excel { display: inline-flex; } }
+.fmulti-buscar { width: 100%; min-height: 34px; padding: 6px 10px; margin-bottom: 4px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: 14px var(--font-sans); }
+.fmulti-opt[hidden] { display: none; }
