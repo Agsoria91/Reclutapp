@@ -55,3 +55,7 @@
 @media (max-width: 1000px) {
   .m-head h1 { font-size: 26px; }
 }
+@media (max-width: 1000px) {
+  /* en celular la barra es alta: sólida para que no se lea lo de abajo */
+  .con-scroll[data-estilo="iris"] .topbar::before { background: var(--ir-canvas); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
