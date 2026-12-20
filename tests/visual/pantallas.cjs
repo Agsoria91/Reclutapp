@@ -458,6 +458,9 @@ const POST = [
   await go(p, 'posiciones', 1200); await snap(p, '96-movil-resumen-dia');
   await p.evaluate(() => document.querySelector('.rd-hoy')?.scrollIntoView({ block: 'center' })); await p.waitForTimeout(300); await snap(p, '96b-movil-para-hoy'); await p.evaluate(() => window.scrollTo(0, 0));
   await p.evaluate(async () => { const m = await import('/src/views/candidatos.js'); m.openCandidate('c-dup'); }); await p.waitForTimeout(700); await snap(p, '97-movil-ficha');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+  await p.evaluate(async () => { const m = await import('/src/views/candidatos.js'); const { state } = await import('/src/lib/store.js'); const ids = state.candidates.slice(0, 60).map((c) => c.id); m.openCandidate(ids[2], { lista: ids }); }); await p.waitForTimeout(700); await snap(p, '97b-movil-ficha-lista');
+  await p.evaluate(() => { const d = document.querySelector('.drawer'); d.scrollTop = 420; }); await p.waitForTimeout(300); await snap(p, '97c-movil-ficha-abajo');
   await p.context().close();
 
   p = await page({ mobile: true });
