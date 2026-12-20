@@ -5,7 +5,7 @@ import { sb } from '../lib/supabase.js';
 import { state } from '../lib/store.js';
 import { todayISO } from '../lib/format.js';
 import { saludo, fechaLarga, nombreCorto, resumenRRHH, resumenSupervisor } from '../lib/resumenDia.js';
-import { gruposInicio, numeritos, seccionesMenu } from '../lib/menu.js';
+import { gruposInicio, numeritos, seccionesMenu, COLOR_GRUPO as COLOR } from '../lib/menu.js';
 import { pendientesInicio } from '../components/paraHoy.js';
 import { preingresoProgress } from '../components/ingreso.js';
 import { clinicaCanon } from '../components/examen.js';
@@ -13,7 +13,6 @@ import { icono } from '../components/iconos.js';
 import '../components/resumenDia.js'; // destinos de las tarjetas del resumen (data-resumen)
 import '../styles/inicio.css';
 
-const COLOR = { Cobertura: 'cob', Proceso: 'pro', Dotación: 'dot', Novedades: 'nov', Administración: 'adm' };
 const NOMBRE = { dashboardpj: 'PJ', capacitaciones: 'Capacitación', revisar: 'Revisar' };
 
 function resumen() {
