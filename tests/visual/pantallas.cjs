@@ -118,7 +118,12 @@ const POST = [
   await tab(p, 'listado'); await snap(p, '17-nomina-listado');
   await go(p, 'importar'); await snap(p, '18-importar');
   await go(p, 'revisar', 1200); await snap(p, '18b-revisar');
-  await go(p, 'reunion', 1500); await snap(p, '19-reunion');
+  await go(p, 'reunion', 4600); await snap(p, '19-reunion');
+  // Intro con el logo (en las pruebas no se muestra sola: navigator.webdriver)
+  await p.evaluate(() => import('/src/components/logoAnimado.js').then((m) => m.mostrarIntro()));
+  await p.waitForTimeout(2000); await snap(p, '19b-intro-logo');
+  await p.waitForTimeout(1500);
+  await go(p, 'posiciones', 600); await go(p, 'reunion', 1100); await snap(p, '19c-reunion-apertura');
   // pantallas y paneles adicionales
   const abrir = async (js, name) => { await p.evaluate(js); await p.waitForTimeout(700); await snap(p, name); await p.keyboard.press('Escape'); await p.waitForTimeout(300); await p.evaluate(async () => { (await import('/src/components/ui.js')).closeDrawer(); document.querySelectorAll('dialog').forEach((d) => d.remove()); }); };
   await go(p, 'posiciones'); await abrir(async () => { (await import('/src/views/posiciones.js')).openEditor('p1'); }, '30-editor-silla');
