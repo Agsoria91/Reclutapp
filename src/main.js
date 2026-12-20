@@ -6,7 +6,7 @@ import './styles/pulido.css';
 import './styles/moderno.css';
 import { html, raw, $ } from './lib/html.js';
 import { sb } from './lib/supabase.js';
-import { GRUPOS, ponerSecciones } from './lib/menu.js';
+import { GRUPOS, ponerSecciones, COLOR_GRUPO, colorDe } from './lib/menu.js';
 import { state, subscribe, refreshAuth, loadAll, set } from './lib/store.js';
 import { loadLocal, saveLocal, closeDrawer, toast, animateIn } from './components/ui.js';
 import { mascot } from './components/mascot.js';
@@ -165,7 +165,7 @@ function shell(name) {
         </a>
         <button type="button" class="nav-plegar" id="btn-lateral" aria-label="${lateralCorto() ? 'Expandir barra lateral' : 'Contraer barra lateral'}" title="${lateralCorto() ? 'Expandir' : 'Contraer'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${lateralCorto() ? 'M9 6l6 6-6 6' : 'M15 6l-6 6 6 6'}"/></svg></button>
       </div>
-      ${GRUPOS.map(([g, ks]) => { const items = ks.map((k) => navItems.find(([n]) => n === k)).filter(Boolean); return items.length ? html`<div class="nav-grupo"><span class="nav-gtit">${g}</span>
+      ${GRUPOS.map(([g, ks]) => { const items = ks.map((k) => navItems.find(([n]) => n === k)).filter(Boolean); return items.length ? html`<div class="nav-grupo nav-g--${COLOR_GRUPO[g]}"><span class="nav-gtit">${g}</span>
         ${items.map(([k, v]) => html`<a href="#/${k}" class="${k === activo ? 'is-active' : ''}" ${k === activo ? html`aria-current="page"` : ''} title="${v.label}"><span class="nav-ini" aria-hidden="true">${INICIALES[k] || v.label.slice(0, 2).toUpperCase()}</span><span class="nav-ico">${icono(k)}</span><span class="nav-txt">${v.label}</span></a>`)}</div>` : ''; })}
       ${state.session ? html`<div class="nav-pie">
         <span class="nav-user" title="${state.session.user.email}"><b>${state.session.user.email.split('@')[0]}</b><small>${rolTxt()}</small></span>
@@ -194,7 +194,7 @@ function shell(name) {
     ${diasDesdeRespaldo() == null ? 'Todavía no descargaste un respaldo desde esta computadora.' : `Hace ${diasDesdeRespaldo()} días que no descargás un respaldo.`}
     Conviene guardar uno por semana en el OneDrive/Drive de RRHH.
     <button class="btn btn--sm" data-act="respaldo">Descargar respaldo</button></div>` : ''}
-  <main id="view" class="view ${r.full ? 'view--mapa' : ''}" tabindex="-1"></main>
+  <main id="view" class="view ${r.full ? 'view--mapa' : ''}" data-grupo="${colorDe(activo) || colorDe(name) || 'cob'}" tabindex="-1"></main>
   ${(() => {
     const inf = INFERIOR.map((k) => navItems.find(([n]) => n === k)).filter(Boolean).slice(0, 4);
     if (inf.length < 2) return '';

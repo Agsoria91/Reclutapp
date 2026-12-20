@@ -59,3 +59,44 @@
   /* en celular la barra es alta: sólida para que no se lea lo de abajo */
   .con-scroll[data-estilo="iris"] .topbar::before { background: var(--ir-canvas); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+
+/* ==========================================================================
+   Color por grupo (20/12/2026, pedido del usuario: el toque de color del Inicio
+   del celular también en la computadora). Íconos de la barra lateral como los
+   del Inicio (degradé del grupo e ícono blanco) e íconos de los indicadores con
+   un tinte suave del grupo de la pantalla.
+   ========================================================================== */
+.nav-g--cob { --g1: #17a56a; --g2: #00653c; --gs: #E3F3EA; --gt: #00653c; }
+.nav-g--pro { --g1: #7fd15f; --g2: #3e9a28; --gs: #EAF6E2; --gt: #3a8a22; }
+.nav-g--dot { --g1: #2b8a93; --g2: #145a63; --gs: #E0EFF1; --gt: #145a63; }
+.nav-g--nov { --g1: #3aa38a; --g2: #1d6b58; --gs: #E1F2EC; --gt: #1d6b58; }
+.nav-g--adm { --g1: #6f7a76; --g2: #3b4441; --gs: #ECEEED; --gt: #3b4441; }
+.view[data-grupo="cob"] { --gs: #E3F3EA; --gt: #00653c; }
+.view[data-grupo="pro"] { --gs: #EAF6E2; --gt: #3a8a22; }
+.view[data-grupo="dot"] { --gs: #E0EFF1; --gt: #145a63; }
+.view[data-grupo="nov"] { --gs: #E1F2EC; --gt: #1d6b58; }
+.view[data-grupo="adm"] { --gs: #ECEEED; --gt: #3b4441; }
+
+[data-estilo="iris"] .nav-grupo .nav-ico,
+[data-estilo="iris"] .nav-grupo a.is-active .nav-ico,
+[data-estilo="iris"][data-theme="dark"] .nav-grupo .nav-ico,
+[data-estilo="iris"][data-theme="dark"] .nav-grupo a.is-active .nav-ico {
+  background: linear-gradient(155deg, var(--g1), var(--g2)); color: #fff;
+  box-shadow: 0 3px 8px -2px rgba(16, 24, 20, .22), inset 0 1px 0 rgba(255, 255, 255, .25);
+}
+[data-estilo="iris"] .nav-grupo a:not(.is-active) .nav-ico { opacity: .92; }
+[data-estilo="iris"] .nav-grupo a.is-active .nav-ico { box-shadow: 0 0 0 2px var(--ir-card), 0 0 0 4px color-mix(in srgb, var(--g2) 45%, transparent), 0 4px 10px -2px rgba(16, 24, 20, .25); }
+
+/* indicadores y resumen del día: tinte suave del grupo (solo modo claro) */
+[data-estilo="iris"]:not([data-theme="dark"]) .view .mk-ico,
+[data-estilo="iris"]:not([data-theme="dark"]) .view .rd-it:not(.rd-it--alerta):not(.rd-it--aviso) .rd-ico { background: var(--gs); color: var(--gt); }
+
+/* fondo: el brillo verde un poco más presente, como en el Inicio del celular */
+[data-estilo="iris"]:not([data-theme="dark"]) body {
+  background:
+    radial-gradient(1000px 560px at 100% -10%, rgba(80, 183, 55, .11), transparent 70%),
+    radial-gradient(800px 480px at 20% -14%, rgba(0, 135, 80, .07), transparent 70%),
+    radial-gradient(900px 600px at 0% 110%, rgba(0, 135, 80, .05), transparent 70%),
+    var(--ir-canvas);
+  background-attachment: fixed;
+}

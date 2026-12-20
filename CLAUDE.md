@@ -174,6 +174,8 @@ Triggers relevantes: `tg_candidates_hitos` (las fechas adelantan la etapa salvo 
 
 - **Ficha en celular** (20/12/2026, pedido del usuario: la cabecera quedaba fija y ocupaba media pantalla). En celular (≤700 px) el panel lateral se desplaza entero (la cabecera se va al bajar; `.drawer` es el que desplaza), mide `100dvh` para no meterse debajo de la barra del navegador del iPhone y la cabecera es compacta: círculo de 40 px, nombre de 19 px, puesto · sector · yacimiento en una línea, etiquetas chicas, puntaje en una píldora y "‹ n de N ›" en su renglón. Pestañas en una fila deslizable; en la barra de abajo no va "Cancelar" (se cierra con la X o deslizando). Estilos al final de `pulido.css`. Capturas 97b y 97c.
 
+- **Color por grupo en la computadora** (20/12/2026, pedido del usuario: "el toque suave de colores" del Inicio del celular). Los íconos de la barra lateral van como los del Inicio: cuadrado con el degradé del grupo (Cobertura verde EFiS, Proceso lima, Dotación petróleo, Novedades verde agua, Administración grafito) e ícono blanco; el activo lleva un anillo. Los íconos de los indicadores y del resumen del día toman un tinte suave del grupo de la pantalla (solo en claro; `data-grupo` en `#view`, `colorDe()` y `COLOR_GRUPO` en `src/lib/menu.js`). El brillo verde del fondo en claro quedó un poco más presente. Estilos al final de `moderno.css`.
+
 ## Pendientes
 
 - Novedades está oculta (18/12/2026): decidir cuándo volver a mostrarla y si también se oculta el Parte diario de los facilitadores.

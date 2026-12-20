@@ -7,6 +7,10 @@ export const GRUPOS = [
   ['Administración', ['importar', 'revisar', 'usuarios']],
 ];
 
+// Color de cada grupo (íconos de Inicio en celular y de la barra lateral)
+export const COLOR_GRUPO = { Cobertura: 'cob', Proceso: 'pro', Dotación: 'dot', Novedades: 'nov', Administración: 'adm' };
+export const colorDe = (k) => COLOR_GRUPO[(GRUPOS.find(([, ks]) => ks.includes(k)) || [])[0]] || '';
+
 // Secciones que puede abrir la persona (las pone main.js al dibujar): [clave, nombre]
 let secciones = [];
 export const ponerSecciones = (xs) => { secciones = xs; };
