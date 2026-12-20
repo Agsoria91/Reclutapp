@@ -149,3 +149,9 @@ function campanaSupervisor() {
     </div>` : ''}
     ${xs.length || !(cumpleHoy.length || cumpleManana.length) ? pendientesLista(xs) : ''}`;
 }
+
+// Pendientes de quien entra, como [clave, cantidad] (para los numeritos de la pantalla Inicio)
+export function pendientesInicio() {
+  if (esSupervisor()) return supervisor().items.map(([k, n]) => [k, n]);
+  return state.isStaff ? items().map(([k, n]) => [k, n]) : [];
+}

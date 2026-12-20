@@ -477,7 +477,14 @@ const POST = [
     });
   }
   await go(p, 'dotacion', 1200); await snap(p, '113e-movil-dotacion');
-  await p.click('[data-menu-abrir]'); await p.waitForTimeout(500); await snap(p, '26-movil-menu');
+  await go(p, 'inicio', 900); await snap(p, '26-movil-inicio');
+  await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await p.waitForTimeout(300); await snap(p, '26b-movil-inicio-abajo');
+  await p.context().close();
+  p = await page({ mobile: true, theme: 'dark' });
+  await go(p, 'inicio', 900); await snap(p, '26c-movil-inicio-oscuro');
+  await p.context().close();
+  p = await page({ mobile: true, staff: false, entrev: true });
+  await go(p, 'inicio', 1200); await snap(p, '26d-movil-inicio-supervisor');
   } finally {
     await b.close();
     srv.kill();
