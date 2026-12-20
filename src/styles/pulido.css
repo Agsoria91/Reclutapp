@@ -269,3 +269,21 @@ button.rd-it:focus-visible { outline: 2px solid var(--ir-pri); outline-offset: 2
   .ficha-acciones [data-close] { display: none; }
   .ficha-acciones .btn { padding-left: 12px; padding-right: 12px; }
 }
+
+/* Celular: nada se pasa del ancho de la pantalla (20/12/2026) */
+@media (max-width: 700px) {
+  /* pestañas: si no entran, se deslizan en su fila en lugar de ensanchar la pantalla */
+  .m-tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .m-tabs::-webkit-scrollbar { display: none; }
+  .m-tab { flex: 1 0 auto; white-space: nowrap; }
+  /* Mis sillas: la barra de cobertura baja de renglón */
+  .me-sillas-head { flex-wrap: wrap; }
+  .me-sillas-prog { min-width: 0; flex: 1 1 100%; }
+  .me-sillas-prog .ev-track { flex: 1; min-width: 0; }
+  /* campanita: a lo ancho, con margen a los costados */
+  .campana-pop { left: 12px !important; right: 12px !important; width: auto; }
+  .fmulti-pop { min-width: 0; right: 0; max-width: calc(100vw - 24px); }
+  .m-barra .fmulti-pop { left: auto; min-width: min(260px, calc(100vw - 32px)); }
+  /* red de seguridad: si algo puntual se pasa, no se desplaza la pantalla entera */
+  html, body { overflow-x: clip; }
+}
