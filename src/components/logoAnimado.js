@@ -1,4 +1,4 @@
-// Logo EFiS animado (intro de la app y apertura del modo reunión). Estilos en src/styles/intro.css.
+// Logo EFiS animado (apertura del modo reunión). Estilos en src/styles/intro.css.
 import { LOGO, LOGO_VIEWBOX } from '../data/logoEfis.js';
 
 const p = (d, fill = '#FFFFFF') => `<path fill="${fill}" d="${d}"/>`;
@@ -15,28 +15,6 @@ export function logoAnimadoSVG(clase = '') {
 }
 
 export const sinMovimiento = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
-
-export function mostrarIntro() {
-  if (document.querySelector('.intro-efis')) return;
-  const capa = document.createElement('div');
-  capa.className = 'intro-efis';
-  capa.setAttribute('role', 'presentation');
-  capa.innerHTML = `<div class="intro-glow"></div><div class="intro-logo">${logoAnimadoSVG()}<div class="intro-brillo"></div></div>`
-    + '<div class="intro-txt">Recursos Humanos</div>';
-  document.body.appendChild(capa);
-  let fin = null;
-  const salir = () => {
-    if (capa.classList.contains('sale')) return;
-    clearTimeout(fin);
-    capa.classList.add('sale');
-    document.removeEventListener('keydown', salir, true);
-    setTimeout(() => capa.remove(), 650);
-  };
-  capa.addEventListener('click', salir);
-  document.addEventListener('keydown', salir, true);
-  requestAnimationFrame(() => capa.classList.add('play'));
-  fin = setTimeout(salir, 2700);
-}
 
 // Cuenta de 0 al valor final (números de la portada de la reunión)
 export function contar(el, ms = 900) {

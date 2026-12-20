@@ -3,7 +3,6 @@ import { NOVEDADES_OCULTA } from './lib/ocultos.js';
 import './styles/app.css';
 import './styles/iris.css';
 import './styles/pulido.css';
-import './styles/intro.css';
 import './styles/moderno.css';
 import { html, raw, $ } from './lib/html.js';
 import { sb } from './lib/supabase.js';
@@ -207,16 +206,6 @@ function shell(name) {
   })()}`;
 }
 
-// Intro con el logo: una vez por día y por navegador (el código se baja solo ese día)
-function introDelDia() {
-  const hoy = new Date().toLocaleDateString('sv-SE');
-  try {
-    if (navigator.webdriver || matchMedia('(prefers-reduced-motion: reduce)').matches || localStorage.getItem('reclutapp.intro.dia') === hoy) return;
-    localStorage.setItem('reclutapp.intro.dia', hoy);
-  } catch { return; }
-  import('./components/logoAnimado.js').then((m) => m.mostrarIntro(), () => {});
-}
-
 // Registro de uso (medición de consultas): una vez por pantalla seguida, sin esperar respuesta.
 let ultimaUso = '';
 function registrarUso(name) {
@@ -242,7 +231,6 @@ function route() {
   const container = $('#view');
   current = { name, container, params };
   registrarUso(name);
-  if (state.session && state.authChecked && !r.bare && name !== 'login') introDelDia();
   tituloBase = `${r.label || ({ presentar: 'Mapa de posiciones', historial: 'Historial de silla', reunion: 'Modo reunión', postular: 'Postulate' }[name] || 'Ingreso')} · Reclutamiento EFiS`;
   ponerTitulo(); requestAnimationFrame(ponerTitulo);
   draw();
