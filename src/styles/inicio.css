@@ -1,0 +1,38 @@
+/* Inicio en el celular: secciones como íconos de aplicaciones */
+.ini { max-width: 520px; margin: 0 auto; padding: 4px 2px 12px; }
+.ini-cab small { color: var(--text-2); font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; }
+.ini-cab h1 { text-transform: none; margin: 2px 0 12px; font-size: 27px; line-height: 1.1; letter-spacing: -.03em; color: var(--text); }
+.ini-hoy { background: color-mix(in srgb, var(--ir-card) 78%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  border-radius: 22px; padding: 10px 12px 11px; box-shadow: 0 8px 24px rgba(0,0,0,.06), inset 0 0 0 1px var(--ir-line); margin-bottom: 4px; }
+.ini-hoy-tit { display: block; text-align: center; font: 700 11.5px var(--font-sans); color: var(--ir-pri); text-transform: uppercase; letter-spacing: .06em; }
+.ini-hoy-fila { display: flex; gap: 4px; margin-top: 4px; }
+.ini-hoy-it { flex: 1; min-width: 0; border: 0; background: none; padding: 4px 2px; border-radius: 12px; text-align: center; color: var(--text); font: inherit; cursor: pointer; }
+.ini-hoy-it b { display: block; font-size: 23px; line-height: 1.15; letter-spacing: -.03em; }
+.ini-hoy-it span { display: block; font-size: 10.5px; line-height: 1.2; color: var(--text-2); }
+.ini-hoy-it--aviso b { color: #C98A00; }
+.ini-hoy-it--alerta b { color: var(--ir-bad); }
+.ini-hoy-it:active { background: var(--ir-chip); }
+.ini-grupo { margin: 16px 6px 8px; font: 700 11px var(--font-sans); color: var(--text-2); text-transform: uppercase; letter-spacing: .08em; }
+.ini-grilla { display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 12px; }
+.ini-app { display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none; color: var(--text); -webkit-tap-highlight-color: transparent; }
+.ini-tile { position: relative; width: 58px; height: 58px; border-radius: 16px; display: grid; place-items: center; color: #fff;
+  box-shadow: 0 6px 14px rgba(0,0,0,.14), inset 0 1px 0 rgba(255,255,255,.25); transition: transform .15s ease; }
+.ini-tile .ico { width: 28px; height: 28px; }
+.ini-app:active .ini-tile { transform: scale(.9); }
+.ini-tile--cob { background: linear-gradient(155deg, #17a56a, #00653c); }
+.ini-tile--pro { background: linear-gradient(155deg, #7fd15f, #3e9a28); }
+.ini-tile--dot { background: linear-gradient(155deg, #2b8a93, #145a63); }
+.ini-tile--nov { background: linear-gradient(155deg, #3aa38a, #1d6b58); }
+.ini-tile--adm { background: linear-gradient(155deg, #6f7a76, #3b4441); }
+.ini-n { position: absolute; top: -6px; right: -7px; min-width: 21px; height: 21px; padding: 0 5px; border-radius: 999px; background: #E5484D; color: #fff;
+  font: 700 11.5px/21px var(--font-sans); text-align: center; box-shadow: 0 0 0 2px var(--ir-canvas); }
+.ini-lbl { font-size: 11.5px; max-width: 80px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ini-grilla--grande { grid-template-columns: repeat(3, 1fr); }
+.ini-grilla--grande .ini-tile { width: 78px; height: 78px; border-radius: 22px; }
+.ini-grilla--grande .ini-tile .ico { width: 36px; height: 36px; }
+.ini-grilla--grande .ini-lbl { font-size: 12.5px; max-width: 100px; white-space: normal; }
+.ini-pie { display: none; justify-content: center; gap: 8px; margin-top: 26px; }
+.ini-pie .ico { width: 16px; height: 16px; }
+@media (min-width: 761px) { .ini { padding-top: 16px; } }
+@media (prefers-reduced-motion: reduce) { .ini-tile { transition: none; } }
+.con-barra-inf .ini-pie { display: flex; }

@@ -6,6 +6,7 @@ import './styles/pulido.css';
 import './styles/moderno.css';
 import { html, raw, $ } from './lib/html.js';
 import { sb } from './lib/supabase.js';
+import { GRUPOS, ponerSecciones } from './lib/menu.js';
 import { state, subscribe, refreshAuth, loadAll, set } from './lib/store.js';
 import { loadLocal, saveLocal, closeDrawer, toast, animateIn } from './components/ui.js';
 import { mascot } from './components/mascot.js';
@@ -31,6 +32,7 @@ const abrirClave = async () => (await import('./views/usuarios.js')).openChangeP
 let tituloBase = document.title; // título de la pestaña sin el contador de pendientes
 
 const ROUTES = {
+  inicio: { load: () => import('./views/inicio.js'), todos: true }, // celular: secciones como íconos
   mapa: { load: () => import('./views/mapa.js'), label: 'Mapa', full: true },
   posiciones: { load: () => import('./views/posiciones.js'), label: 'Posiciones' },
   candidatos: { load: () => import('./views/candidatos.js'), label: 'Candidatos' },
@@ -92,7 +94,7 @@ function toggleTheme(e) {
 function parseHash() {
   const h = location.hash.replace(/^#\/?/, '');
   const [path, qs] = h.split('?');
-  return { name: ROUTES[path] ? path : 'posiciones', params: new URLSearchParams(qs || '') };
+  return { name: ROUTES[path] ? path : esCelular() ? 'inicio' : 'posiciones', params: new URLSearchParams(qs || '') };
 }
 
 // Íconos de trazo (no emojis): descarga, actualizar, tema.
@@ -104,13 +106,6 @@ const ICON = {
 
 const app = $('#app');
 // Secciones agrupadas en la barra lateral
-const GRUPOS = [
-  ['Cobertura', ['posiciones', 'mapa', 'candidatos', 'impacto']],
-  ['Proceso', ['misentrevistas', 'missillas', 'miagenda', 'agenda', 'entrevistas', 'examenes', 'ingresos']],
-  ['Dotación', ['dotacion', 'nomina', 'capacitaciones', 'legajos', 'dashboardpj']],
-  ['Novedades', ['parte', 'sillas', 'novedades']],
-  ['Administración', ['importar', 'revisar', 'usuarios']],
-];
 const lateralCorto = () => loadLocal('reclutapp.lateral.corto', false) === true;
 // Iniciales de cada sección (navegación lateral del estilo IRIS)
 const INICIALES = { impacto: 'IP', dotacion: 'DO', postulaciones: 'PW', parte: 'PD', sillas: 'PO', novedades: 'NV', mapa: 'MA', posiciones: 'PO', candidatos: 'CA', misentrevistas: 'ME', missillas: 'MS', miagenda: 'AG', entrevistas: 'EN', dashboardpj: 'PJ', examenes: 'EX', ingresos: 'IN', legajos: 'LE', nomina: 'NO', capacitaciones: 'CP', importar: 'IM', revisar: 'RD', usuarios: 'US' };
@@ -136,13 +131,14 @@ function rotularTablas() {
 }
 let rotPend = false;
 new MutationObserver(() => { if (!rotPend) { rotPend = true; queueMicrotask(() => { rotPend = false; rotularTablas(); pintarYacimientos(app); }); } }).observe(app, { childList: true, subtree: true });
-// Barra inferior en celular: las secciones de uso diario + "Más" (menú completo)
+// En celular: pantalla Inicio (íconos) + barra inferior con Inicio y las secciones de uso diario
+const esCelular = () => window.matchMedia?.('(max-width: 760px)').matches;
 const INFERIOR = ['posiciones', 'candidatos', 'entrevistas', 'nomina', 'mapa'];
 
 // Quién puede entrar a cada sección
-const permitida = (r) => (r.publico ? true : r.fac ? state.isFacilitador : r.entrev ? state.isEntrevistador : state.canRead && !(r.rrhh && state.isOT) && (r.dot ? state.isStaff || state.isDotacion : !r.staff || state.isStaff));
+const permitida = (r) => (r.publico ? true : r.todos ? habilitado() : r.fac ? state.isFacilitador : r.entrev ? state.isEntrevistador : state.canRead && !(r.rrhh && state.isOT) && (r.dot ? state.isStaff || state.isDotacion : !r.staff || state.isStaff));
 const rolTxt = () => (state.isOT ? 'OT' : state.isStaff ? (state.isLiquidador ? 'RRHH · Liquidador' : 'RRHH') : state.canRead ? ['Lectura', state.isSeguimiento && 'Seguimiento', state.isDotacion && 'Dotación'].filter(Boolean).join(' · ') : state.isEntrevistador ? 'Entrevistador' : state.isFacilitador ? 'Facilitador' : 'Sin permisos');
-const inicio = () => (state.canRead ? '#/posiciones' : state.isEntrevistador ? '#/misentrevistas' : state.isFacilitador ? '#/parte' : '#/login');
+const inicio = () => (esCelular() && habilitado() ? '#/inicio' : state.canRead ? '#/posiciones' : state.isEntrevistador ? '#/misentrevistas' : state.isFacilitador ? '#/parte' : '#/login');
 const habilitado = () => state.canRead || state.isEntrevistador || state.isFacilitador;
 
 function shell(name) {
@@ -150,18 +146,20 @@ function shell(name) {
   if (r.bare) return html`<main id="view" class="view view--bare"></main>`;
   const activo = r.padre || name; // pantallas internas marcan a su sección
   const navItems = Object.entries(ROUTES).filter(([, v]) => v.label && permitida(v));
+  ponerSecciones(navItems.map(([k, v]) => [k, v.label]));
+  const hrefInicio = esCelular() ? '#/inicio' : inicio();
   return html`
   <a href="#view" class="skip">Saltar al contenido</a>
   <header class="topbar">
     ${navItems.length ? html`<button type="button" class="menu-btn" id="btn-menu" aria-label="Abrir menú de secciones" aria-expanded="false" aria-controls="menu-secciones"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>` : ''}
-    <a class="brand" href="#/posiciones" aria-label="Inicio">
+    <a class="brand" href="${hrefInicio}" aria-label="Inicio">
       <img src="./brand/efis-isologo.svg" alt="EFiS Energy Field Services" class="brand-logo brand-logo--color">
       <img src="./brand/efis-isologo-negativo.svg" alt="" aria-hidden="true" class="brand-logo brand-logo--mono">
       <span class="brand-app"><b>Reclutamiento</b></span>
     </a>
     <nav class="nav" id="menu-secciones" aria-label="Secciones">
       <div class="nav-cab">
-        <a class="nav-marca" href="#/posiciones" aria-label="Inicio">
+        <a class="nav-marca" href="${hrefInicio}" aria-label="Inicio">
           <img src="./brand/efis-isologo.svg" alt="EFiS Energy Field Services" class="brand-logo brand-logo--color">
           <img src="./brand/efis-isologo-negativo.svg" alt="" aria-hidden="true" class="brand-logo brand-logo--mono">
         </a>
@@ -200,9 +198,8 @@ function shell(name) {
   ${(() => {
     const inf = INFERIOR.map((k) => navItems.find(([n]) => n === k)).filter(Boolean).slice(0, 4);
     if (inf.length < 2) return '';
-    const mas = navItems.length > inf.length;
-    return html`<nav class="barra-inf" aria-label="Accesos rápidos">${inf.map(([k, v]) => html`<a href="#/${k}" class="${k === activo ? 'is-on' : ''}" ${k === activo ? html`aria-current="page"` : ''}>${icono(k)}<span>${v.label}</span></a>`)}
-      ${mas ? html`<button type="button" data-menu-abrir aria-controls="menu-secciones"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Más</span></button>` : ''}</nav>`;
+    const ICO_INICIO = '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/></svg>';
+    return html`<nav class="barra-inf" aria-label="Accesos rápidos"><a href="#/inicio" class="${name === 'inicio' ? 'is-on' : ''}" ${name === 'inicio' ? html`aria-current="page"` : ''}>${raw(ICO_INICIO)}<span>Inicio</span></a>${inf.map(([k, v]) => html`<a href="#/${k}" class="${k === activo ? 'is-on' : ''}" ${k === activo ? html`aria-current="page"` : ''}>${icono(k)}<span>${v.label}</span></a>`)}</nav>`;
   })()}`;
 }
 
@@ -231,7 +228,7 @@ function route() {
   const container = $('#view');
   current = { name, container, params };
   registrarUso(name);
-  tituloBase = `${r.label || ({ presentar: 'Mapa de posiciones', historial: 'Historial de silla', reunion: 'Modo reunión', postular: 'Postulate' }[name] || 'Ingreso')} · Reclutamiento EFiS`;
+  tituloBase = `${r.label || ({ presentar: 'Mapa de posiciones', historial: 'Historial de silla', reunion: 'Modo reunión', inicio: 'Inicio', postular: 'Postulate' }[name] || 'Ingreso')} · Reclutamiento EFiS`;
   ponerTitulo(); requestAnimationFrame(ponerTitulo);
   draw();
   document.documentElement.classList.remove('menu-abierto');
