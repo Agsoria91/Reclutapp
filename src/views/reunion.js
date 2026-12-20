@@ -8,11 +8,15 @@ import { state } from '../lib/store.js';
 import { fmtMonth, fmtDate, todayISO, pct } from '../lib/format.js';
 import { positionKpis, pendingByTarget, isCovered, interviewStats, monthKey, avancePeriodo } from '../lib/kpis.js';
 import { mascot } from '../components/mascot.js';
+import { logoAnimadoSVG, contar, sinMovimiento } from '../components/logoAnimado.js';
+import '../styles/intro.css';
 import { estadoMedico, esApto, clinicaCanon } from '../components/examen.js';
 import { capDatos, cargarCapacitaciones, alCambiar, calcularPlan, puedeVerCapacitaciones } from '../lib/capacitacionesDatos.js';
 import { ESPECIALIDADES, YAC_PLAN, avanceCurso, estadoCurso } from '../lib/capacitacionesPlan.js';
 
 let idx = 0;
+let portadaVista = false; // la apertura animada corre una vez cada vez que se llega a la portada
+let ultimoEl = null;
 let keysBound = false;
 
 const canonTxt = (v) => { const t = String(v ?? '').trim(); return t ? t.charAt(0).toUpperCase() + t.slice(1).toLowerCase() : 'Sin dato'; };
@@ -49,16 +53,19 @@ function header(activo) {
 }
 
 function slidePortada({ area, k }) {
-  return html`<section class="dk-slide dk-cover">
-    <img src="./brand/efis-isologo-negativo.svg" alt="EFiS Energy Field Services" class="dk-cover-logo">
-    <div class="dk-cover-main">
+  return html`<section class="dk-slide dk-cover dk-apertura">
+    <div class="dk-ap-glow"></div>
+    <div class="dk-ap-logo">${raw(logoAnimadoSVG())}</div>
+    <div class="dk-cover-main dk-ap-cont">
       <h1>Plan de cobertura<br>de posiciones</h1>
       <span class="dk-cover-tag">${area ? `Área ${area}` : 'Todas las áreas'} · Recursos Humanos</span>
     </div>
-    <div class="dk-cover-foot">
-      <span>${fmtMonth(todayISO())}</span>
-      <span><b>${fmtN(k.total)}</b> sillas · <b>${fmtN(k.cubiertas)}</b> cubiertas · <b>${pct(k.cubiertas, k.total)}%</b> de avance</span>
+    <div class="dk-ap-nums">
+      <div><strong data-cuenta="${k.total}">${fmtN(k.total)}</strong><span>Sillas</span></div>
+      <div><strong data-cuenta="${k.cubiertas}">${fmtN(k.cubiertas)}</strong><span>Cubiertas</span></div>
+      <div><strong data-cuenta="${pct(k.cubiertas, k.total)}" data-sufijo="%">${pct(k.cubiertas, k.total)}%</strong><span>De avance</span></div>
     </div>
+    <div class="dk-cover-foot dk-ap-cont"><span>${fmtMonth(todayISO())}</span><span>EFiS · Petroleros Privados</span></div>
     <svg class="dk-cover-trace" viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 100 C 80 96, 120 90, 170 84 S 260 70, 310 62 S 400 44, 450 36 S 540 18, 600 10"/></svg>
   </section>`;
 }
@@ -308,6 +315,7 @@ function dkKpi(v, label, sub, tone = '') {
 
 // ---------------------------------------------------------------------------
 export function render(el, params) {
+  if (el !== ultimoEl) { ultimoEl = el; portadaVista = false; } // se volvió a entrar al modo reunión
   if (state.loading && !state.positions.length) { el.innerHTML = String(mascot('loading')); return; }
   const area = params?.get('area') || '';
   const disponibles = mesesDelMapa();
@@ -375,6 +383,7 @@ export function render(el, params) {
   el.querySelectorAll('[data-dk-go]').forEach((b) => { b.onclick = () => ir(ids.indexOf(b.dataset.dkGo)); });
   stage.onclick = (e) => { if (!e.target.closest('button, a, select, details')) ir(idx + 1); };
   window.onresize = fit;
+  apertura(stage);
   if (!keysBound) {
     keysBound = true;
     document.addEventListener('keydown', (e) => {
@@ -384,4 +393,19 @@ export function render(el, params) {
       if (e.key === 'f' || e.key === 'F') document.querySelector('[data-dk="full"]')?.click();
     });
   }
+}
+
+
+function apertura(stage) {
+  const sec = stage.querySelector('.dk-frame.is-on .dk-apertura');
+  if (!sec) { portadaVista = false; return; }
+  if (portadaVista || sinMovimiento()) { sec.classList.add('fase2', 'quieta'); return; }
+  portadaVista = true;
+  sec.querySelectorAll('[data-cuenta]').forEach((n) => { n.textContent = '0' + (n.dataset.sufijo || ''); });
+  requestAnimationFrame(() => sec.classList.add('play'));
+  setTimeout(() => {
+    if (!sec.isConnected) return;
+    sec.classList.add('fase2');
+    setTimeout(() => sec.querySelectorAll('[data-cuenta]').forEach((n) => contar(n)), 1000);
+  }, 2300);
 }

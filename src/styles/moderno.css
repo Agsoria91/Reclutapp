@@ -1,0 +1,57 @@
+/* ==========================================================================
+   Toques modernos (20/12/2026, aprobado por maqueta): títulos más grandes y
+   ajustados, barra superior y pestañas translúcidas al bajar, sombras con más
+   profundidad y un fondo con un brillo verde muy leve. Se carga después de pulido.css.
+   ========================================================================== */
+[data-estilo="iris"] { --sombra: 0 1px 2px rgba(16, 24, 20, .05), 0 12px 32px -10px rgba(16, 24, 20, .12); }
+[data-estilo="iris"][data-theme="dark"] { --sombra: 0 1px 2px rgba(0, 0, 0, .3), 0 12px 32px -10px rgba(0, 0, 0, .45); }
+
+/* Fondo: brillo verde suave arriba a la derecha */
+[data-estilo="iris"] body {
+  background:
+    radial-gradient(900px 480px at 100% -8%, rgba(80, 183, 55, .07), transparent 70%),
+    radial-gradient(700px 420px at 30% -12%, rgba(0, 135, 80, .045), transparent 70%),
+    var(--ir-canvas);
+  background-attachment: fixed;
+}
+[data-estilo="iris"][data-theme="dark"] body {
+  background:
+    radial-gradient(900px 480px at 100% -8%, rgba(80, 183, 55, .09), transparent 70%),
+    radial-gradient(700px 420px at 30% -12%, rgba(0, 135, 80, .07), transparent 70%),
+    var(--ir-canvas);
+  background-attachment: fixed;
+}
+
+/* Títulos de pantalla */
+.m-head h1 { font-size: 31px; letter-spacing: -.028em; font-weight: 700; }
+.mk-num, .mk .kpi-value { letter-spacing: -.035em; }
+
+/* Barra superior y pestañas: translúcidas al bajar */
+[data-estilo="iris"] .topbar { background: transparent; }
+/* el vidrio va en una capa aparte: un backdrop-filter en .topbar encerraría a la barra lateral (fixed) dentro de ella */
+[data-estilo="iris"] .topbar::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0; transition: opacity .2s; }
+.con-scroll[data-estilo="iris"] .topbar::before {
+  opacity: 1; background: color-mix(in srgb, var(--ir-canvas) 86%, transparent);
+  -webkit-backdrop-filter: saturate(1.6) blur(16px); backdrop-filter: saturate(1.6) blur(16px);
+}
+@media (min-width: 1001px) {
+  .con-scroll .m-tabs {
+    background: color-mix(in srgb, var(--ir-card) 78%, transparent);
+    -webkit-backdrop-filter: saturate(1.6) blur(16px); backdrop-filter: saturate(1.6) blur(16px);
+  }
+}
+/* Fondo detrás de los paneles: desenfocado */
+.drawer-backdrop { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
+
+/* Tarjetas con acción: se levantan un poco al pasar el mouse */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  [data-estilo="iris"] .mk[data-href], [data-estilo="iris"] button.mk, [data-estilo="iris"] .kpi--click {
+    transition: transform .18s ease, box-shadow .18s ease;
+  }
+  [data-estilo="iris"] .mk[data-href]:hover, [data-estilo="iris"] button.mk:hover, [data-estilo="iris"] .kpi--click:hover {
+    transform: translateY(-2px); box-shadow: 0 2px 4px rgba(16, 24, 20, .06), 0 18px 40px -12px rgba(16, 24, 20, .18);
+  }
+}
+@media (max-width: 1000px) {
+  .m-head h1 { font-size: 26px; }
+}
