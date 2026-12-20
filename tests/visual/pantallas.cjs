@@ -14,6 +14,8 @@ const PUERTO = 5179;
 const URL = `http://localhost:${PUERTO}`;
 const demo = datos();
 const NOV = novedades(demo.nomina);
+// Novedades oculta (src/lib/ocultos.js): sus capturas se saltean mientras esté oculta
+const NOV_OCULTA = /NOVEDADES_OCULTA\s*=\s*true/.test(fs.readFileSync(path.resolve(__dirname, '../../src/lib/ocultos.js'), 'utf8'));
 const DOT = dotacion(demo.nomina);
 const CAP = capacitaciones(demo.nomina);
 
@@ -362,6 +364,7 @@ const POST = [
 
   // Novedades (RRHH con permiso Liquidador) y Parte diario (Facilitador)
   p = await page({ nov: true });
+  if (!NOV_OCULTA) {
   await go(p, 'novedades', 1500); await snap(p, '80-novedades-estado');
   await tab(p, 'grilla'); await snap(p, '81-novedades-grilla');
   await p.click('[data-nv-dia]'); await p.waitForTimeout(600); await snap(p, '82-novedades-dia'); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
@@ -378,6 +381,7 @@ const POST = [
   await p.fill('#nv-q', ''); await tab(p, 'liquidacion'); await p.waitForTimeout(800); await p.click('[data-liq]'); await p.waitForTimeout(500); await snap(p, '85-novedades-liquidacion');
   await tab(p, 'movimientos'); await p.waitForTimeout(600); await snap(p, '109-novedades-movimientos');
   await tab(p, 'estado'); await p.click('#nv-importar'); await p.waitForTimeout(500); await snap(p, '86-novedades-importar'); await p.keyboard.press('Escape');
+  }
   await go(p, 'usuarios', 1200); await p.check('input[name="rol"][value="facilitador"]'); await p.waitForTimeout(600); await snap(p, '87-usuarios-facilitador');
   await go(p, 'nomina'); await p.evaluate(async (id) => { const m = await import('/src/views/nomina.js'); m.abrirPersona(id); }, NOV.personal[5].nomina_id); await p.waitForTimeout(900);
   await p.evaluate(() => { const b = document.querySelector('.drawer-body'); b.scrollTop = b.scrollHeight; }); await p.waitForTimeout(300); await snap(p, '88-nomina-historial-novedades');
@@ -393,8 +397,10 @@ const POST = [
   await go(p, 'parte', 1500); await snap(p, '91-movil-facilitador-hoy');
   await p.context().close();
   p = await page({ nov: true, theme: 'dark' });
+  if (!NOV_OCULTA) {
   await go(p, 'novedades', 1500); await snap(p, '92-oscuro-novedades');
   await tab(p, 'grilla'); await p.click('[data-nv-dia]'); await p.waitForTimeout(600); await snap(p, '93-oscuro-novedades-dia'); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+  }
   await go(p, 'candidatos'); await p.evaluate(async () => { const m = await import('/src/views/candidatos.js'); m.openCandidate('c-dup'); }); await p.waitForTimeout(700); await snap(p, '94-oscuro-ficha');
   await p.context().close();
   p = await page({ staff: false, fac: true, theme: 'dark' });
@@ -450,6 +456,7 @@ const POST = [
   await p.context().close();
   p = await page({ mobile: true });
   await go(p, 'posiciones', 1200); await snap(p, '96-movil-resumen-dia');
+  await p.evaluate(() => document.querySelector('.rd-hoy')?.scrollIntoView({ block: 'center' })); await p.waitForTimeout(300); await snap(p, '96b-movil-para-hoy'); await p.evaluate(() => window.scrollTo(0, 0));
   await p.evaluate(async () => { const m = await import('/src/views/candidatos.js'); m.openCandidate('c-dup'); }); await p.waitForTimeout(700); await snap(p, '97-movil-ficha');
   await p.context().close();
 
