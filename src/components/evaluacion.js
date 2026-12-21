@@ -50,10 +50,17 @@ export function tarjetaEval(ev, { auditar = false } = {}) {
 }
 
 // Formulario de la evaluación propia. recomendar: muestra la recomendación (entrevistador).
-export function evaluacionPane(mia, { otros = [], titulo = '', recomendar = false, puedeRecomendar = true, remuneracion = false, referir = null, deRRHH = [], candidato = null } = {}) {
+export function evaluacionPane(mia, { otros = [], titulo = '', recomendar = false, puedeRecomendar = true, remuneracion = false, referir = null, deRRHH = [], candidato = null, soloVer = false } = {}) {
   const ev = mia || {};
   const todas = [...otros, ...(mia ? [mia] : [])];
   const bloqueada = ev.revision === 'confirmada' || ev.revision === 'desestimada';
+  // Solo lectura (Laborales): únicamente las tarjetas de las evaluaciones, sin formulario propio.
+  if (soloVer) return html`<div class="ev-pane">
+    ${todas.length ? html`<section class="ev-otras">
+      <div class="ev-total">${barraPuntaje(puntajeGrupo(todas))}</div>
+      ${todas.map((o) => tarjetaEval(o))}
+    </section>` : html`<p class="muted vacio">Todavía no hay evaluaciones cargadas para este candidato.</p>`}
+  </div>`;
   return html`<div class="ev-pane">
     ${otros.length ? html`<section class="ev-otras">
       <div class="ev-total">${barraPuntaje(puntajeGrupo(todas))}</div>

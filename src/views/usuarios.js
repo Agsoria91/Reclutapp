@@ -197,6 +197,13 @@ async function loadLectores(el) {
       if (er) { toast(er, 'error'); i.checked = !i.checked; return; }
       toast(i.checked ? `${em} ahora tiene permiso OT` : `${em} ya no tiene permiso OT`, 'ok');
     });
+    box.addEventListener('change', async (e) => {
+      const i = e.target.closest('[data-lab-email]'); if (!i) return;
+      const em = i.dataset.labEmail;
+      const { error: er } = await sb.rpc('set_laborales', { p_email: em, p_valor: i.checked });
+      if (er) { toast(er, 'error'); i.checked = !i.checked; return; }
+      toast(i.checked ? `${em} ahora tiene permiso Laborales` : `${em} ya no tiene permiso Laborales`, 'ok');
+    });
   }
   box.innerHTML = String(data.length ? html`<ul class="user-list">${data.map((u) => html`<li>
     <span><strong>${u.nombre || u.email}</strong> <small class="muted">${u.email}</small></span>
@@ -204,6 +211,7 @@ async function loadLectores(el) {
       <label class="nv-sw" title="Abre el caso de cada persona: proceso, turno médico e ingreso, sin datos personales"><input type="checkbox" data-seg-email="${u.email}" ${u.seguimiento ? html`checked` : ''}><span></span>Seguimiento</label>
       <label class="nv-sw" title="Nómina completa y Evolución de la dotación con nombres y movimientos, sin DNI, contacto ni sueldo"><input type="checkbox" data-dot-email="${u.email}" ${u.dotacion ? html`checked` : ''}><span></span>Dotación</label>
       <label class="nv-sw" title="Ve todo lo de RRHH en solo lectura (incluidos datos personales y sueldos, sin observaciones médicas) y pide abrir o cerrar sillas y movimientos internos"><input type="checkbox" data-ot-email="${u.email}" ${u.ot ? html`checked` : ''}><span></span>OT</label>
+      <label class="nv-sw" title="Relaciones Laborales: ve candidatos, entrevistas y motivos de caída en solo lectura, para reportes de avances. Sin datos personales ni sueldos"><input type="checkbox" data-lab-email="${u.email}" ${u.laborales ? html`checked` : ''}><span></span>Laborales</label>
       <button class="btn btn--ghost btn--sm" data-act="reset" data-rol="lector" data-email="${u.email}" data-nombre="${u.nombre || ''}">Nueva contraseña</button>
       <button class="btn btn--danger-ghost btn--sm" data-act="remove-lector" data-email="${u.email}">Quitar acceso</button>
     </span></li>`)}</ul>` : html`<p class="muted small vacio">Todavía no diste acceso de lectura a nadie.</p>`);

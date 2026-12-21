@@ -62,9 +62,12 @@ export function cabeceraFicha(c, nav) {
 
 const PASO_PANE = { entrevista: ['evaluacion', 'Evaluación'], examen_medico: ['medico', 'Examen médico'] };
 // Línea bajo el encabezado: próximo paso (si hay) y avisos (WhatsApp, Mail, Propuesta)
-export function proximoPasoBar(c) {
+export function proximoPasoBar(c, { soloVer = false } = {}) {
   const paso = proximoPaso(c);
+  // Laborales (solo lectura): no se ofrecen avisos (WhatsApp/Mail/Propuesta) ni se salta a pestañas ocultas.
+  if (soloVer && !paso) return '';
   const ir = !paso ? null : paso === 'Pedir autorización corporativa' ? ['proceso', 'Proceso y silla'] : PASO_PANE[c.stage];
-  return html`<div class="fh-prox ${paso ? '' : 'fh-prox--solo'}">${paso ? html`<span class="fh-prox-l">Próximo paso</span><span class="fh-prox-t">${paso}</span>${ir ? html`<button type="button" class="btn btn--sm btn--primary" data-ir-pane="${ir[0]}">Ir a ${ir[1]}</button>` : ''}` : ''}
-    ${avisoAcciones(c)}</div>`;
+  const irOk = ir && (!soloVer || ['proceso', 'evaluacion'].includes(ir[0]));
+  return html`<div class="fh-prox ${paso ? '' : 'fh-prox--solo'}">${paso ? html`<span class="fh-prox-l">Próximo paso</span><span class="fh-prox-t">${paso}</span>${irOk ? html`<button type="button" class="btn btn--sm btn--primary" data-ir-pane="${ir[0]}">Ir a ${ir[1]}</button>` : ''}` : ''}
+    ${soloVer ? '' : avisoAcciones(c)}</div>`;
 }

@@ -33,10 +33,10 @@ let tituloBase = document.title; // título de la pestaña sin el contador de pe
 
 const ROUTES = {
   inicio: { load: () => import('./views/inicio.js'), todos: true }, // celular: secciones como íconos
-  mapa: { load: () => import('./views/mapa.js'), label: 'Mapa', full: true },
-  posiciones: { load: () => import('./views/posiciones.js'), label: 'Posiciones' },
-  candidatos: { load: () => import('./views/candidatos.js'), label: 'Candidatos' },
-  impacto: { load: () => import('./views/impacto.js'), label: 'Impacto' },
+  mapa: { load: () => import('./views/mapa.js'), label: 'Mapa', full: true, lab: true },
+  posiciones: { load: () => import('./views/posiciones.js'), label: 'Posiciones', lab: true },
+  candidatos: { load: () => import('./views/candidatos.js'), label: 'Candidatos', lab: true },
+  impacto: { load: () => import('./views/impacto.js'), label: 'Impacto', lab: true },
   dotacion: { load: () => import('./views/dotacion.js'), label: 'Evolución' },
   // Postulaciones y el formulario público: fuera de la app por ahora (15/12/2026). Para volver: restaurar estas dos rutas,
   // el ítem de la campanita, resumen_postulaciones en store.js y los permisos del anónimo (ver CLAUDE.md).
@@ -44,7 +44,7 @@ const ROUTES = {
   misentrevistas: { load: () => import('./views/misEntrevistas.js'), label: 'Mis entrevistas', entrev: true },
   missillas: { load: () => import('./views/misSillas.js'), label: 'Mis sillas', entrev: true },
   miagenda: { load: () => import('./views/miAgenda.js'), label: 'Mi agenda', entrev: true },
-  entrevistas: { load: () => import('./views/entrevistas.js'), label: 'Entrevistas' },
+  entrevistas: { load: () => import('./views/entrevistas.js'), label: 'Entrevistas', lab: true },
   agenda: { load: () => import('./views/agenda.js'), label: 'Agenda', staff: true },
   dashboardpj: { load: () => import('./views/dashboardpj.js'), label: 'Dashboard PJ', staff: true },
   examenes: { load: () => import('./views/examenes.js'), label: 'Exámenes', staff: true },
@@ -136,8 +136,9 @@ const esCelular = () => window.matchMedia?.('(max-width: 760px)').matches;
 const INFERIOR = ['posiciones', 'candidatos', 'entrevistas', 'nomina', 'mapa'];
 
 // Quién puede entrar a cada sección
-const permitida = (r) => (r.publico ? true : r.todos ? habilitado() : r.fac ? state.isFacilitador : r.entrev ? state.isEntrevistador : state.canRead && !(r.rrhh && state.isOT) && (r.dot ? state.isStaff || state.isDotacion : !r.staff || state.isStaff));
-const rolTxt = () => (state.isOT ? 'OT' : state.isStaff ? (state.isLiquidador ? 'RRHH · Liquidador' : 'RRHH') : state.canRead ? ['Lectura', state.isSeguimiento && 'Seguimiento', state.isDotacion && 'Dotación'].filter(Boolean).join(' · ') : state.isEntrevistador ? 'Entrevistador' : state.isFacilitador ? 'Facilitador' : 'Sin permisos');
+// Laborales (Relaciones Laborales): solo las pantallas de reclutamiento (marcadas lab).
+const permitida = (r) => (r.publico ? true : r.todos ? habilitado() : r.fac ? state.isFacilitador : r.entrev ? state.isEntrevistador : state.isLaborales ? !!r.lab : state.canRead && !(r.rrhh && state.isOT) && (r.dot ? state.isStaff || state.isDotacion : !r.staff || state.isStaff));
+const rolTxt = () => (state.isOT ? 'OT' : state.isStaff ? (state.isLiquidador ? 'RRHH · Liquidador' : 'RRHH') : state.isLaborales ? 'Relaciones Laborales' : state.canRead ? ['Lectura', state.isSeguimiento && 'Seguimiento', state.isDotacion && 'Dotación'].filter(Boolean).join(' · ') : state.isEntrevistador ? 'Entrevistador' : state.isFacilitador ? 'Facilitador' : 'Sin permisos');
 const inicio = () => (esCelular() && habilitado() ? '#/inicio' : state.canRead ? '#/posiciones' : state.isEntrevistador ? '#/misentrevistas' : state.isFacilitador ? '#/parte' : '#/login');
 const habilitado = () => state.canRead || state.isEntrevistador || state.isFacilitador;
 

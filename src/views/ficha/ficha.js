@@ -24,28 +24,31 @@ export function openCandidate(id, { volver, pane, lista } = {}) {
   const iNav = id && lista?.length > 1 ? lista.indexOf(id) : -1;
   const nav = iNav >= 0 ? { i: iNav, n: lista.length } : null;
   const siguienteId = nav && iNav < lista.length - 1 ? lista[iNav + 1] : null;
+  // Laborales: ficha de solo lectura con nombre, proceso/avances y entrevistas (sin examen médico,
+  // datos personales, CV ni acciones de edición).
+  const soloVer = !!state.isLaborales;
+  const pestanas = soloVer ? PESTANAS.filter(([k]) => k === 'proceso' || k === 'evaluacion') : PESTANAS;
 
   const root = openDrawer(html`
     ${volver ? html`<button type="button" class="btn btn--ghost btn--sm volver-silla" data-act="volver">← Volver a la silla</button>` : ''}
-    ${c.id ? proximoPasoBar(c) : ''}
+    ${c.id ? proximoPasoBar(c, { soloVer }) : ''}
     <nav class="ficha-tabs" role="tablist" aria-label="Secciones de la ficha">
-      ${PESTANAS.map(([k, t], i) => html`<button type="button" role="tab" class="ficha-tab ${i === 0 ? 'is-on' : ''}" data-pane-tab="${k}" aria-selected="${i === 0}">${t}</button>`)}
+      ${pestanas.map(([k, t], i) => html`<button type="button" role="tab" class="ficha-tab ${i === 0 ? 'is-on' : ''}" data-pane-tab="${k}" aria-selected="${i === 0}">${t}</button>`)}
     </nav>
     ${c.id ? '' : html`<div class="dup-aviso" hidden></div>`}
     <form id="cand-form" class="ficha-form">
       ${paneProceso(c, stageOpts)}
-      ${paneEvaluacion(c)}
-      ${paneMedico(c)}
-      ${paneDatos(c)}
+      ${paneEvaluacion(c, { soloVer })}
+      ${soloVer ? '' : html`${paneMedico(c)}${paneDatos(c)}`}
       <div class="form-actions ficha-acciones">
-        ${c.id ? html`<button type="button" class="btn btn--danger-ghost" data-act="delete">Eliminar</button>` : ''}
+        ${c.id && !soloVer ? html`<button type="button" class="btn btn--danger-ghost" data-act="delete">Eliminar</button>` : ''}
         <span class="spacer"></span>
         <button type="button" class="btn btn--ghost" data-close>Cancelar</button>
-        ${siguienteId ? html`<button type="submit" class="btn btn--ghost" data-siguiente="${siguienteId}">Guardar y siguiente</button>` : ''}
-        <button type="submit" class="btn btn--primary">Guardar</button>
+        ${siguienteId && !soloVer ? html`<button type="submit" class="btn btn--ghost" data-siguiente="${siguienteId}">Guardar y siguiente</button>` : ''}
+        ${soloVer ? '' : html`<button type="submit" class="btn btn--primary">Guardar</button>`}
       </div>
     </form>
-  `, { title: c.id ? c.nombre : 'Nuevo candidato', cabecera: c.id ? cabeceraFicha(c, nav) : null, wide: true, modificado: c.id ? c : null });
+  `, { title: c.id ? c.nombre : 'Nuevo candidato', cabecera: c.id ? cabeceraFicha(c, nav) : null, wide: true, modificado: c.id && !soloVer ? c : null });
 
   const enNomina = nominaDe(c);
   if (enNomina) {
@@ -80,7 +83,7 @@ export function openCandidate(id, { volver, pane, lista } = {}) {
     });
   }
   root.querySelector('[data-ir-pane]')?.addEventListener('click', (e) => { verPane(e.currentTarget.dataset.irPane); root.querySelector('.ficha-tabs').scrollIntoView({ block: 'nearest' }); });
-  bindEvaluacion(root, form);
+  if (!soloVer) bindEvaluacion(root, form);
   if (pane) verPane(pane);
   // un dato inválido en otra pestaña: mostrar esa pestaña para poder corregirlo
   form.addEventListener('invalid', (e) => { const p = e.target.closest('.ficha-pane'); if (p?.hidden) verPane(p.dataset.pane); }, true);
@@ -90,9 +93,10 @@ export function openCandidate(id, { volver, pane, lista } = {}) {
     marcarEtapas(root, b.dataset.etapa);
   });
   form.elements.stage.addEventListener('change', () => marcarEtapas(root, form.elements.stage.value));
-  bindGuardar({ root, form, c, lista, volver, paneActual, abrir: openCandidate });
-
-  bindExamen(root);
+  if (!soloVer) {
+    bindGuardar({ root, form, c, lista, volver, paneActual, abrir: openCandidate });
+    bindExamen(root);
+  }
   // candidato nuevo: avisar al instante si el DNI ya está cargado
   const dupBox = root.querySelector('.dup-aviso');
   if (dupBox) {
