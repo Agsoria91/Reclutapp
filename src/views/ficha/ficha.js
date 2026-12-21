@@ -13,7 +13,7 @@ import { openAvisoDrawer } from '../../components/avisos.js';
 import { bindExamen } from '../../components/examen.js';
 import { openAssignFromCandidate } from '../asignar.js';
 import { cabeceraFicha, proximoPasoBar } from './cabecera.js';
-import { PESTANAS, paneProceso, paneEvaluacion, paneMedico, paneDatos, marcarEtapas, nominaDe } from './panes.js';
+import { PESTANAS, paneProceso, paneEvaluacion, paneMedico, paneDatos, cvPaneVer, marcarEtapas, nominaDe } from './panes.js';
 import { bindGuardar } from './guardar.js';
 
 // `volver`: si se abrió desde otra pantalla (p. ej. la silla), a dónde volver al terminar.
@@ -27,7 +27,10 @@ export function openCandidate(id, { volver, pane, lista } = {}) {
   // Laborales: ficha de solo lectura con nombre, proceso/avances y entrevistas (sin examen médico,
   // datos personales, CV ni acciones de edición).
   const soloVer = !!state.isLaborales;
-  const pestanas = soloVer ? PESTANAS.filter(([k]) => k === 'proceso' || k === 'evaluacion') : PESTANAS;
+  // Laborales ve Proceso, Evaluación y, si el candidato tiene CV cargado, una pestaña CV (solo ver).
+  const pestanas = soloVer
+    ? [...PESTANAS.filter(([k]) => k === 'proceso' || k === 'evaluacion'), ...(c.id && c.cv_path ? [['cv', 'CV']] : [])]
+    : PESTANAS;
 
   const root = openDrawer(html`
     ${volver ? html`<button type="button" class="btn btn--ghost btn--sm volver-silla" data-act="volver">← Volver a la silla</button>` : ''}
@@ -39,7 +42,7 @@ export function openCandidate(id, { volver, pane, lista } = {}) {
     <form id="cand-form" class="ficha-form">
       ${paneProceso(c, stageOpts)}
       ${paneEvaluacion(c, { soloVer })}
-      ${soloVer ? '' : html`${paneMedico(c)}${paneDatos(c)}`}
+      ${soloVer ? (c.id && c.cv_path ? cvPaneVer(c) : '') : html`${paneMedico(c)}${paneDatos(c)}`}
       <div class="form-actions ficha-acciones">
         ${c.id && !soloVer ? html`<button type="button" class="btn btn--danger-ghost" data-act="delete">Eliminar</button>` : ''}
         <span class="spacer"></span>

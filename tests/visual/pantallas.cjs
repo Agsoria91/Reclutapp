@@ -161,6 +161,10 @@ const POST = [
   await go(p, 'candidatos', 900); await tab(p, 'listado'); await snap(p, '119-laborales-candidatos');
   await abrir(async () => { (await import('/src/views/candidatos.js')).openCandidate('c1'); }, '119b-laborales-ficha');
   await abrir(async () => { (await import('/src/views/candidatos.js')).openCandidate('c1', { pane: 'evaluacion' }); }, '119c-laborales-evaluacion');
+  // Pestaña CV (solo ver): se simula un CV adjunto en el candidato demo para la captura.
+  await p.evaluate(async () => { const st = await import('/src/lib/store.js'); const c = (st.state.candidates || []).find((x) => x.id === 'c1'); if (c) { globalThis.__cvBak = c.cv_path; c.cv_path = 'demo/cv-ficticio.pdf'; } st.set({}); });
+  await abrir(async () => { (await import('/src/views/candidatos.js')).openCandidate('c1', { pane: 'cv' }); }, '119d-laborales-cv');
+  await p.evaluate(async () => { const st = await import('/src/lib/store.js'); const c = (st.state.candidates || []).find((x) => x.id === 'c1'); if (c) c.cv_path = globalThis.__cvBak || null; st.set({}); });
   await p.evaluate(async () => { document.querySelectorAll('.drawer-root, dialog').forEach((x) => x.remove()); const st = await import('/src/lib/store.js'); st.state.nomina = globalThis.__nomBak || []; st.state.isStaff = true; st.state.isLaborales = false; st.state.soloLectura = false; (await import('/src/components/soloLectura.js')).activarSoloLectura(false); st.set({}); });
   await go(p, 'candidatos'); await abrir(async () => { (await import('/src/components/avisos.js')).openAvisoDrawer('c1'); }, '31-aviso');
   await abrir(async () => { (await import('/src/components/avisos.js')).openPlantillas(); }, '32-plantillas');
