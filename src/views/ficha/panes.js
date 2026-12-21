@@ -90,6 +90,18 @@ export function paneDatos(c) {
   </div>`;
 }
 
+// Pestaña CV para Laborales: solo ver el adjunto (sin subir, reemplazar ni quitar).
+export function cvPaneVer(c) {
+  return html`<div class="ficha-pane" data-pane="cv" hidden>
+    <div class="cv-box">
+      <span class="muted">CV</span>
+      ${c.cv_path
+    ? html`<button type="button" class="btn btn--ghost" data-act="cv-open">Ver CV</button>`
+    : html`<span class="muted">No hay CV cargado.</span>`}
+    </div>
+  </div>`;
+}
+
 // ---------------------------------------------------------------------------
 // Varias entrevistas de la misma persona (vinculadas por DNI)
 // ---------------------------------------------------------------------------

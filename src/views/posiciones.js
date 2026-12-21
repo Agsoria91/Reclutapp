@@ -409,10 +409,18 @@ function onClick(e) {
   if (tr) abrirSilla(tr.dataset.id);
 }
 
-// RRHH edita la silla; el lector abre el caso en solo lectura
+// RRHH edita la silla; Laborales abre la ficha del candidato sentado (proceso + CV);
+// el resto de los lectores abre el caso en solo lectura.
 function abrirSilla(id) {
-  if (state.isStaff) openEditor(id);
-  else import('../components/caso.js').then((m) => m.abrirCaso(id));
+  if (state.isStaff) return openEditor(id);
+  if (state.isLaborales) {
+    const p = (state.positions || []).find((x) => x.id === id);
+    if (p?.candidate_id) {
+      import('./candidatos.js').then((m) => m.openCandidate(p.candidate_id));
+      return;
+    }
+  }
+  import('../components/caso.js').then((m) => m.abrirCaso(id));
 }
 
 // ---------------------------------------------------------------------------
