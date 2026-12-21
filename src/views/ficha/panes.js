@@ -63,9 +63,12 @@ export function paneProceso(c, stageOpts) {
   </div>`;
 }
 
-export function paneEvaluacion(c) {
+export function paneEvaluacion(c, { soloVer = false } = {}) {
   return html`<div class="ficha-pane" data-pane="evaluacion" hidden>${(() => {
-    const uid = state.session?.user?.id; const evs = c._evals || [];
+    const evs = c._evals || [];
+    // Laborales: solo ve las evaluaciones cargadas (sin formulario propio ni remuneración).
+    if (soloVer) return evaluacionPane(null, { otros: evs, titulo: 'Evaluaciones', soloVer: true });
+    const uid = state.session?.user?.id;
     return evaluacionPane(evs.find((x) => x.evaluador === uid), { otros: evs.filter((x) => x.evaluador !== uid), titulo: evs.some((x) => x.evaluador !== uid) ? 'Mi evaluación' : '', remuneracion: true, candidato: c });
   })()}</div>`;
 }

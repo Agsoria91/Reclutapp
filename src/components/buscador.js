@@ -23,8 +23,16 @@ function resultados(texto) {
     grupos.push(['Nómina', state.nomina.filter((n) => coincide([n.nombre, n.nro_pers, n.pos, n.ceco].join(' '), q)).slice(0, MAX)
       .map((n) => ({ tipo: 'nom', id: n.id, titulo: n.nombre, sub: [n.estado === 'baja' ? 'Baja' : 'Activo', n.yacimiento, n.sector].filter(Boolean).join(' · ') }))]);
   }
-  grupos.push(['Sillas', state.positions.filter((p) => coincide([p.puesto, p.pos_sap, p.candidato_nombre, p.yacimiento, p.sector].join(' '), q)).slice(0, MAX)
-    .map((p) => ({ tipo: 'silla', id: p.id, titulo: `${p.puesto} · ${p.yacimiento}`, sub: [p.candidato_nombre || 'vacante', et(p.stage), p.pos_sap ? 'POS ' + p.pos_sap : ''].filter(Boolean).join(' · '), q: texto }))]);
+  // Laborales: busca candidatos por nombre/posición y abre su ficha (no abre el caso de Seguimiento).
+  if (!staff && state.isLaborales) {
+    grupos.push(['Candidatos', state.candidates.filter((c) => coincide([c.nombre, c.posicion, c.localidad, c.area, c.servicio].join(' '), q)).slice(0, MAX)
+      .map((c) => ({ tipo: 'cand', id: c.id, titulo: c.nombre, sub: [et(c.stage), [c.area, c.servicio].filter(Boolean).join(' · ')].filter(Boolean).join(' · ') }))]);
+  }
+  // Las sillas abren el caso en solo lectura (Seguimiento); Laborales no tiene ese permiso, así que no se listan.
+  if (!state.isLaborales) {
+    grupos.push(['Sillas', state.positions.filter((p) => coincide([p.puesto, p.pos_sap, p.candidato_nombre, p.yacimiento, p.sector].join(' '), q)).slice(0, MAX)
+      .map((p) => ({ tipo: 'silla', id: p.id, titulo: `${p.puesto} · ${p.yacimiento}`, sub: [p.candidato_nombre || 'vacante', et(p.stage), p.pos_sap ? 'POS ' + p.pos_sap : ''].filter(Boolean).join(' · '), q: texto }))]);
+  }
   return grupos.filter(([, xs]) => xs.length);
 }
 
@@ -41,7 +49,7 @@ export function abrirBuscador() {
   d.className = 'buscador';
   d.setAttribute('aria-label', 'Buscar');
   d.innerHTML = String(html`<div class="bus-caja">
-    <input type="text" id="bus-q" placeholder="${state.isStaff ? 'Buscar persona, DNI, puesto o POS SAP' : 'Buscar persona, puesto o POS SAP'}" autocomplete="off" aria-label="Buscar">
+    <input type="text" id="bus-q" placeholder="${state.isStaff ? 'Buscar persona, DNI, puesto o POS SAP' : state.isLaborales ? 'Buscar candidato por nombre o posición' : 'Buscar persona, puesto o POS SAP'}" autocomplete="off" aria-label="Buscar">
     <kbd>Esc</kbd></div><div class="bus-res" role="listbox"></div>`);
   document.body.appendChild(d);
   d.showModal();

@@ -155,6 +155,13 @@ const POST = [
   await abrir(async () => { const st = (await import('/src/lib/store.js')).state; (await import('/src/views/posiciones.js')).openEditor(st.positions.find((x) => !x.candidato_nombre).id); }, '118c-ot-silla');
   await abrir(async () => { (await import('/src/views/candidatos.js')).openCandidate('c1'); }, '118d-ot-ficha');
   await p.evaluate(async () => { const st = await import('/src/lib/store.js'); st.state.isOT = false; st.state.soloLectura = false; (await import('/src/components/soloLectura.js')).activarSoloLectura(false); st.state.solicitudesOT = []; st.set({}); });
+  // Laborales (Relaciones Laborales): candidatos y ficha en solo lectura (sin datos personales ni sueldos).
+  // En producción Laborales no carga la nómina: la vaciamos para que la ficha sea fiel.
+  await p.evaluate(async () => { const st = await import('/src/lib/store.js'); globalThis.__nomBak = st.state.nomina; st.state.nomina = []; st.state.isStaff = false; st.state.isLaborales = true; st.state.soloLectura = true; (await import('/src/components/soloLectura.js')).activarSoloLectura(true); st.set({}); });
+  await go(p, 'candidatos', 900); await tab(p, 'listado'); await snap(p, '119-laborales-candidatos');
+  await abrir(async () => { (await import('/src/views/candidatos.js')).openCandidate('c1'); }, '119b-laborales-ficha');
+  await abrir(async () => { (await import('/src/views/candidatos.js')).openCandidate('c1', { pane: 'evaluacion' }); }, '119c-laborales-evaluacion');
+  await p.evaluate(async () => { document.querySelectorAll('.drawer-root, dialog').forEach((x) => x.remove()); const st = await import('/src/lib/store.js'); st.state.nomina = globalThis.__nomBak || []; st.state.isStaff = true; st.state.isLaborales = false; st.state.soloLectura = false; (await import('/src/components/soloLectura.js')).activarSoloLectura(false); st.set({}); });
   await go(p, 'candidatos'); await abrir(async () => { (await import('/src/components/avisos.js')).openAvisoDrawer('c1'); }, '31-aviso');
   await abrir(async () => { (await import('/src/components/avisos.js')).openPlantillas(); }, '32-plantillas');
   await abrir(async () => { (await import('/src/views/candidatos.js')).openCandidate(null); }, '33-nuevo-candidato');

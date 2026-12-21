@@ -94,6 +94,8 @@ export function render(el) {
   const kg = candidateKpis(filterRows('stage'), state.stageMap, positionsForFilters(), today, state.historial || []);
   const grupo = grupoActivo();
   const staff = state.isStaff;
+  // Laborales ve la lista y abre la ficha (solo lectura); las acciones de edición siguen siendo de RRHH.
+  const ver = staff || state.isLaborales;
   const pv = pivot(all, repVal[repFilas], repVal[repCols]);
 
   // por etapa (en orden de pipeline)
@@ -111,12 +113,12 @@ export function render(el) {
   const mesMax = Math.max(1, ...meses.map((m) => m[1]));
 
   const chips = DIMS.flatMap((d) => [...filters[d]].map((v) => [d, v]));
-  const tab = subTab('candidatos', staff ? ['listado', 'graficos', 'reporte'] : ['graficos', 'reporte'], staff ? 'listado' : 'graficos');
+  const tab = subTab('candidatos', ver ? ['listado', 'graficos', 'reporte'] : ['graficos', 'reporte'], ver ? 'listado' : 'graficos');
 
   el.innerHTML = String(html`
   ${mHead({ titulo: 'Candidatos', sub: `${fmtInt(kg.total)} candidatos PP · ${fmtInt(kg.activos)} en proceso`,
     acciones: staff ? html`<a class="btn btn--ghost" href="#/cargacv">Carga rápida de CVs</a><button class="btn btn--ghost" data-act="carga-masiva">Carga masiva</button><button class="btn btn--primary" data-act="new">+ Nuevo candidato</button>` : '' })}
-  ${mBarra({ seccion: 'candidatos', buscar: staff ? { id: 'cand-search', placeholder: 'Buscar nombre, DNI, mail o teléfono', valor: search } : null,
+  ${mBarra({ seccion: 'candidatos', buscar: ver ? { id: 'cand-search', placeholder: staff ? 'Buscar nombre, DNI, mail o teléfono' : 'Buscar nombre, posición o localidad', valor: search } : null,
     nFiltros: chips.length })}
   ${mChips([...(grupo && grupo !== 'todos' ? [{ attrs: 'data-kpi="todos"', texto: grupo === 'proceso' ? 'En proceso' : grupo === 'ingresados' ? 'Ingresados' : 'Cancelados' }] : []),
     ...chips.filter(([d]) => !(grupo && d === 'stage')).map(([d, v]) => ({ dim: d, valor: v, texto: `${DIM_LABEL[d]}: ${d === 'mes' && v !== 'Sin fecha' ? fmtMonth(v) : v}` }))], 'clear')}
@@ -131,9 +133,9 @@ export function render(el) {
     { icono: 'cobertura', label: 'Avance vs necesidad', valor: pct(k.cubiertas, k.necesidad), sufijo: '%', id: 'c-av', barra: pct(k.cubiertas, k.necesidad), sub: html`<b>${k.cubiertas}</b> de ${k.necesidad} sillas cubiertas` },
     { icono: 'reloj', label: 'Días promedio en proceso', valor: k.diasPromedioActivos ?? '—', id: 'c-dias', sub: `entrevista → ingreso: ${k.diasPromedioIngreso ?? '—'} días` },
   ])}
-  ${mTabs('candidatos', [...(staff ? [['listado', 'Listado']] : []), ['graficos', 'Gráficos'], ['reporte', 'Reporte']], tab)}
+  ${mTabs('candidatos', [...(ver ? [['listado', 'Listado']] : []), ['graficos', 'Gráficos'], ['reporte', 'Reporte']], tab)}
   <div class="m-cuerpo">
-  ${tab === 'listado' ? html`${pendientesCard()}${listSection(today, all)}` : ''}
+  ${tab === 'listado' ? html`${staff ? pendientesCard() : ''}${listSection(today, all)}` : ''}
   ${tab === 'graficos' ? html`
   <section class="card">
     <h2 class="card-title">CV recibidos por mes</h2>
@@ -248,7 +250,7 @@ function listSection(today, all) {
     <header class="list-head">
       <h2 class="card-title">Listado <small class="muted">${rows.length} candidatos</small></h2>
       <div class="list-actions">
-        <button class="btn btn--sm btn--excel" data-act="fichas" title="Una fila por persona con silla, datos personales, talles, etapas y nómina">Excel fichas completas ↓ (${rows.length})</button>
+        ${state.isStaff ? html`<button class="btn btn--sm btn--excel" data-act="fichas" title="Una fila por persona con silla, datos personales, talles, etapas y nómina">Excel fichas completas ↓ (${rows.length})</button>` : ''}
       </div>
     </header>
     <div class="chips-rapidos" role="group" aria-label="Filtro rápido">${RAPIDOS.map(([k, t]) => html`<button type="button" class="chip-rap ${rapido === k ? 'is-on' : ''}" data-rapido="${k}" aria-pressed="${rapido === k}">${t} <span>${nRap[k]}</span></button>`)}</div>
