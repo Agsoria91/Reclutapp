@@ -25,6 +25,13 @@ export function nominaDe(c) {
 export function paneProceso(c, stageOpts) {
   return html`<div class="ficha-pane" data-pane="proceso">
     ${c.id ? etapasLinea(c) : ''}
+    ${c.id && c.validacion_sindicato ? html`<p class="val-sind"><span aria-hidden="true">✓</span><span><b>Validado con el sindicato</b> el ${dm(c.validacion_sindicato)}${c.validacion_sindicato_por ? ` · ${c.validacion_sindicato_por}` : ''}</span></p>` : ''}
+    ${state.isLaborales && c.id ? html`<div class="val-datos" aria-label="Datos para validación">
+      <span><small class="muted">DNI</small> ${c.dni || '—'}</span>
+      <span><small class="muted">Puesto de convenio</small> ${c._silla?.puesto_convenio || '—'}</span>
+      <span><small class="muted">Categoría</small> ${c._silla?.categoria || '—'}</span>
+      <span><small class="muted">Básico</small> ${c._silla?.basico != null ? '$ ' + Number(c._silla.basico).toLocaleString('es-AR') : '—'}</span>
+    </div>` : ''}
     ${c.id ? html`<div class="seat-box">
       <div><span class="muted">Silla</span>
         <div class="seat-name">${c._silla ? html`${c._silla.puesto} <small class="muted">· ${c._silla.yacimiento} · ${c._silla.sector || ''}</small>` : html`<span class="muted">Sin silla asignada</span>`}</div>

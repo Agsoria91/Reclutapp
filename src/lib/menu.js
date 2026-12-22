@@ -1,6 +1,6 @@
 // Menú de secciones: grupos de la barra lateral y, en celular, la pantalla Inicio (grilla de íconos).
 export const GRUPOS = [
-  ['Cobertura', ['posiciones', 'mapa', 'candidatos', 'impacto']],
+  ['Cobertura', ['posiciones', 'mapa', 'candidatos', 'validar', 'impacto']],
   ['Proceso', ['misentrevistas', 'missillas', 'miagenda', 'agenda', 'entrevistas', 'examenes', 'ingresos']],
   ['Dotación', ['dotacion', 'nomina', 'capacitaciones', 'legajos', 'dashboardpj']],
   ['Novedades', ['parte', 'sillas', 'novedades']],
@@ -24,6 +24,7 @@ const PANTALLA = {
   plazos: 'nomina', sap: 'nomina',
   vencen: 'posiciones', sintitular: 'posiciones', ot: 'posiciones',
   movimientos: 'novedades',
+  validar: 'validar', validados: 'candidatos',
   'sup-nuevas': 'misentrevistas', 'sup-espera': 'misentrevistas', 'sup-revisadas': 'misentrevistas',
   'sup-hoy': 'miagenda', 'sup-manana': 'miagenda', 'sup-cumple': 'miagenda', 'sup-ingresos': 'missillas',
 };

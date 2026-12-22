@@ -229,6 +229,7 @@ const RAPIDOS = [
   ['ingreso', 'Próximo ingreso', (c) => c.stage === 'proximo_ingreso'],
   ['demorados', 'Demorados', (c) => estaDemorado(c, todayISO())],
   ['sin-silla', 'En proceso sin silla', (c) => !c._silla && state.stageMap[c.stage]?.es_activa],
+  ['validados', 'Validados por el sindicato', (c) => c.stage === 'validacion_rrll' && c.validacion_sindicato],
 ];
 
 function listSection(today, all) {

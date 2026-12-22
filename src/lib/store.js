@@ -35,7 +35,7 @@ export const state = {
   isSeguimiento: false, // lector que abre el caso de cada persona (solo lectura, sin datos sensibles)
   isDotacion: false,    // lector que ve la Nómina y la Evolución con nombres (sin DNI, contacto ni sueldo)
   isOT: false,          // OT: ve todo lo de RRHH en solo lectura y pide abrir/cerrar sillas y movimientos
-  isLaborales: false,   // Relaciones Laborales: ve candidatos, entrevistas y motivos de caída en solo lectura (sin datos personales ni sueldos)
+  isLaborales: false,   // Relaciones Laborales (Legales): ve candidatos, entrevistas y motivos de caída en solo lectura; valida con el sindicato en Validación RRLL (ve DNI, categoría y básico; marca "Validado")
   soloLectura: false,   // pantallas de RRHH sin edición (OT); la base igual rechaza cualquier cambio
   solicitudesOT: [],    // RRHH y OT: pedidos de abrir/cerrar sillas y movimientos internos
   loadedAt: null,
