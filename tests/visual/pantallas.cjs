@@ -161,6 +161,11 @@ const POST = [
   await go(p, 'candidatos', 900); await tab(p, 'listado'); await snap(p, '119-laborales-candidatos');
   await abrir(async () => { (await import('/src/views/candidatos.js')).openCandidate('c1'); }, '119b-laborales-ficha');
   await abrir(async () => { (await import('/src/views/candidatos.js')).openCandidate('c1', { pane: 'evaluacion' }); }, '119c-laborales-evaluacion');
+  // Para validar (etapa Validación RRLL): se ponen un par de candidatos demo en esa etapa (uno ya validado).
+  await p.evaluate(async () => { const st = await import('/src/lib/store.js'); globalThis.__stgBak = {}; (st.state.candidates || []).slice(0, 3).forEach((c, i) => { globalThis.__stgBak[c.id] = [c.stage, c.validacion_sindicato]; c.stage = 'validacion_rrll'; c.validacion_sindicato = i === 0 ? '2026-12-20' : null; c.validacion_sindicato_por = i === 0 ? 'Legales' : null; }); st.set({}); });
+  await go(p, 'validar', 800); await snap(p, '119e-laborales-validar');
+  await p.evaluate(async () => { const st = await import('/src/lib/store.js'); (st.state.candidates || []).forEach((c) => { if (globalThis.__stgBak && globalThis.__stgBak[c.id]) { c.stage = globalThis.__stgBak[c.id][0]; c.validacion_sindicato = globalThis.__stgBak[c.id][1]; c.validacion_sindicato_por = null; } }); st.set({}); });
+  await go(p, 'candidatos', 600);
   // Pestaña CV (solo ver): se simula un CV adjunto en el candidato demo para la captura.
   await p.evaluate(async () => { const st = await import('/src/lib/store.js'); const c = (st.state.candidates || []).find((x) => x.id === 'c1'); if (c) { globalThis.__cvBak = c.cv_path; c.cv_path = 'demo/cv-ficticio.pdf'; } st.set({}); });
   await abrir(async () => { (await import('/src/views/candidatos.js')).openCandidate('c1', { pane: 'cv' }); }, '119d-laborales-cv');

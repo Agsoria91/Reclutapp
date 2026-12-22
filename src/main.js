@@ -36,6 +36,7 @@ const ROUTES = {
   mapa: { load: () => import('./views/mapa.js'), label: 'Mapa', full: true, lab: true },
   posiciones: { load: () => import('./views/posiciones.js'), label: 'Posiciones', lab: true },
   candidatos: { load: () => import('./views/candidatos.js'), label: 'Candidatos', lab: true },
+  validar: { load: () => import('./views/validarRRLL.js'), label: 'Para validar', lab: true, onlyLab: true },
   impacto: { load: () => import('./views/impacto.js'), label: 'Impacto', lab: true },
   dotacion: { load: () => import('./views/dotacion.js'), label: 'Evolución' },
   // Postulaciones y el formulario público: fuera de la app por ahora (15/12/2026). Para volver: restaurar estas dos rutas,
@@ -137,7 +138,7 @@ const INFERIOR = ['posiciones', 'candidatos', 'entrevistas', 'nomina', 'mapa'];
 
 // Quién puede entrar a cada sección
 // Laborales (Relaciones Laborales): solo las pantallas de reclutamiento (marcadas lab).
-const permitida = (r) => (r.publico ? true : r.todos ? habilitado() : r.fac ? state.isFacilitador : r.entrev ? state.isEntrevistador : state.isLaborales ? !!r.lab : state.canRead && !(r.rrhh && state.isOT) && (r.dot ? state.isStaff || state.isDotacion : !r.staff || state.isStaff));
+const permitida = (r) => (r.publico ? true : r.todos ? habilitado() : r.fac ? state.isFacilitador : r.entrev ? state.isEntrevistador : state.isLaborales ? !!r.lab : state.canRead && !r.onlyLab && !(r.rrhh && state.isOT) && (r.dot ? state.isStaff || state.isDotacion : !r.staff || state.isStaff));
 const rolTxt = () => (state.isOT ? 'OT' : state.isStaff ? (state.isLiquidador ? 'RRHH · Liquidador' : 'RRHH') : state.isLaborales ? 'Relaciones Laborales' : state.canRead ? ['Lectura', state.isSeguimiento && 'Seguimiento', state.isDotacion && 'Dotación'].filter(Boolean).join(' · ') : state.isEntrevistador ? 'Entrevistador' : state.isFacilitador ? 'Facilitador' : 'Sin permisos');
 const inicio = () => (esCelular() && habilitado() ? '#/inicio' : state.canRead ? '#/posiciones' : state.isEntrevistador ? '#/misentrevistas' : state.isFacilitador ? '#/parte' : '#/login');
 const habilitado = () => state.canRead || state.isEntrevistador || state.isFacilitador;
@@ -190,7 +191,7 @@ function shell(name) {
     </div>
   </header>
   <div class="menu-velo" data-menu-cerrar></div>
-  ${state.canRead && !state.isStaff && name !== 'login' ? html`<div class="public-banner">Vista de lectura · sin datos personales ni sueldos. Uso interno EFiS / Tecpetrol.</div>` : ''}
+  ${state.canRead && !state.isStaff && name !== 'login' ? html`<div class="public-banner">${state.isLaborales ? 'Vista de lectura · Relaciones Laborales. Uso interno EFiS / Tecpetrol.' : 'Vista de lectura · sin datos personales ni sueldos. Uso interno EFiS / Tecpetrol.'}</div>` : ''}
   ${state.isStaff && !state.soloLectura && (diasDesdeRespaldo() == null || diasDesdeRespaldo() >= 7) ? html`<div class="backup-banner">
     ${diasDesdeRespaldo() == null ? 'Todavía no descargaste un respaldo desde esta computadora.' : `Hace ${diasDesdeRespaldo()} días que no descargás un respaldo.`}
     Conviene guardar uno por semana en el OneDrive/Drive de RRHH.

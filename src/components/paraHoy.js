@@ -18,6 +18,12 @@ import { ESPACIO_TOTAL, ESPACIO_AVISO } from '../lib/postulacion.js';
 
 // Supervisor (rol entrevistador): avisos propios. "Nuevas" y "revisadas" se dan por vistas al abrir la campanita.
 const esSupervisor = () => state.isEntrevistador && !state.canRead;
+
+// Laborales (Relaciones Laborales): candidatos en etapa Validación RRLL sin validar con el sindicato.
+export function itemsLaborales() {
+  const n = (state.candidates || []).filter((c) => c.stage === 'validacion_rrll' && !c.validacion_sindicato).length;
+  return n ? [['validar', n, (x) => `${x} ${x === 1 ? 'candidato' : 'candidatos'} para validar con el sindicato`, 'alerta']] : [];
+}
 const claveVistos = () => `reclutapp.sup.vistos.${state.session?.user?.id || ''}`;
 function vistos() { const v = loadLocal(claveVistos(), {}) || {}; return { nuevas: new Set(v.nuevas || []), revisadas: new Set(v.revisadas || []) }; }
 function supervisor() { return avisosSupervisor({ mis: state.misEntrevistas, sillas: state.misSillas, cumples: state.misCumples, hoy: todayISO(), vistos: vistos() }); }
@@ -46,6 +52,7 @@ export function items() {
     ['movimientos', NOVEDADES_OCULTA ? 0 : state.movPendientes || 0, (n) => `${n} ${n === 1 ? 'movimiento de personal informado' : 'movimientos de personal informados'} por facilitadores`, 'aviso'],
     ['sintitular', sinTitular().length, (n) => `${n} ${n === 1 ? 'silla quedó' : 'sillas quedaron'} sin titular por baja`, 'alerta'],
     ['entrevistas', (state.evaluaciones || []).filter((ev) => ev.revision === 'pendiente').length, (n) => `${n} ${n === 1 ? 'resultado de entrevista' : 'resultados de entrevista'} para revisar`, 'alerta'],
+    ['validados', state.candidates.filter((c) => c.stage === 'validacion_rrll' && c.validacion_sindicato).length, (n) => `${n} ${n === 1 ? 'candidato validado' : 'candidatos validados'} por el sindicato`, 'aviso'],
     ['espera', (state.evaluaciones || []).filter((ev) => ev.rol === 'entrevistador' && esperaVencida(ev, hoy) && ['cv_recibido', 'entrevista'].includes(byId.get(ev.candidate_id)?.stage)).length, (n) => `${n} ${n === 1 ? 'candidato' : 'candidatos'} en espera hace más de ${ESPERA_DIAS} días`, 'alerta'],
     ['referidos', (state.evaluaciones || []).filter((ev) => ev.referido_estado === 'pendiente').length, (n) => `${n} ${n === 1 ? 'candidato referido' : 'candidatos referidos'} a otro sector`, 'aviso'],
     ['avisar', pendientesDeAviso().length, (n) => `${n} ${n === 1 ? 'aviso pendiente' : 'avisos pendientes'}`, 'aviso'],
@@ -58,7 +65,7 @@ export function items() {
   ].filter(([k, n]) => n > 0 && !(state.soloLectura && SOLO_RRHH.has(k)));
 }
 // tareas que solo hace RRHH: OT (solo lectura) no las ve en la campanita
-const SOLO_RRHH = new Set(['avisar', 'espacio', 'movimientos']);
+const SOLO_RRHH = new Set(['avisar', 'espacio', 'movimientos', 'validados']);
 
 // dentro: va dentro de la franja del resumen del día, sin los ítems que ya muestran sus tarjetas
 const EN_RESUMEN = new Set(['entrevistas', 'ingresos']);
@@ -82,6 +89,16 @@ export async function irA(k) {
     return;
   }
   if (k === 'espacio') return;
+  if (k === 'validar') {
+    if (location.hash.startsWith('#/validar')) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#/validar';
+    return;
+  }
+  if (k === 'validados') {
+    (await import('../views/candidatos.js')).elegirRapido('validados');
+    (await import('./ui.js')).saveLocal('reclutapp.tab.candidatos', 'listado');
+    location.hash = '#/candidatos';
+    return;
+  }
   if (k === 'ot') { (await import('./solicitudesOT.js')).abrirSolicitudes(); return; }
   if (k === 'sap') {
     (await import('../views/nomina.js')).elegirTab('sap');
@@ -122,6 +139,11 @@ export async function irA(k) {
 
 // Campanita de la barra superior: cantidad de pendientes y la misma lista desplegable
 export function campanaHtml() {
+  if (state.isLaborales) {
+    const n = itemsLaborales().length;
+    const tit = n ? 'Para validar: hay candidatos nuevos' : 'Para validar: nada pendiente';
+    return html`<button type="button" class="icon-btn btn-campana" id="btn-campana" aria-haspopup="true" aria-expanded="false" title="${tit}" aria-label="${tit}">${icono('campana')}${n ? html`<b class="campana-n">${n}</b>` : ''}</button>`;
+  }
   if (!state.isStaff && !esSupervisor()) return '';
   const sup = esSupervisor() ? supervisor() : null;
   const n = sup ? sup.items.length + (sup.cumpleHoy.length + sup.cumpleManana.length ? 1 : 0) : items().length + (hayCumples() ? 1 : 0);
@@ -129,6 +151,7 @@ export function campanaHtml() {
   return html`<button type="button" class="icon-btn btn-campana" id="btn-campana" aria-haspopup="true" aria-expanded="false" title="${tit}" aria-label="${tit}">${icono('campana')}${n ? html`<b class="campana-n">${n}</b>` : ''}</button>`;
 }
 export function campanaLista() {
+  if (state.isLaborales) return pendientesLista(itemsLaborales());
   if (esSupervisor()) return campanaSupervisor();
   const xs = items();
   const cumples = cumplesCampana();
@@ -152,6 +175,7 @@ function campanaSupervisor() {
 
 // Pendientes de quien entra, como [clave, cantidad] (para los numeritos de la pantalla Inicio)
 export function pendientesInicio() {
+  if (state.isLaborales) return itemsLaborales().map(([k, n]) => [k, n]);
   if (esSupervisor()) return supervisor().items.map(([k, n]) => [k, n]);
   return state.isStaff ? items().map(([k, n]) => [k, n]) : [];
 }
