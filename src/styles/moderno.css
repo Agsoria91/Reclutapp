@@ -100,3 +100,17 @@
     var(--ir-canvas);
   background-attachment: fixed;
 }
+
+/* ==========================================================================
+   Apertura de la ficha (01/01/2027, aprobado por maqueta: "apertura premium
+   contenida"). El panel ya entra con transform y el fondo con blur; se suma un
+   scale-in sutil del círculo de iniciales y un asentado del encabezado. Está
+   acotado a la ficha (.fh dentro del panel): no toca ningún otro panel ni las
+   listas. Respeta prefers-reduced-motion (sin animación = como hoy).
+   ========================================================================== */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes fh-ava-in { from { transform: scale(.78); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  @keyframes fh-txt-in { from { transform: translateY(5px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .drawer-root.is-open .fh-ava { animation: fh-ava-in .36s cubic-bezier(.22, 1, .36, 1) both; }
+  .drawer-root.is-open .fh-txt { animation: fh-txt-in .34s cubic-bezier(.22, 1, .36, 1) .03s both; }
+}
